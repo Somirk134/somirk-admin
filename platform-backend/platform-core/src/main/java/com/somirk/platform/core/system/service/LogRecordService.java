@@ -23,7 +23,6 @@ public class LogRecordService {
     public void recordOper(
             UUID userId,
             String username,
-            UUID tenantId,
             String module,
             String action,
             String requestMethod,
@@ -36,7 +35,6 @@ public class LogRecordService {
         row.setId(UUID.randomUUID());
         row.setUserId(userId);
         row.setUsername(username);
-        row.setTenantId(tenantId);
         row.setModule(module);
         row.setAction(action);
         row.setRequestMethod(requestMethod);

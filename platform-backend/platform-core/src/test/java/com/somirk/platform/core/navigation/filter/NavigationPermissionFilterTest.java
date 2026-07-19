@@ -20,17 +20,17 @@ class NavigationPermissionFilterTest {
     @Test
     void filtersByGrantedPermissions() {
         var items = List.of(
-                item("workbench", "workbench:read"),
-                item("plugins", "platform:plugin:manage"),
+                item("dashboard", "dashboard:view"),
+                item("users", "system:user:list"),
                 item("admin", "system:admin"));
-        var result = filter.filter(items, List.of("workbench:read"));
-        assertThat(result).extracting(NavigationItem::id).containsExactly("workbench");
+        var result = filter.filter(items, List.of("dashboard:view"));
+        assertThat(result).extracting(NavigationItem::id).containsExactly("dashboard");
     }
 
     @Test
     void hidesInvisibleItems() {
-        var items = List.of(NavigationItem.builder().id("hidden").visible(false).permission("workbench:read").build());
-        var result = filter.filter(items, List.of("workbench:read"));
+        var items = List.of(NavigationItem.builder().id("hidden").visible(false).permission("dashboard:view").build());
+        var result = filter.filter(items, List.of("dashboard:view"));
         assertThat(result).isEmpty();
     }
 

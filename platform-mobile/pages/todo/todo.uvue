@@ -1,3 +1,0 @@
-<template><view class="page"><text class="heading">待办</text><view class="card empty"><text>当前没有紧急待办</text><text class="muted">新的审批与任务会出现在这里</text></view></view></template>
-<style>.heading { font-size: 48rpx; font-weight: 700; }.empty { margin-top: 36rpx; text-align: center; }.empty text { display: block; margin: 12rpx; }</style>
-

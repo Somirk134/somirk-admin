@@ -35,7 +35,7 @@ class PermissionResolverTest {
 
     @Test
     void usesCacheBeforeRepository() {
-        var grants = List.of(new PermissionGrant("workbench:read", PermissionType.MENU));
+        var grants = List.of(new PermissionGrant("dashboard:view", PermissionType.MENU));
         when(permissionCache.get(new PermissionSubject(USER_ID))).thenReturn(Optional.of(grants));
 
         var resolved = permissionResolver.resolveGrants(USER_ID);

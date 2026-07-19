@@ -18,7 +18,7 @@ const theme = useThemeStore()
 const paletteOpen = ref(false)
 const collapsed = ref(false)
 
-const tenantName = computed(() => session.session?.user.displayName ?? '管理员')
+const displayName = computed(() => session.session?.user.displayName ?? '管理员')
 const activeKey = computed(() => (route.meta.fullPath as string | undefined) ?? route.path)
 
 function toMenuOptions(items: NavigationItem[]): MenuOption[] {
@@ -83,7 +83,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
         <div class="top-actions">
           <button class="icon-button focus-ring" title="切换主题" @click="theme.cycle"><i class="i-carbon-sun" /></button>
           <button class="icon-button focus-ring" aria-label="通知"><i class="i-carbon-notification" /></button>
-          <span class="tenant-chip">{{ tenantName }}</span>
+          <span class="user-chip">{{ displayName }}</span>
           <button class="avatar focus-ring" title="个人中心">管</button>
         </div>
       </NLayoutHeader>

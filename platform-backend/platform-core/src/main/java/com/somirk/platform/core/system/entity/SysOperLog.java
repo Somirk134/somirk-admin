@@ -12,7 +12,6 @@ public class SysOperLog {
     private UUID id;
     private UUID userId;
     private String username;
-    private UUID tenantId;
     private String module;
     private String action;
     private String requestMethod;
@@ -29,8 +28,6 @@ public class SysOperLog {
     public void setUserId(UUID userId) { this.userId = userId; }
     public String getUsername() { return username; }
     public void setUsername(String username) { this.username = username; }
-    public UUID getTenantId() { return tenantId; }
-    public void setTenantId(UUID tenantId) { this.tenantId = tenantId; }
     public String getModule() { return module; }
     public void setModule(String module) { this.module = module; }
     public String getAction() { return action; }

@@ -2,8 +2,7 @@ import type { RouteRecordRaw } from 'vue-router'
 import type { NavigationItem } from '@/types/navigation'
 
 const knownViews: Record<string, () => Promise<unknown>> = {
-  '/': () => import('@/views/WorkbenchView.vue'),
-  '/plugins': () => import('@/views/PluginsView.vue'),
+  '/': () => import('@/views/DashboardView.vue'),
   '/system/user': () => import('@/views/system/UserView.vue'),
   '/system/role': () => import('@/views/system/RoleView.vue'),
   '/system/menu': () => import('@/views/system/MenuView.vue'),
@@ -74,8 +73,6 @@ export function flattenNavigation(items: NavigationItem[]): NavigationItem[] {
 export function navigationIcon(icon: string | null) {
   const map: Record<string, string> = {
     dashboard: 'i-carbon-dashboard',
-    extension: 'i-carbon-plug',
-    plug: 'i-carbon-plug',
     settings: 'i-carbon-settings',
     user: 'i-carbon-user',
     'user-role': 'i-carbon-user-role',

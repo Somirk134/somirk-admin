@@ -8,6 +8,6 @@ export interface NavigationItem {
   type: string
   sort: number
   visible: boolean
-  source: 'PLATFORM' | 'PLUGIN' | string
+  source: 'PLATFORM' | string
   children: NavigationItem[]
 }

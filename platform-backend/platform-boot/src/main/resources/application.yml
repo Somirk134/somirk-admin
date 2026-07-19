@@ -34,18 +34,6 @@ management:
       exposure:
         include: health,info,metrics,prometheus
 
-springdoc:
-  swagger-ui:
-    path: /swagger-ui.html
-    display-request-duration: true
-
 somirk:
   authorization:
     cache: ${PERMISSION_CACHE:memory}
-  storage:
-    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
-    access-key: ${MINIO_ACCESS_KEY:somirk}
-    secret-key: ${MINIO_SECRET_KEY:somirk_minio_dev}
-    bucket: ${MINIO_BUCKET:somirk-files}
-  plugins:
-    root: ${PLUGIN_ROOT:./plugins-runtime}

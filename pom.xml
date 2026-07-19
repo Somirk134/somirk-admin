@@ -2,23 +2,19 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-    <groupId>com.somirk.platform</groupId>
-    <artifactId>somirk-platform</artifactId>
+    <groupId>com.somirk</groupId>
+    <artifactId>somirk-admin</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>Somirk Platform</name>
+    <name>Somirk Admin</name>
+    <description>企业后台管理脚手架，对齐 mars-admin</description>
     <modules>
         <module>platform-backend</module>
-        <module>plugins/demo-plugin</module>
     </modules>
     <properties>
         <java.version>25</java.version>
         <spring-boot.version>4.1.0</spring-boot.version>
         <mybatis-flex.version>1.11.8</mybatis-flex.version>
-        <pf4j.version>3.13.0</pf4j.version>
-        <springdoc.version>3.0.3</springdoc.version>
-        <minio.version>9.0.3</minio.version>
-        <okhttp.version>5.4.0</okhttp.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>${java.version}</maven.compiler.release>
     </properties>
@@ -30,6 +26,16 @@
                 <version>${spring-boot.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.somirk</groupId>
+                <artifactId>platform-shared</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.somirk</groupId>
+                <artifactId>platform-core</artifactId>
+                <version>${project.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

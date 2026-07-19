@@ -39,7 +39,6 @@ public class OperLogAspect {
             logRecordService.recordOper(
                     subject.userId(),
                     subject.username(),
-                    subject.tenantId(),
                     module,
                     action,
                     request.getMethod(),
@@ -53,7 +52,6 @@ public class OperLogAspect {
             logRecordService.recordOper(
                     subject.userId(),
                     subject.username(),
-                    subject.tenantId(),
                     module,
                     action,
                     request.getMethod(),
@@ -81,9 +79,9 @@ public class OperLogAspect {
     private Subject currentSubject() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof PlatformUserDetails principal) {
-            return new Subject(principal.getUserId(), principal.getUsername(), null);
+            return new Subject(principal.getUserId(), principal.getUsername());
         }
-        return new Subject(null, null, null);
+        return new Subject(null, null);
     }
 
     private String resolveModule(String uri) {
@@ -93,7 +91,6 @@ public class OperLogAspect {
         if (uri.contains("/depts")) return "部门管理";
         if (uri.contains("/dict")) return "字典管理";
         if (uri.contains("/configs")) return "参数配置";
-        if (uri.contains("/oper-logs") || uri.contains("/login-logs")) return "日志管理";
         return "系统管理";
     }
 
@@ -108,6 +105,6 @@ public class OperLogAspect {
         return message.length() > 1000 ? message.substring(0, 1000) : message;
     }
 
-    private record Subject(UUID userId, String username, UUID tenantId) {
+    private record Subject(UUID userId, String username) {
     }
 }

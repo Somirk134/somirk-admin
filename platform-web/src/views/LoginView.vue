@@ -30,20 +30,18 @@ async function submit() {
 <template>
   <main class="login-page">
     <section class="login-copy">
-      <div class="brand-word"><span>S</span> Somirk Platform</div>
-      <h1>让企业应用开发<br><em>更简单，也更优雅。</em></h1>
-      <p>模块化、AI Native、跨端一致的下一代企业应用开发平台。</p>
-      <div class="ambient-card"><span class="ambient-dot" /> Platform status <strong>All systems operational</strong></div>
+      <div class="brand-word"><span>S</span> Somirk Admin</div>
+      <h1>企业后台管理<br><em>开箱即用。</em></h1>
+      <p>对齐 mars-admin 能力模型：用户、角色、菜单、部门、字典、日志。</p>
     </section>
     <section class="login-panel surface-card">
-      <div><span class="eyebrow">WELCOME BACK</span><h2>登录工作空间</h2><p>使用你的 Somirk Platform 账户继续</p></div>
+      <div><span class="eyebrow">WELCOME</span><h2>登录系统</h2><p>演示账号 admin / Somirk@2026</p></div>
       <form @submit.prevent="submit">
         <label>用户名<input v-model="username" autocomplete="username" class="focus-ring" /></label>
         <label>密码<input v-model="password" type="password" autocomplete="current-password" class="focus-ring" /></label>
         <p v-if="error" class="error">{{ error }}</p>
-        <button class="primary-button focus-ring" :disabled="loading">{{ loading ? '正在登录…' : '进入平台' }}</button>
+        <button class="primary-button focus-ring" :disabled="loading">{{ loading ? '登录中…' : '登录' }}</button>
       </form>
-      <small>演示账号已预填，仅用于本地开发环境。</small>
     </section>
   </main>
 </template>
