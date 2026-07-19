@@ -78,4 +78,8 @@ router.beforeEach(async to => {
   return true
 })
 
+router.onError((error) => {
+  console.error('[router]', error)
+})
+
 export default router
