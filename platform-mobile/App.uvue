@@ -1,0 +1,16 @@
+<script lang="uts">
+export default {
+  onLaunch() {
+    console.log('Somirk Platform 移动端已启动')
+  }
+}
+</script>
+
+<style>
+page { background-color: #f6f7f9; color: #17191f; font-family: sans-serif; }
+.page { padding: 32rpx; }
+.card { background-color: #ffffff; border-radius: 28rpx; padding: 30rpx; margin-bottom: 24rpx; }
+.muted { color: #717784; }
+.primary { background-color: #665cf6; color: #ffffff; border-radius: 22rpx; }
+</style>
+

@@ -1,0 +1,13 @@
+{
+  "id": "somirk-demo",
+  "name": "Somirk 示例插件",
+  "version": "0.1.0-SNAPSHOT",
+  "platformApi": ">=0.1.0 <1.0.0",
+  "backend": "somirk-demo-plugin.jar",
+  "frontend": "frontend/demo.mjs",
+  "migration": "db/migration",
+  "navigation": "navigation.yaml",
+  "permissions": [
+    { "code": "demo:overview:read", "name": "查看示例插件", "type": "MENU" }
+  ]
+}
