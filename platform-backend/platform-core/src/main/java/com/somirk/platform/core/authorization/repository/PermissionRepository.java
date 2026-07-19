@@ -6,5 +6,5 @@ import java.util.List;
 import java.util.UUID;
 
 public interface PermissionRepository {
-    List<PermissionGrant> findGrantsByUserAndTenant(UUID userId, UUID tenantId);
+    List<PermissionGrant> findGrantsByUser(UUID userId);
 }

@@ -21,24 +21,24 @@ public class PermissionResolver {
         this.permissionCache = permissionCache;
     }
 
-    public List<PermissionGrant> resolveGrants(UUID userId, UUID tenantId) {
-        var subject = new PermissionSubject(userId, tenantId);
+    public List<PermissionGrant> resolveGrants(UUID userId) {
+        var subject = new PermissionSubject(userId);
         var cached = permissionCache.get(subject);
         if (cached.isPresent()) {
             return cached.get();
         }
-        var grants = permissionRepository.findGrantsByUserAndTenant(userId, tenantId);
+        var grants = permissionRepository.findGrantsByUser(userId);
         permissionCache.put(subject, grants);
         return grants;
     }
 
-    public Set<String> resolveCodes(UUID userId, UUID tenantId) {
-        return resolveGrants(userId, tenantId).stream()
+    public Set<String> resolveCodes(UUID userId) {
+        return resolveGrants(userId).stream()
                 .map(PermissionGrant::code)
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    public void invalidate(UUID userId, UUID tenantId) {
-        permissionCache.evict(new PermissionSubject(userId, tenantId));
+    public void invalidate(UUID userId) {
+        permissionCache.evict(new PermissionSubject(userId));
     }
 }

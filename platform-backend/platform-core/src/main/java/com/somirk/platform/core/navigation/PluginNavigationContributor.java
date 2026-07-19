@@ -6,7 +6,6 @@ import com.somirk.platform.plugin.kernel.registry.PluginRegistry;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.UUID;
 
 @Component
 public class PluginNavigationContributor implements NavigationContributor {
@@ -24,7 +23,7 @@ public class PluginNavigationContributor implements NavigationContributor {
     }
 
     @Override
-    public List<NavigationItem> contribute(UUID tenantId) {
+    public List<NavigationItem> contribute() {
         return pluginRegistry.runningNavigation().stream()
                 .map(this::toItem)
                 .toList();

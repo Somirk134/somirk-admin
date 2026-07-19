@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 public class NavigationService {
@@ -19,13 +18,13 @@ public class NavigationService {
         this.permissionFilter = permissionFilter;
     }
 
-    public List<NavigationItem> getNavigationTree(UUID tenantId, Collection<String> permissions) {
-        var aggregated = aggregator.aggregate(tenantId);
+    public List<NavigationItem> getNavigationTree(Collection<String> permissions) {
+        var aggregated = aggregator.aggregate();
         var filtered = permissionFilter.filter(aggregated, permissions);
         return NavigationTreeBuilder.buildTree(filtered);
     }
 
-    public List<NavigationItem> getNavigationRoutes(UUID tenantId, Collection<String> permissions) {
-        return NavigationTreeBuilder.flattenRoutes(getNavigationTree(tenantId, permissions));
+    public List<NavigationItem> getNavigationRoutes(Collection<String> permissions) {
+        return NavigationTreeBuilder.flattenRoutes(getNavigationTree(permissions));
     }
 }

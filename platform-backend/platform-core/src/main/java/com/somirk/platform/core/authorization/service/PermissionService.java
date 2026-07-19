@@ -21,12 +21,12 @@ public class PermissionService {
         this.eventPublisher = eventPublisher;
     }
 
-    public boolean hasPermission(UUID userId, UUID tenantId, String permissionCode) {
-        return resolveCodes(userId, tenantId).contains(permissionCode);
+    public boolean hasPermission(UUID userId, String permissionCode) {
+        return resolveCodes(userId).contains(permissionCode);
     }
 
-    public boolean hasAnyPermission(UUID userId, UUID tenantId, String... permissionCodes) {
-        var granted = resolveCodes(userId, tenantId);
+    public boolean hasAnyPermission(UUID userId, String... permissionCodes) {
+        var granted = resolveCodes(userId);
         for (var code : permissionCodes) {
             if (granted.contains(code)) {
                 return true;
@@ -35,22 +35,22 @@ public class PermissionService {
         return false;
     }
 
-    public Set<String> resolveCodes(UUID userId, UUID tenantId) {
-        return permissionResolver.resolveCodes(userId, tenantId);
+    public Set<String> resolveCodes(UUID userId) {
+        return permissionResolver.resolveCodes(userId);
     }
 
-    public List<PermissionGrant> resolveGrants(UUID userId, UUID tenantId) {
-        return permissionResolver.resolveGrants(userId, tenantId);
+    public List<PermissionGrant> resolveGrants(UUID userId) {
+        return permissionResolver.resolveGrants(userId);
     }
 
-    public List<PermissionGrant> resolveGrantsByType(UUID userId, UUID tenantId, PermissionType type) {
-        return resolveGrants(userId, tenantId).stream()
+    public List<PermissionGrant> resolveGrantsByType(UUID userId, PermissionType type) {
+        return resolveGrants(userId).stream()
                 .filter(grant -> grant.type() == type)
                 .toList();
     }
 
-    public void invalidate(UUID userId, UUID tenantId) {
-        permissionResolver.invalidate(userId, tenantId);
-        eventPublisher.publishEvent(new PermissionChangedEvent(userId, tenantId));
+    public void invalidate(UUID userId) {
+        permissionResolver.invalidate(userId);
+        eventPublisher.publishEvent(new PermissionChangedEvent(userId));
     }
 }

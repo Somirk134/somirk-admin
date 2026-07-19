@@ -29,6 +29,7 @@
 | 文件 | 说明 |
 |------|------|
 | `db/migration/V1__somirk_init.sql` | 唯一迁移：建表 + 索引 + 种子数据（一次到位） |
+| `db/migration/V2__oper_login_log.sql` | 操作日志、登录日志表与菜单 |
 
 后续 schema 变更会新增 `V2`、`V3`…，**不要**重复执行旧版 V1~V7 分段脚本。
 
@@ -71,5 +72,7 @@ pnpm dev
 | 部门 | `GET/POST /api/v1/system/depts`，`PUT/DELETE /api/v1/system/depts/{id}` |
 | 字典 | `GET/POST /api/v1/system/dict/types`，`GET /api/v1/system/dict/data/{typeCode}` |
 | 参数 | `GET/POST /api/v1/system/configs`，`GET /api/v1/system/configs/value/{key}` |
+| 操作日志 | `GET /api/v1/system/oper-logs` |
+| 登录日志 | `GET /api/v1/system/login-logs` |
 
 菜单变更后前端会重新加载导航树；新增路由页面需在 `platform-web/src/router/dynamic.ts` 的 `knownViews` 中注册组件映射。

@@ -6,7 +6,6 @@ import com.somirk.platform.core.navigation.model.NavigationItem;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.UUID;
 
 @Component
 public class PlatformNavigationContributor implements NavigationContributor {
@@ -24,8 +23,8 @@ public class PlatformNavigationContributor implements NavigationContributor {
     }
 
     @Override
-    public List<NavigationItem> contribute(UUID tenantId) {
-        return navigationMapper.selectVisibleByTenant(tenantId).stream()
+    public List<NavigationItem> contribute() {
+        return navigationMapper.selectVisible().stream()
                 .map(this::toItem)
                 .toList();
     }

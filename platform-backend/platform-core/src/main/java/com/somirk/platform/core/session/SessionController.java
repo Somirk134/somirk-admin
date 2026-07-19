@@ -12,13 +12,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/session")
 public class SessionController {
-    public static final UUID DEFAULT_TENANT_ID = UUID.fromString("0190f6c4-6200-7000-8000-000000000001");
-
     private final IdentityService identityService;
     private final PermissionService permissionService;
 
@@ -31,12 +28,8 @@ public class SessionController {
     ApiResponse<Map<String, Object>> current(Authentication authentication, HttpServletRequest request) {
         var userId = SessionSupport.requireUserId(request, authentication);
         var profile = identityService.requireUserProfile(userId);
-        var tenantId = SessionSupport.resolveTenantId(request, userId, identityService);
-        var permissions = permissionService.resolveCodes(userId, tenantId).stream().sorted().toList();
-        var grants = permissionService.resolveGrants(userId, tenantId);
-        var tenants = identityService.listUserTenants(userId).stream()
-                .map(tenant -> Map.<String, Object>of("id", tenant.id(), "name", tenant.name(), "code", tenant.code()))
-                .toList();
+        var permissions = permissionService.resolveCodes(userId).stream().sorted().toList();
+        var grants = permissionService.resolveGrants(userId);
         return ApiResponse.ok(Map.of(
                 "authenticated", true,
                 "user", Map.of(
@@ -44,10 +37,8 @@ public class SessionController {
                         "username", profile.username(),
                         "displayName", profile.displayName(),
                         "email", profile.email() == null ? "" : profile.email()),
-                "tenantId", tenantId,
                 "permissions", permissions,
-                "grants", grants,
-                "tenants", tenants
+                "grants", grants
         ), TraceId.current());
     }
 

@@ -14,6 +14,9 @@ import com.somirk.platform.core.system.service.SystemAdminService;
 import com.somirk.platform.core.system.entity.SysConfig;
 import com.somirk.platform.core.system.entity.SysDictData;
 import com.somirk.platform.core.system.entity.SysDictType;
+import com.somirk.platform.core.system.entity.SysLoginLog;
+import com.somirk.platform.core.system.entity.SysOperLog;
+import com.somirk.platform.core.system.service.LogRecordService;
 import com.somirk.platform.shared.api.ApiResponse;
 import com.somirk.platform.shared.api.TraceId;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -35,10 +38,15 @@ import java.util.UUID;
 public class SystemAdminController {
     private final SystemAdminService systemAdminService;
     private final DictConfigService dictConfigService;
+    private final LogRecordService logRecordService;
 
-    public SystemAdminController(SystemAdminService systemAdminService, DictConfigService dictConfigService) {
+    public SystemAdminController(
+            SystemAdminService systemAdminService,
+            DictConfigService dictConfigService,
+            LogRecordService logRecordService) {
         this.systemAdminService = systemAdminService;
         this.dictConfigService = dictConfigService;
+        this.logRecordService = logRecordService;
     }
 
     @GetMapping("/users")
@@ -227,5 +235,17 @@ public class SystemAdminController {
     ApiResponse<Void> deleteConfig(@PathVariable UUID id) {
         dictConfigService.deleteConfig(id);
         return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @GetMapping("/oper-logs")
+    @PreAuthorize("@permission.check('system:operlog:list')")
+    ApiResponse<List<SysOperLog>> operLogs() {
+        return ApiResponse.ok(logRecordService.listOperLogs(), TraceId.current());
+    }
+
+    @GetMapping("/login-logs")
+    @PreAuthorize("@permission.check('system:loginlog:list')")
+    ApiResponse<List<SysLoginLog>> loginLogs() {
+        return ApiResponse.ok(logRecordService.listLoginLogs(), TraceId.current());
     }
 }

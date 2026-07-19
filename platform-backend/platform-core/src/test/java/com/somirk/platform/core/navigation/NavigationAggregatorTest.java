@@ -7,7 +7,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -22,16 +21,15 @@ class NavigationAggregatorTest {
 
     @Test
     void mergesContributorsInSourceOrder() {
-        var tenantId = UUID.fromString("0190f6c4-6200-7000-8000-000000000001");
         when(platformContributor.source()).thenReturn("PLATFORM");
         when(pluginContributor.source()).thenReturn("PLUGIN");
-        when(platformContributor.contribute(tenantId)).thenReturn(List.of(
+        when(platformContributor.contribute()).thenReturn(List.of(
                 NavigationItem.builder().id("workbench").name("工作台").sort(10).source("PLATFORM").build()));
-        when(pluginContributor.contribute(tenantId)).thenReturn(List.of(
+        when(pluginContributor.contribute()).thenReturn(List.of(
                 NavigationItem.builder().id("plugin:demo").name("示例").sort(1000).source("PLUGIN").build()));
 
         var aggregator = new NavigationAggregator(List.of(pluginContributor, platformContributor));
-        var items = aggregator.aggregate(tenantId);
+        var items = aggregator.aggregate();
 
         assertThat(items).extracting(NavigationItem::id).containsExactly("workbench", "plugin:demo");
     }

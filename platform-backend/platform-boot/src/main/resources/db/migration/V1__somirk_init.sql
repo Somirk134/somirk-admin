@@ -1,18 +1,9 @@
--- Somirk Admin 数据库初始化（Flyway V1，新环境仅需执行此脚本）
+-- Somirk Admin 数据库初始化（单应用，无 SaaS 多租户）
 -- 开发环境重建：docker compose -f deploy/compose.yml down -v && docker compose -f deploy/compose.yml up -d
 
 -- ---------------------------------------------------------------------------
--- 身份与租户
+-- 身份与组织
 -- ---------------------------------------------------------------------------
-CREATE TABLE sys_tenant (
-    id UUID PRIMARY KEY,
-    code VARCHAR(64) NOT NULL UNIQUE,
-    name VARCHAR(128) NOT NULL,
-    status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
 CREATE TABLE sys_dept (
     id UUID PRIMARY KEY,
     parent_id UUID REFERENCES sys_dept(id) ON DELETE SET NULL,
@@ -34,23 +25,12 @@ CREATE TABLE sys_user (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE sys_tenant_member (
-    id UUID PRIMARY KEY,
-    tenant_id UUID NOT NULL REFERENCES sys_tenant(id),
-    user_id UUID NOT NULL REFERENCES sys_user(id),
-    status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE',
-    joined_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (tenant_id, user_id)
-);
-
 CREATE TABLE sys_role (
     id UUID PRIMARY KEY,
-    tenant_id UUID NOT NULL REFERENCES sys_tenant(id),
-    code VARCHAR(64) NOT NULL,
+    code VARCHAR(64) NOT NULL UNIQUE,
     name VARCHAR(128) NOT NULL,
     built_in BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (tenant_id, code)
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE sys_permission (
@@ -68,10 +48,10 @@ CREATE TABLE sys_role_permission (
     PRIMARY KEY (role_id, permission_id)
 );
 
-CREATE TABLE sys_member_role (
-    tenant_member_id UUID NOT NULL REFERENCES sys_tenant_member(id) ON DELETE CASCADE,
+CREATE TABLE sys_user_role (
+    user_id UUID NOT NULL REFERENCES sys_user(id) ON DELETE CASCADE,
     role_id UUID NOT NULL REFERENCES sys_role(id) ON DELETE CASCADE,
-    PRIMARY KEY (tenant_member_id, role_id)
+    PRIMARY KEY (user_id, role_id)
 );
 
 -- ---------------------------------------------------------------------------
@@ -87,7 +67,6 @@ CREATE TABLE sys_navigation (
     type VARCHAR(32) NOT NULL DEFAULT 'ROUTE',
     sort INT NOT NULL DEFAULT 0,
     visible BOOLEAN NOT NULL DEFAULT TRUE,
-    tenant_id UUID REFERENCES sys_tenant(id),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -126,11 +105,10 @@ CREATE TABLE sys_config (
 -- ---------------------------------------------------------------------------
 CREATE TABLE sys_workbench_layout (
     id UUID PRIMARY KEY,
-    tenant_id UUID NOT NULL REFERENCES sys_tenant(id),
     user_id UUID NOT NULL REFERENCES sys_user(id),
     layout_json JSONB NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (tenant_id, user_id)
+    UNIQUE (user_id)
 );
 
 CREATE TABLE platform_plugin (
@@ -153,11 +131,9 @@ CREATE TABLE platform_plugin_version (
 
 CREATE TABLE platform_plugin_config (
     id UUID PRIMARY KEY,
-    tenant_id UUID NOT NULL REFERENCES sys_tenant(id),
-    plugin_id VARCHAR(128) NOT NULL REFERENCES platform_plugin(id),
+    plugin_id VARCHAR(128) NOT NULL REFERENCES platform_plugin(id) UNIQUE,
     config_json JSONB NOT NULL DEFAULT '{}',
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (tenant_id, plugin_id)
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE platform_plugin_migration (
@@ -232,10 +208,9 @@ CREATE TABLE oauth2_authorization (
 -- ---------------------------------------------------------------------------
 -- 索引
 -- ---------------------------------------------------------------------------
-CREATE INDEX idx_tenant_member_tenant ON sys_tenant_member(tenant_id);
-CREATE INDEX idx_role_tenant ON sys_role(tenant_id);
-CREATE INDEX idx_workbench_tenant_user ON sys_workbench_layout(tenant_id, user_id);
-CREATE INDEX idx_navigation_tenant ON sys_navigation(tenant_id);
+CREATE INDEX idx_user_role_user ON sys_user_role(user_id);
+CREATE INDEX idx_user_role_role ON sys_user_role(role_id);
+CREATE INDEX idx_workbench_user ON sys_workbench_layout(user_id);
 CREATE INDEX idx_navigation_parent ON sys_navigation(parent_id);
 CREATE INDEX idx_navigation_sort ON sys_navigation(sort);
 CREATE INDEX idx_platform_plugin_state ON platform_plugin(state);
@@ -244,9 +219,6 @@ CREATE INDEX idx_platform_plugin_version_plugin ON platform_plugin_version(plugi
 -- ---------------------------------------------------------------------------
 -- 种子数据
 -- ---------------------------------------------------------------------------
-INSERT INTO sys_tenant (id, code, name) VALUES
-('0190f6c4-6200-7000-8000-000000000001', 'demo', 'Somirk 演示企业');
-
 INSERT INTO sys_dept (id, parent_id, name, sort) VALUES
 ('0190f6c4-6200-7000-8000-000000000501', NULL, 'Somirk 科技', 1),
 ('0190f6c4-6200-7000-8000-000000000502', '0190f6c4-6200-7000-8000-000000000501', '研发中心', 1);
@@ -255,11 +227,8 @@ INSERT INTO sys_dept (id, parent_id, name, sort) VALUES
 INSERT INTO sys_user (id, username, password_hash, display_name, email, status, dept_id) VALUES
 ('0190f6c4-6200-7000-8000-000000000101', 'admin', '{bcrypt}$2b$10$2T0SmI.TXZd7QA44SU0XAOVM4msfhmgeVFWFFSLC88DZmec4jQXPG', '平台管理员', 'admin@somirk.dev', 'ACTIVE', '0190f6c4-6200-7000-8000-000000000501');
 
-INSERT INTO sys_tenant_member (id, tenant_id, user_id, status) VALUES
-('0190f6c4-6200-7000-8000-000000000102', '0190f6c4-6200-7000-8000-000000000001', '0190f6c4-6200-7000-8000-000000000101', 'ACTIVE');
-
-INSERT INTO sys_role (id, tenant_id, code, name, built_in) VALUES
-('0190f6c4-6200-7000-8000-000000000401', '0190f6c4-6200-7000-8000-000000000001', 'tenant-admin', '租户管理员', TRUE);
+INSERT INTO sys_role (id, code, name, built_in) VALUES
+('0190f6c4-6200-7000-8000-000000000401', 'admin', '超级管理员', TRUE);
 
 INSERT INTO sys_permission (id, code, name, source, type) VALUES
 ('0190f6c4-6200-7000-8000-000000000201', 'workbench:read', '查看工作台', 'platform', 'MENU'),
@@ -295,20 +264,19 @@ INSERT INTO sys_permission (id, code, name, source, type) VALUES
 INSERT INTO sys_role_permission (role_id, permission_id)
 SELECT '0190f6c4-6200-7000-8000-000000000401', id FROM sys_permission;
 
-INSERT INTO sys_member_role (tenant_member_id, role_id) VALUES
-('0190f6c4-6200-7000-8000-000000000102', '0190f6c4-6200-7000-8000-000000000401');
+INSERT INTO sys_user_role (user_id, role_id) VALUES
+('0190f6c4-6200-7000-8000-000000000101', '0190f6c4-6200-7000-8000-000000000401');
 
--- tenant_id 为 NULL 表示平台级菜单
-INSERT INTO sys_navigation (id, parent_id, name, path, icon, permission, type, sort, visible, tenant_id) VALUES
-('workbench', NULL, '工作台', '/', 'dashboard', 'workbench:read', 'ROUTE', 10, TRUE, NULL),
-('plugins', NULL, '插件中心', '/plugins', 'extension', 'platform:plugin:manage', 'ROUTE', 20, TRUE, NULL),
-('system', NULL, '系统管理', NULL, 'settings', NULL, 'DIR', 100, TRUE, NULL),
-('system-user', 'system', '用户管理', '/system/user', 'user', 'system:user:list', 'ROUTE', 110, TRUE, NULL),
-('system-role', 'system', '角色管理', '/system/role', 'user-role', 'system:role:list', 'ROUTE', 120, TRUE, NULL),
-('system-menu', 'system', '菜单管理', '/system/menu', 'menu', 'system:menu:list', 'ROUTE', 130, TRUE, NULL),
-('system-dept', 'system', '部门管理', '/system/dept', 'tree-view', 'system:dept:list', 'ROUTE', 140, TRUE, NULL),
-('system-dict', 'system', '字典管理', '/system/dict', 'catalog', 'system:dict:list', 'ROUTE', 150, TRUE, NULL),
-('system-config', 'system', '参数配置', '/system/config', 'settings-adjust', 'system:config:list', 'ROUTE', 160, TRUE, NULL);
+INSERT INTO sys_navigation (id, parent_id, name, path, icon, permission, type, sort, visible) VALUES
+('workbench', NULL, '工作台', '/', 'dashboard', 'workbench:read', 'ROUTE', 10, TRUE),
+('plugins', NULL, '插件中心', '/plugins', 'extension', 'platform:plugin:manage', 'ROUTE', 20, TRUE),
+('system', NULL, '系统管理', NULL, 'settings', NULL, 'DIR', 100, TRUE),
+('system-user', 'system', '用户管理', '/system/user', 'user', 'system:user:list', 'ROUTE', 110, TRUE),
+('system-role', 'system', '角色管理', '/system/role', 'user-role', 'system:role:list', 'ROUTE', 120, TRUE),
+('system-menu', 'system', '菜单管理', '/system/menu', 'menu', 'system:menu:list', 'ROUTE', 130, TRUE),
+('system-dept', 'system', '部门管理', '/system/dept', 'tree-view', 'system:dept:list', 'ROUTE', 140, TRUE),
+('system-dict', 'system', '字典管理', '/system/dict', 'catalog', 'system:dict:list', 'ROUTE', 150, TRUE),
+('system-config', 'system', '参数配置', '/system/config', 'settings-adjust', 'system:config:list', 'ROUTE', 160, TRUE);
 
 INSERT INTO sys_dict_type (id, code, name, remark) VALUES
 ('0190f6c4-6200-7000-8000-000000000601', 'sys_user_status', '用户状态', '系统用户启用/禁用'),

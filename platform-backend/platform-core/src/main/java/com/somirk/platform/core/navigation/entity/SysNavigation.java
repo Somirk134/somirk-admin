@@ -4,7 +4,6 @@ import com.mybatisflex.annotation.Id;
 import com.mybatisflex.annotation.Table;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Table("sys_navigation")
 public class SysNavigation {
@@ -18,7 +17,6 @@ public class SysNavigation {
     private String type;
     private int sort;
     private boolean visible;
-    private UUID tenantId;
     private Instant createdAt;
 
     public String getId() {
@@ -91,14 +89,6 @@ public class SysNavigation {
 
     public void setVisible(boolean visible) {
         this.visible = visible;
-    }
-
-    public UUID getTenantId() {
-        return tenantId;
-    }
-
-    public void setTenantId(UUID tenantId) {
-        this.tenantId = tenantId;
     }
 
     public Instant getCreatedAt() {

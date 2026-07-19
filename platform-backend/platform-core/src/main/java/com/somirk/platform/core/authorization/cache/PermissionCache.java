@@ -5,6 +5,7 @@ import com.somirk.platform.core.authorization.model.PermissionSubject;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface PermissionCache {
     Optional<List<PermissionGrant>> get(PermissionSubject subject);
@@ -13,9 +14,7 @@ public interface PermissionCache {
 
     void evict(PermissionSubject subject);
 
-    void evictByUser(java.util.UUID userId);
-
-    void evictByTenant(java.util.UUID tenantId);
+    void evictByUser(UUID userId);
 
     void clear();
 }

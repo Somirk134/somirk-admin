@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.UUID;
 
 @Component
 public class NavigationAggregator {
@@ -18,10 +17,10 @@ public class NavigationAggregator {
                 .toList();
     }
 
-    public List<NavigationItem> aggregate(UUID tenantId) {
+    public List<NavigationItem> aggregate() {
         var items = new ArrayList<NavigationItem>();
         for (var contributor : contributors) {
-            items.addAll(contributor.contribute(tenantId));
+            items.addAll(contributor.contribute());
         }
         return items.stream()
                 .sorted(Comparator.comparingInt(NavigationItem::sort).thenComparing(NavigationItem::name))

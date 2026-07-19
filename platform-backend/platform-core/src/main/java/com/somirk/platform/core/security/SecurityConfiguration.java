@@ -1,7 +1,7 @@
 package com.somirk.platform.core.security;
 
+import com.somirk.platform.core.identity.security.PlatformLoginFailureHandler;
 import com.somirk.platform.core.identity.security.PlatformLoginSuccessHandler;
-import com.somirk.platform.core.session.TenantContextFilter;
 import com.somirk.platform.shared.api.TraceId;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
@@ -14,7 +14,6 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
@@ -26,7 +25,8 @@ public class SecurityConfiguration {
     @Order(2)
     SecurityFilterChain platformSecurity(
             HttpSecurity http,
-            PlatformLoginSuccessHandler loginSuccessHandler) throws Exception {
+            PlatformLoginSuccessHandler loginSuccessHandler,
+            PlatformLoginFailureHandler loginFailureHandler) throws Exception {
         var csrf = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrf.setCookieName("SOMIRK-XSRF-TOKEN");
         csrf.setHeaderName("X-SOMIRK-XSRF-TOKEN");
@@ -37,8 +37,7 @@ public class SecurityConfiguration {
             .csrf(configurer -> configurer.csrfTokenRepository(csrf))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .addFilterBefore(new TraceIdFilter(), SecurityContextHolderFilter.class)
-            .addFilterAfter(new TenantContextFilter(), AnonymousAuthenticationFilter.class)
-            .formLogin(form -> form.successHandler(loginSuccessHandler))
+            .formLogin(form -> form.successHandler(loginSuccessHandler).failureHandler(loginFailureHandler))
             .logout(logout -> logout.logoutUrl("/api/v1/session/logout").logoutSuccessHandler((request, response, authentication) -> {
                 response.setStatus(HttpServletResponse.SC_OK);
                 response.setCharacterEncoding(StandardCharsets.UTF_8.name());

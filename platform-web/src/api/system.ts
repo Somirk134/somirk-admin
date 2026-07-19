@@ -55,6 +55,30 @@ export interface SystemConfig {
   remark: string | null
 }
 
+export interface OperLog {
+  id: string
+  userId: string | null
+  username: string | null
+  module: string
+  action: string
+  requestMethod: string
+  requestUri: string
+  ip: string | null
+  status: string
+  errorMsg: string | null
+  durationMs: number
+  createdAt: string
+}
+
+export interface LoginLog {
+  id: string
+  username: string
+  ip: string | null
+  status: string
+  message: string | null
+  createdAt: string
+}
+
 const jsonHeaders = { 'Content-Type': 'application/json' }
 
 export const systemApi = {
@@ -86,5 +110,7 @@ export const systemApi = {
   configValue: (key: string) => api<string | null>(`/api/v1/system/configs/value/${encodeURIComponent(key)}`),
   createConfig: (body: Record<string, unknown>) => api<string>('/api/v1/system/configs', { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }),
   updateConfig: (id: string, body: Record<string, unknown>) => api<void>(`/api/v1/system/configs/${id}`, { method: 'PUT', headers: jsonHeaders, body: JSON.stringify(body) }),
-  deleteConfig: (id: string) => api<void>(`/api/v1/system/configs/${id}`, { method: 'DELETE' })
+  deleteConfig: (id: string) => api<void>(`/api/v1/system/configs/${id}`, { method: 'DELETE' }),
+  operLogs: () => api<OperLog[]>('/api/v1/system/oper-logs'),
+  loginLogs: () => api<LoginLog[]>('/api/v1/system/login-logs')
 }

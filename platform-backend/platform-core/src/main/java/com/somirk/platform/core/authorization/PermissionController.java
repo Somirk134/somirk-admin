@@ -2,7 +2,6 @@ package com.somirk.platform.core.authorization;
 
 import com.somirk.platform.core.authorization.model.PermissionGrant;
 import com.somirk.platform.core.authorization.service.PermissionService;
-import com.somirk.platform.core.identity.service.IdentityService;
 import com.somirk.platform.core.session.SessionSupport;
 import com.somirk.platform.shared.api.ApiResponse;
 import com.somirk.platform.shared.api.TraceId;
@@ -20,27 +19,23 @@ import java.util.Map;
 @RequestMapping("/api/v1/permissions")
 public class PermissionController {
     private final PermissionService permissionService;
-    private final IdentityService identityService;
 
-    public PermissionController(PermissionService permissionService, IdentityService identityService) {
+    public PermissionController(PermissionService permissionService) {
         this.permissionService = permissionService;
-        this.identityService = identityService;
     }
 
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     ApiResponse<List<PermissionGrant>> current(Authentication authentication, HttpServletRequest request) {
         var userId = SessionSupport.requireUserId(request, authentication);
-        var tenantId = SessionSupport.resolveTenantId(request, userId, identityService);
-        return ApiResponse.ok(permissionService.resolveGrants(userId, tenantId), TraceId.current());
+        return ApiResponse.ok(permissionService.resolveGrants(userId), TraceId.current());
     }
 
     @GetMapping("/codes")
     @PreAuthorize("isAuthenticated()")
     ApiResponse<Map<String, Object>> codes(Authentication authentication, HttpServletRequest request) {
         var userId = SessionSupport.requireUserId(request, authentication);
-        var tenantId = SessionSupport.resolveTenantId(request, userId, identityService);
-        var grants = permissionService.resolveGrants(userId, tenantId);
+        var grants = permissionService.resolveGrants(userId);
         return ApiResponse.ok(Map.of(
                 "permissions", grants.stream().map(PermissionGrant::code).toList(),
                 "grants", grants

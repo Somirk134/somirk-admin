@@ -7,7 +7,6 @@ import com.somirk.platform.core.navigation.entity.SysNavigation;
 import com.somirk.platform.core.navigation.mapper.SysNavigationMapper;
 import com.somirk.platform.core.navigation.model.NavigationItem;
 import com.somirk.platform.core.navigation.support.NavigationTreeBuilder;
-import com.somirk.platform.core.session.SessionController;
 import com.somirk.platform.core.system.entity.SysDept;
 import com.somirk.platform.core.system.mapper.SysDeptMapper;
 import com.somirk.platform.core.system.mapper.SystemQueryMapper;
@@ -27,8 +26,6 @@ import java.util.UUID;
 
 @Service
 public class SystemAdminService {
-    private static final UUID DEMO_TENANT_ID = SessionController.DEFAULT_TENANT_ID;
-
     private final SystemQueryMapper queryMapper;
     private final SysUserMapper userMapper;
     private final SysDeptMapper deptMapper;
@@ -76,11 +73,7 @@ public class SystemAdminService {
         user.setStatus(request.status() == null ? "ACTIVE" : request.status());
         userMapper.insert(user);
         jdbcTemplate.update("UPDATE sys_user SET dept_id = ? WHERE id = ?", request.deptId(), userId);
-        var memberId = UUID.randomUUID();
-        jdbcTemplate.update(
-                "INSERT INTO sys_tenant_member(id, tenant_id, user_id, status) VALUES (?, ?, ?, 'ACTIVE')",
-                memberId, DEMO_TENANT_ID, userId);
-        assignRoles(memberId, request.roleIds());
+        assignRoles(userId, request.roleIds());
         return userId;
     }
 
@@ -98,21 +91,17 @@ public class SystemAdminService {
         }
         userMapper.update(user);
         jdbcTemplate.update("UPDATE sys_user SET dept_id = ? WHERE id = ?", request.deptId(), userId);
-        var memberId = jdbcTemplate.queryForObject(
-                "SELECT id FROM sys_tenant_member WHERE tenant_id = ? AND user_id = ?",
-                UUID.class, DEMO_TENANT_ID, userId);
-        assignRoles(memberId, request.roleIds());
+        assignRoles(userId, request.roleIds());
     }
 
     @Transactional
     public void deleteUser(UUID userId) {
-        jdbcTemplate.update("DELETE FROM sys_member_role WHERE tenant_member_id IN (SELECT id FROM sys_tenant_member WHERE user_id = ?)", userId);
-        jdbcTemplate.update("DELETE FROM sys_tenant_member WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM sys_user_role WHERE user_id = ?", userId);
         userMapper.deleteById(userId);
     }
 
     public List<Map<String, Object>> listRoles() {
-        return queryMapper.selectRoles(DEMO_TENANT_ID).stream().<Map<String, Object>>map(row -> {
+        return queryMapper.selectRoles().stream().<Map<String, Object>>map(row -> {
             var copy = new HashMap<String, Object>(row);
             copy.put("permissionCodes", queryMapper.selectPermissionCodesByRoleId((UUID) row.get("id")));
             return copy;
@@ -127,8 +116,8 @@ public class SystemAdminService {
     public UUID createRole(RoleSaveRequest request) {
         var roleId = UUID.randomUUID();
         jdbcTemplate.update(
-                "INSERT INTO sys_role(id, tenant_id, code, name, built_in) VALUES (?, ?, ?, ?, FALSE)",
-                roleId, DEMO_TENANT_ID, request.code(), request.name());
+                "INSERT INTO sys_role(id, code, name, built_in) VALUES (?, ?, ?, FALSE)",
+                roleId, request.code(), request.name());
         saveRolePermissions(roleId, request.permissionCodes());
         return roleId;
     }
@@ -216,13 +205,13 @@ public class SystemAdminService {
         deptMapper.deleteById(id);
     }
 
-    private void assignRoles(UUID memberId, List<UUID> roleIds) {
-        jdbcTemplate.update("DELETE FROM sys_member_role WHERE tenant_member_id = ?", memberId);
+    private void assignRoles(UUID userId, List<UUID> roleIds) {
+        jdbcTemplate.update("DELETE FROM sys_user_role WHERE user_id = ?", userId);
         if (roleIds == null) {
             return;
         }
         for (var roleId : roleIds) {
-            jdbcTemplate.update("INSERT INTO sys_member_role(tenant_member_id, role_id) VALUES (?, ?)", memberId, roleId);
+            jdbcTemplate.update("INSERT INTO sys_user_role(user_id, role_id) VALUES (?, ?)", userId, roleId);
         }
     }
 

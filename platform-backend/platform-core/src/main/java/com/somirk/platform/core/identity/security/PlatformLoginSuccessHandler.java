@@ -1,7 +1,8 @@
 package com.somirk.platform.core.identity.security;
 
 import com.somirk.platform.core.identity.model.PlatformUserDetails;
-import com.somirk.platform.core.identity.service.IdentityService;
+import com.somirk.platform.core.system.service.LogRecordService;
+import com.somirk.platform.core.system.support.ClientIpSupport;
 import com.somirk.platform.shared.session.SessionAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -13,10 +14,10 @@ import java.io.IOException;
 
 @Component
 public class PlatformLoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessHandler {
-    private final IdentityService identityService;
+    private final LogRecordService logRecordService;
 
-    public PlatformLoginSuccessHandler(IdentityService identityService) {
-        this.identityService = identityService;
+    public PlatformLoginSuccessHandler(LogRecordService logRecordService) {
+        this.logRecordService = logRecordService;
         setDefaultTargetUrl("/");
         setAlwaysUseDefaultTargetUrl(false);
     }
@@ -28,7 +29,7 @@ public class PlatformLoginSuccessHandler extends SavedRequestAwareAuthentication
         var principal = (PlatformUserDetails) authentication.getPrincipal();
         var session = request.getSession(true);
         session.setAttribute(SessionAttributes.USER_ID, principal.getUserId());
-        session.setAttribute(SessionAttributes.TENANT_ID, identityService.resolvePrimaryTenantId(principal.getUserId()));
+        logRecordService.recordLogin(principal.getUsername(), ClientIpSupport.resolve(request), true, "登录成功");
         super.onAuthenticationSuccess(request, response, authentication);
     }
 }

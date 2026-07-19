@@ -12,17 +12,13 @@ import java.util.UUID;
 public interface PermissionMapper {
     @Select("""
             SELECT DISTINCT p.code AS code, p.type AS type
-            FROM sys_tenant_member tm
-            JOIN sys_member_role mr ON mr.tenant_member_id = tm.id
-            JOIN sys_role r ON r.id = mr.role_id AND r.tenant_id = tm.tenant_id
-            JOIN sys_role_permission rp ON rp.role_id = r.id
+            FROM sys_user_role ur
+            JOIN sys_role_permission rp ON rp.role_id = ur.role_id
             JOIN sys_permission p ON p.id = rp.permission_id
-            WHERE tm.user_id = #{userId}
-              AND tm.tenant_id = #{tenantId}
-              AND tm.status = 'ACTIVE'
+            WHERE ur.user_id = #{userId}
             ORDER BY p.code
             """)
-    List<PermissionRow> findGrantsByUserAndTenant(@Param("userId") UUID userId, @Param("tenantId") UUID tenantId);
+    List<PermissionRow> findGrantsByUser(@Param("userId") UUID userId);
 
     record PermissionRow(String code, String type) {
     }

@@ -37,11 +37,6 @@ public class InMemoryPermissionCache implements PermissionCache {
     }
 
     @Override
-    public void evictByTenant(UUID tenantId) {
-        store.keySet().removeIf(key -> key.tenantId().equals(tenantId));
-    }
-
-    @Override
     public void clear() {
         store.clear();
     }

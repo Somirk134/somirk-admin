@@ -37,11 +37,6 @@ public class RedisPermissionCache implements PermissionCache {
     }
 
     @Override
-    public void evictByTenant(UUID tenantId) {
-        throw new UnsupportedOperationException("Redis 权限缓存尚未实现");
-    }
-
-    @Override
     public void clear() {
         throw new UnsupportedOperationException("Redis 权限缓存尚未实现");
     }

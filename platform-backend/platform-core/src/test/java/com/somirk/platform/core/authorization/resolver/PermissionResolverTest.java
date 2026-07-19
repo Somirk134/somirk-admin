@@ -23,7 +23,6 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PermissionResolverTest {
     private static final UUID USER_ID = UUID.fromString("0190f6c4-6200-7000-8000-000000000101");
-    private static final UUID TENANT_ID = UUID.fromString("0190f6c4-6200-7000-8000-000000000001");
 
     @Mock
     private PermissionRepository permissionRepository;
@@ -37,23 +36,23 @@ class PermissionResolverTest {
     @Test
     void usesCacheBeforeRepository() {
         var grants = List.of(new PermissionGrant("workbench:read", PermissionType.MENU));
-        when(permissionCache.get(new PermissionSubject(USER_ID, TENANT_ID))).thenReturn(Optional.of(grants));
+        when(permissionCache.get(new PermissionSubject(USER_ID))).thenReturn(Optional.of(grants));
 
-        var resolved = permissionResolver.resolveGrants(USER_ID, TENANT_ID);
+        var resolved = permissionResolver.resolveGrants(USER_ID);
 
         assertThat(resolved).isEqualTo(grants);
-        verify(permissionRepository, times(0)).findGrantsByUserAndTenant(USER_ID, TENANT_ID);
+        verify(permissionRepository, times(0)).findGrantsByUser(USER_ID);
     }
 
     @Test
     void loadsFromRepositoryOnCacheMiss() {
         var grants = List.of(new PermissionGrant("file:upload", PermissionType.API));
-        when(permissionCache.get(new PermissionSubject(USER_ID, TENANT_ID))).thenReturn(Optional.empty());
-        when(permissionRepository.findGrantsByUserAndTenant(USER_ID, TENANT_ID)).thenReturn(grants);
+        when(permissionCache.get(new PermissionSubject(USER_ID))).thenReturn(Optional.empty());
+        when(permissionRepository.findGrantsByUser(USER_ID)).thenReturn(grants);
 
-        var resolved = permissionResolver.resolveGrants(USER_ID, TENANT_ID);
+        var resolved = permissionResolver.resolveGrants(USER_ID);
 
         assertThat(resolved).isEqualTo(grants);
-        verify(permissionCache).put(new PermissionSubject(USER_ID, TENANT_ID), grants);
+        verify(permissionCache).put(new PermissionSubject(USER_ID), grants);
     }
 }

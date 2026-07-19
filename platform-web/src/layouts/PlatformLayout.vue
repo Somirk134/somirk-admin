@@ -18,7 +18,7 @@ const theme = useThemeStore()
 const paletteOpen = ref(false)
 const collapsed = ref(false)
 
-const tenantName = computed(() => session.session?.tenants.find(t => t.id === session.session?.tenantId)?.name ?? '工作空间')
+const tenantName = computed(() => session.session?.user.displayName ?? '管理员')
 const activeKey = computed(() => (route.meta.fullPath as string | undefined) ?? route.path)
 
 function toMenuOptions(items: NavigationItem[]): MenuOption[] {
