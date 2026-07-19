@@ -3,7 +3,11 @@ import type { NavigationItem } from '@/types/navigation'
 
 const knownViews: Record<string, () => Promise<unknown>> = {
   '/': () => import('@/views/WorkbenchView.vue'),
-  '/plugins': () => import('@/views/PluginsView.vue')
+  '/plugins': () => import('@/views/PluginsView.vue'),
+  '/system/user': () => import('@/views/system/UserView.vue'),
+  '/system/role': () => import('@/views/system/RoleView.vue'),
+  '/system/menu': () => import('@/views/system/MenuView.vue'),
+  '/system/dept': () => import('@/views/system/DeptView.vue')
 }
 
 export function resolveView(path: string | null) {
@@ -67,7 +71,12 @@ export function navigationIcon(icon: string | null) {
   const map: Record<string, string> = {
     dashboard: 'i-carbon-dashboard',
     extension: 'i-carbon-plug',
-    plug: 'i-carbon-plug'
+    plug: 'i-carbon-plug',
+    settings: 'i-carbon-settings',
+    user: 'i-carbon-user',
+    'user-role': 'i-carbon-user-role',
+    menu: 'i-carbon-menu',
+    'tree-view': 'i-carbon-tree-view'
   }
   if (!icon) return 'i-carbon-circle-dash'
   return map[icon] ?? `i-carbon-${icon}`

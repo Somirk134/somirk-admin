@@ -45,6 +45,15 @@ class SomirkPlatformApplicationTests {
     @MockitoBean
     private PluginPermissionRegistrar pluginPermissionRegistrar;
 
+    @MockitoBean
+    private com.somirk.platform.core.system.mapper.SysDeptMapper sysDeptMapper;
+
+    @MockitoBean
+    private com.somirk.platform.core.system.mapper.SystemQueryMapper systemQueryMapper;
+
+    @MockitoBean
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
     @Test
     void contextLoads() {
     }

@@ -8,8 +8,14 @@ export const useNavigationStore = defineStore('navigation', () => {
   const tree = ref<NavigationItem[]>([])
   const loaded = ref(false)
 
-  async function load() {
+  async function load(force = false) {
+    if (loaded.value && !force) return tree.value
     tree.value = await api<NavigationItem[]>('/api/v1/navigation')
+    if (force) {
+      const { resetNavigationRoutes, ensureNavigationRoutes } = await import('@/router')
+      resetNavigationRoutes()
+      await ensureNavigationRoutes(tree.value)
+    }
     loaded.value = true
     return tree.value
   }

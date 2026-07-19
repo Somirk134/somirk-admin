@@ -1,0 +1,138 @@
+package com.somirk.platform.core.system;
+
+import com.somirk.platform.core.navigation.model.NavigationItem;
+import com.somirk.platform.core.system.entity.SysDept;
+import com.somirk.platform.core.system.model.DeptSaveRequest;
+import com.somirk.platform.core.system.model.MenuSaveRequest;
+import com.somirk.platform.core.system.model.RoleSaveRequest;
+import com.somirk.platform.core.system.model.UserSaveRequest;
+import com.somirk.platform.core.system.service.SystemAdminService;
+import com.somirk.platform.shared.api.ApiResponse;
+import com.somirk.platform.shared.api.TraceId;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/system")
+public class SystemAdminController {
+    private final SystemAdminService systemAdminService;
+
+    public SystemAdminController(SystemAdminService systemAdminService) {
+        this.systemAdminService = systemAdminService;
+    }
+
+    @GetMapping("/users")
+    @PreAuthorize("@permission.check('system:user:list')")
+    ApiResponse<List<Map<String, Object>>> users() {
+        return ApiResponse.ok(systemAdminService.listUsers(), TraceId.current());
+    }
+
+    @PostMapping("/users")
+    @PreAuthorize("@permission.check('system:user:add')")
+    ApiResponse<UUID> createUser(@RequestBody UserSaveRequest request) {
+        return ApiResponse.ok(systemAdminService.createUser(request), TraceId.current());
+    }
+
+    @PutMapping("/users/{id}")
+    @PreAuthorize("@permission.check('system:user:edit')")
+    ApiResponse<Void> updateUser(@PathVariable UUID id, @RequestBody UserSaveRequest request) {
+        systemAdminService.updateUser(id, request);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @DeleteMapping("/users/{id}")
+    @PreAuthorize("@permission.check('system:user:delete')")
+    ApiResponse<Void> deleteUser(@PathVariable UUID id) {
+        systemAdminService.deleteUser(id);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @GetMapping("/roles")
+    @PreAuthorize("@permission.check('system:role:list')")
+    ApiResponse<List<Map<String, Object>>> roles() {
+        return ApiResponse.ok(systemAdminService.listRoles(), TraceId.current());
+    }
+
+    @GetMapping("/permissions")
+    @PreAuthorize("@permission.check('system:role:list')")
+    ApiResponse<List<String>> permissions() {
+        return ApiResponse.ok(systemAdminService.listPermissionOptions(), TraceId.current());
+    }
+
+    @PostMapping("/roles")
+    @PreAuthorize("@permission.check('system:role:add')")
+    ApiResponse<UUID> createRole(@RequestBody RoleSaveRequest request) {
+        return ApiResponse.ok(systemAdminService.createRole(request), TraceId.current());
+    }
+
+    @PutMapping("/roles/{id}")
+    @PreAuthorize("@permission.check('system:role:edit')")
+    ApiResponse<Void> updateRole(@PathVariable UUID id, @RequestBody RoleSaveRequest request) {
+        systemAdminService.updateRole(id, request);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @DeleteMapping("/roles/{id}")
+    @PreAuthorize("@permission.check('system:role:delete')")
+    ApiResponse<Void> deleteRole(@PathVariable UUID id) {
+        systemAdminService.deleteRole(id);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @GetMapping("/menus")
+    @PreAuthorize("@permission.check('system:menu:list')")
+    ApiResponse<List<NavigationItem>> menus() {
+        return ApiResponse.ok(systemAdminService.listMenus(), TraceId.current());
+    }
+
+    @PostMapping("/menus")
+    @PreAuthorize("@permission.check('system:menu:add')")
+    ApiResponse<Void> saveMenu(@RequestBody MenuSaveRequest request) {
+        systemAdminService.saveMenu(request);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @DeleteMapping("/menus/{id}")
+    @PreAuthorize("@permission.check('system:menu:delete')")
+    ApiResponse<Void> deleteMenu(@PathVariable String id) {
+        systemAdminService.deleteMenu(id);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @GetMapping("/depts")
+    @PreAuthorize("@permission.check('system:dept:list')")
+    ApiResponse<List<SysDept>> depts() {
+        return ApiResponse.ok(systemAdminService.listDepts(), TraceId.current());
+    }
+
+    @PostMapping("/depts")
+    @PreAuthorize("@permission.check('system:dept:add')")
+    ApiResponse<UUID> createDept(@RequestBody DeptSaveRequest request) {
+        return ApiResponse.ok(systemAdminService.createDept(request), TraceId.current());
+    }
+
+    @PutMapping("/depts/{id}")
+    @PreAuthorize("@permission.check('system:dept:edit')")
+    ApiResponse<Void> updateDept(@PathVariable UUID id, @RequestBody DeptSaveRequest request) {
+        systemAdminService.updateDept(id, request);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @DeleteMapping("/depts/{id}")
+    @PreAuthorize("@permission.check('system:dept:delete')")
+    ApiResponse<Void> deleteDept(@PathVariable UUID id) {
+        systemAdminService.deleteDept(id);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+}

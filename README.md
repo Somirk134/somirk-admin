@@ -1,16 +1,26 @@
-# Somirk Platform
+# Somirk Admin
 
-面向未来企业应用的模块化、插件化、跨端开发平台。当前仓库实现第一阶段可运行纵向基线。
+开箱即用的企业后台管理脚手架，参考 [mars-admin](https://gitee.com/Marsfactory/mars-admin) 能力模型：**用户 / 角色 / 菜单 / 部门** CRUD、动态菜单路由、按钮级权限。基于 Spring Boot + Vue 3 + Naive UI，并保留可选 PF4J 插件扩展能力。
+
+## 功能概览
+
+| 模块 | 说明 |
+|------|------|
+| 身份认证 | Session + CSRF，数据库用户仓储 |
+| 系统管理 | 用户、角色、菜单、部门 CRUD（`/api/v1/system/*`） |
+| 动态导航 | `sys_navigation` 驱动侧边栏与前端路由 |
+| 权限控制 | RBAC + `@PreAuthorize` + 前端 `can()` |
+| 插件中心 | PF4J 插件安装/启停（可选扩展） |
 
 ## 目录
 
-- `platform-backend`：Spring Boot 4.1 模块化单体、BFF、RBAC 与插件运行时
-- `platform-web`：Vue 3、Naive UI、UnoCSS 现代工作台
-- `platform-mobile`：UniApp X 移动端交互骨架
-- `platform-contracts`：OpenAPI、插件清单 Schema 与设计令牌
-- `plugins/demo-plugin`：PF4J 示例插件
-- `deploy`：PostgreSQL、Redis、MinIO 本地基础设施
-- `docs/architecture`：C4、ER 与关键时序图
+- `platform-backend` — Spring Boot 4.1 后端
+- `platform-web` — Vue 3 + Naive UI 管理端
+- `platform-mobile` — UniApp 移动端骨架
+- `platform-contracts` — OpenAPI 与插件契约
+- `plugins/demo-plugin` — 示例插件
+- `sql/somirk-system.sql` — 初始化说明（实际迁移见 Flyway V1~V6）
+- `deploy` — PostgreSQL、Redis、MinIO
 
 ## 本地启动
 
@@ -28,9 +38,17 @@ pnpm install
 pnpm dev
 ```
 
-访问 Web `http://localhost:5173`，演示账号为 `admin / Somirk@2026`。OpenAPI UI 位于 `http://localhost:8080/swagger-ui.html`。
+- Web：`http://localhost:5173`
+- 演示账号：`admin / Somirk@2026`
+- OpenAPI：`http://localhost:8080/swagger-ui.html`
 
-示例插件构建产物位于 `plugins/demo-plugin/target/somirk-demo-plugin-0.1.0-SNAPSHOT.jar`，可在插件中心在线上传并启停。
+## 系统管理 API
 
-> 演示账号 `admin / Somirk@2026` 使用数据库身份仓储（`sys_user`），权限来自租户角色授权。
+| 资源 | 路径 |
+|------|------|
+| 用户 | `GET/POST /api/v1/system/users`，`PUT/DELETE /api/v1/system/users/{id}` |
+| 角色 | `GET/POST /api/v1/system/roles`，`PUT/DELETE /api/v1/system/roles/{id}` |
+| 菜单 | `GET/POST /api/v1/system/menus`，`DELETE /api/v1/system/menus/{id}` |
+| 部门 | `GET/POST /api/v1/system/depts`，`PUT/DELETE /api/v1/system/depts/{id}` |
 
+菜单变更后前端会重新加载导航树；新增路由页面需在 `platform-web/src/router/dynamic.ts` 的 `knownViews` 中注册组件映射。
