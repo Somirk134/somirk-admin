@@ -2,7 +2,7 @@
 -- 生产环境推荐使用 Flyway 迁移（platform-boot/src/main/resources/db/migration/V1~V6）
 -- 本文件用于快速了解核心表结构与种子数据范围
 
-\echo 'Somirk Admin uses Flyway migrations V1__platform_baseline through V6__system_admin.'
+\echo 'Somirk Admin uses Flyway migrations V1__platform_baseline through V7__dict_and_config.'
 \echo 'Run the Spring Boot application to apply migrations automatically.'
 
 -- 核心模块：

@@ -54,6 +54,15 @@ class SomirkPlatformApplicationTests {
     @MockitoBean
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
+    @MockitoBean
+    private com.somirk.platform.core.system.mapper.SysDictTypeMapper sysDictTypeMapper;
+
+    @MockitoBean
+    private com.somirk.platform.core.system.mapper.SysDictDataMapper sysDictDataMapper;
+
+    @MockitoBean
+    private com.somirk.platform.core.system.mapper.SysConfigMapper sysConfigMapper;
+
     @Test
     void contextLoads() {
     }

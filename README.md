@@ -7,7 +7,7 @@
 | 模块 | 说明 |
 |------|------|
 | 身份认证 | Session + CSRF，数据库用户仓储 |
-| 系统管理 | 用户、角色、菜单、部门 CRUD（`/api/v1/system/*`） |
+| 系统管理 | 用户、角色、菜单、部门、字典、参数配置 CRUD（`/api/v1/system/*`） |
 | 动态导航 | `sys_navigation` 驱动侧边栏与前端路由 |
 | 权限控制 | RBAC + `@PreAuthorize` + 前端 `can()` |
 | 插件中心 | PF4J 插件安装/启停（可选扩展） |
@@ -19,7 +19,7 @@
 - `platform-mobile` — UniApp 移动端骨架
 - `platform-contracts` — OpenAPI 与插件契约
 - `plugins/demo-plugin` — 示例插件
-- `sql/somirk-system.sql` — 初始化说明（实际迁移见 Flyway V1~V6）
+- `sql/somirk-system.sql` — 初始化说明（实际迁移见 Flyway V1~V7）
 - `deploy` — PostgreSQL、Redis、MinIO
 
 ## 本地启动
@@ -50,5 +50,7 @@ pnpm dev
 | 角色 | `GET/POST /api/v1/system/roles`，`PUT/DELETE /api/v1/system/roles/{id}` |
 | 菜单 | `GET/POST /api/v1/system/menus`，`DELETE /api/v1/system/menus/{id}` |
 | 部门 | `GET/POST /api/v1/system/depts`，`PUT/DELETE /api/v1/system/depts/{id}` |
+| 字典 | `GET/POST /api/v1/system/dict/types`，`GET /api/v1/system/dict/data/{typeCode}` |
+| 参数 | `GET/POST /api/v1/system/configs`，`GET /api/v1/system/configs/value/{key}` |
 
 菜单变更后前端会重新加载导航树；新增路由页面需在 `platform-web/src/router/dynamic.ts` 的 `knownViews` 中注册组件映射。

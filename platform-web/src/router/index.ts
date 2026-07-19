@@ -70,6 +70,11 @@ router.beforeEach(async to => {
     return to.fullPath
   }
 
+  const required = to.meta.permission as string | undefined
+  if (required && !permissionStore.can(required)) {
+    return '/'
+  }
+
   return true
 })
 

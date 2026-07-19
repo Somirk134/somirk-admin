@@ -2,11 +2,18 @@ package com.somirk.platform.core.system;
 
 import com.somirk.platform.core.navigation.model.NavigationItem;
 import com.somirk.platform.core.system.entity.SysDept;
+import com.somirk.platform.core.system.model.ConfigSaveRequest;
 import com.somirk.platform.core.system.model.DeptSaveRequest;
+import com.somirk.platform.core.system.model.DictDataSaveRequest;
+import com.somirk.platform.core.system.model.DictTypeSaveRequest;
 import com.somirk.platform.core.system.model.MenuSaveRequest;
 import com.somirk.platform.core.system.model.RoleSaveRequest;
 import com.somirk.platform.core.system.model.UserSaveRequest;
+import com.somirk.platform.core.system.service.DictConfigService;
 import com.somirk.platform.core.system.service.SystemAdminService;
+import com.somirk.platform.core.system.entity.SysConfig;
+import com.somirk.platform.core.system.entity.SysDictData;
+import com.somirk.platform.core.system.entity.SysDictType;
 import com.somirk.platform.shared.api.ApiResponse;
 import com.somirk.platform.shared.api.TraceId;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,9 +34,11 @@ import java.util.UUID;
 @RequestMapping("/api/v1/system")
 public class SystemAdminController {
     private final SystemAdminService systemAdminService;
+    private final DictConfigService dictConfigService;
 
-    public SystemAdminController(SystemAdminService systemAdminService) {
+    public SystemAdminController(SystemAdminService systemAdminService, DictConfigService dictConfigService) {
         this.systemAdminService = systemAdminService;
+        this.dictConfigService = dictConfigService;
     }
 
     @GetMapping("/users")
@@ -97,7 +106,7 @@ public class SystemAdminController {
     }
 
     @PostMapping("/menus")
-    @PreAuthorize("@permission.check('system:menu:add')")
+    @PreAuthorize("@permission.any('system:menu:add', 'system:menu:edit')")
     ApiResponse<Void> saveMenu(@RequestBody MenuSaveRequest request) {
         systemAdminService.saveMenu(request);
         return ApiResponse.ok(null, TraceId.current());
@@ -133,6 +142,90 @@ public class SystemAdminController {
     @PreAuthorize("@permission.check('system:dept:delete')")
     ApiResponse<Void> deleteDept(@PathVariable UUID id) {
         systemAdminService.deleteDept(id);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @GetMapping("/dict/types")
+    @PreAuthorize("@permission.check('system:dict:list')")
+    ApiResponse<List<SysDictType>> dictTypes() {
+        return ApiResponse.ok(dictConfigService.listDictTypes(), TraceId.current());
+    }
+
+    @PostMapping("/dict/types")
+    @PreAuthorize("@permission.check('system:dict:add')")
+    ApiResponse<UUID> createDictType(@RequestBody DictTypeSaveRequest request) {
+        return ApiResponse.ok(dictConfigService.createDictType(request), TraceId.current());
+    }
+
+    @PutMapping("/dict/types/{id}")
+    @PreAuthorize("@permission.check('system:dict:edit')")
+    ApiResponse<Void> updateDictType(@PathVariable UUID id, @RequestBody DictTypeSaveRequest request) {
+        dictConfigService.updateDictType(id, request);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @DeleteMapping("/dict/types/{id}")
+    @PreAuthorize("@permission.check('system:dict:delete')")
+    ApiResponse<Void> deleteDictType(@PathVariable UUID id) {
+        dictConfigService.deleteDictType(id);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @GetMapping("/dict/data/{typeCode}")
+    @PreAuthorize("isAuthenticated()")
+    ApiResponse<List<SysDictData>> dictData(@PathVariable String typeCode) {
+        return ApiResponse.ok(dictConfigService.listDictData(typeCode), TraceId.current());
+    }
+
+    @PostMapping("/dict/data")
+    @PreAuthorize("@permission.check('system:dict:add')")
+    ApiResponse<UUID> createDictData(@RequestBody DictDataSaveRequest request) {
+        return ApiResponse.ok(dictConfigService.createDictData(request), TraceId.current());
+    }
+
+    @PutMapping("/dict/data/{id}")
+    @PreAuthorize("@permission.check('system:dict:edit')")
+    ApiResponse<Void> updateDictData(@PathVariable UUID id, @RequestBody DictDataSaveRequest request) {
+        dictConfigService.updateDictData(id, request);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @DeleteMapping("/dict/data/{id}")
+    @PreAuthorize("@permission.check('system:dict:delete')")
+    ApiResponse<Void> deleteDictData(@PathVariable UUID id) {
+        dictConfigService.deleteDictData(id);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @GetMapping("/configs")
+    @PreAuthorize("@permission.check('system:config:list')")
+    ApiResponse<List<SysConfig>> configs() {
+        return ApiResponse.ok(dictConfigService.listConfigs(), TraceId.current());
+    }
+
+    @GetMapping("/configs/value/{key}")
+    @PreAuthorize("isAuthenticated()")
+    ApiResponse<String> configValue(@PathVariable String key) {
+        return ApiResponse.ok(dictConfigService.getConfigValue(key), TraceId.current());
+    }
+
+    @PostMapping("/configs")
+    @PreAuthorize("@permission.check('system:config:add')")
+    ApiResponse<UUID> createConfig(@RequestBody ConfigSaveRequest request) {
+        return ApiResponse.ok(dictConfigService.createConfig(request), TraceId.current());
+    }
+
+    @PutMapping("/configs/{id}")
+    @PreAuthorize("@permission.check('system:config:edit')")
+    ApiResponse<Void> updateConfig(@PathVariable UUID id, @RequestBody ConfigSaveRequest request) {
+        dictConfigService.updateConfig(id, request);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @DeleteMapping("/configs/{id}")
+    @PreAuthorize("@permission.check('system:config:delete')")
+    ApiResponse<Void> deleteConfig(@PathVariable UUID id) {
+        dictConfigService.deleteConfig(id);
         return ApiResponse.ok(null, TraceId.current());
     }
 }

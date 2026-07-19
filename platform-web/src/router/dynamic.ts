@@ -7,7 +7,9 @@ const knownViews: Record<string, () => Promise<unknown>> = {
   '/system/user': () => import('@/views/system/UserView.vue'),
   '/system/role': () => import('@/views/system/RoleView.vue'),
   '/system/menu': () => import('@/views/system/MenuView.vue'),
-  '/system/dept': () => import('@/views/system/DeptView.vue')
+  '/system/dept': () => import('@/views/system/DeptView.vue'),
+  '/system/dict': () => import('@/views/system/DictView.vue'),
+  '/system/config': () => import('@/views/system/ConfigView.vue')
 }
 
 export function resolveView(path: string | null) {
@@ -76,7 +78,9 @@ export function navigationIcon(icon: string | null) {
     user: 'i-carbon-user',
     'user-role': 'i-carbon-user-role',
     menu: 'i-carbon-menu',
-    'tree-view': 'i-carbon-tree-view'
+    'tree-view': 'i-carbon-tree-view',
+    catalog: 'i-carbon-catalog',
+    'settings-adjust': 'i-carbon-settings-adjust'
   }
   if (!icon) return 'i-carbon-circle-dash'
   return map[icon] ?? `i-carbon-${icon}`
