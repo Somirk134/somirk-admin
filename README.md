@@ -19,8 +19,27 @@
 - `platform-mobile` — UniApp 移动端骨架
 - `platform-contracts` — OpenAPI 与插件契约
 - `plugins/demo-plugin` — 示例插件
-- `sql/somirk-system.sql` — 初始化说明（实际迁移见 Flyway V1~V7）
+- `sql/somirk-system.sql` — 完整初始化脚本（与 Flyway V1 同步，供查阅/手动执行）
 - `deploy` — PostgreSQL、Redis、MinIO
+
+## 数据库
+
+**不需要手动执行多个脚本。** 项目使用 Flyway，启动后端时自动执行：
+
+| 文件 | 说明 |
+|------|------|
+| `db/migration/V1__somirk_init.sql` | 唯一迁移：建表 + 索引 + 种子数据（一次到位） |
+
+后续 schema 变更会新增 `V2`、`V3`…，**不要**重复执行旧版 V1~V7 分段脚本。
+
+若本地已有旧版 V1~V7 迁移记录，请重建数据库：
+
+```bash
+docker compose -f deploy/compose.yml down -v
+docker compose -f deploy/compose.yml up -d
+```
+
+演示账号：`admin / Somirk@2026`
 
 ## 本地启动
 
