@@ -21,10 +21,13 @@ import { useNavigationStore } from '@/stores/navigation'
 import { usePermissionStore } from '@/stores/permission'
 import { useThemeStore } from '@/stores/theme'
 import { resetNavigationRoutes } from '@/router'
-import { navigationIcon } from '@/router/dynamic'
 import type { NavigationItem } from '@/types/navigation'
 import CommandPalette from '@/components/CommandPalette.vue'
+import SomirkLogo from '@/components/SomirkLogo.vue'
+import TabBar from '@/components/TabBar.vue'
 import ThemeSettings from '@/components/ThemeSettings.vue'
+import { useTabsStore } from '@/stores/tabs'
+import { resolveNavIcon } from '@/utils/icons'
 
 const router = useRouter()
 const route = useRoute()
@@ -32,6 +35,7 @@ const session = useSessionStore()
 const navigation = useNavigationStore()
 const permission = usePermissionStore()
 const theme = useThemeStore()
+const tabsStore = useTabsStore()
 const paletteOpen = ref(false)
 const collapsed = ref(localStorage.getItem('somirk-sider-collapsed') === 'true')
 const isFullscreen = ref(false)
@@ -56,13 +60,19 @@ const breadcrumbs = computed(() => {
   return items
 })
 
+function renderMenuIcon(name: string | null) {
+  const Icon = resolveNavIcon(name)
+  if (!Icon) return undefined
+  return () => h(NIcon, { size: 18 }, { default: () => h(Icon) })
+}
+
 function toMenuOptions(items: NavigationItem[]): MenuOption[] {
   return items
     .filter(item => item.visible)
     .map(item => ({
       label: item.name,
       key: item.path || item.id,
-      icon: () => h('i', { class: navigationIcon(item.icon) }),
+      icon: renderMenuIcon(item.icon),
       children: item.children.length > 0 ? toMenuOptions(item.children) : undefined
     }))
 }
@@ -83,6 +93,7 @@ async function handleLogout() {
   session.session = null
   permission.reset()
   navigation.reset()
+  tabsStore.reset()
   resetNavigationRoutes()
   await router.replace('/login')
 }
@@ -138,16 +149,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
         :style="theme.headerUsePrimaryColor ? { background: theme.primaryColor, borderBottomColor: theme.primaryColor } : undefined"
         @click="router.push('/')"
       >
-        <div
-          class="logo-icon"
-          :style="{
-            background: theme.headerUsePrimaryColor ? '#fff' : theme.primaryColor,
-            color: theme.headerUsePrimaryColor ? theme.primaryColor : '#fff'
-          }"
-        >
-          S
-        </div>
-        <span v-if="!collapsed" class="logo-text">Somirk Admin</span>
+        <SomirkLogo :collapsed="collapsed" :inverted="theme.headerUsePrimaryColor" />
       </div>
       <NMenu
         class="layout-menu"
@@ -160,7 +162,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
       />
     </NLayoutSider>
 
-    <NLayout>
+    <NLayout class="layout-main">
       <NLayoutHeader
         bordered
         class="layout-header"
@@ -203,6 +205,8 @@ onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
         </div>
       </NLayoutHeader>
 
+      <TabBar v-if="theme.showTabs" />
+
       <NLayoutContent class="layout-content" content-style="padding: 20px;">
         <RouterView v-slot="{ Component }">
           <Transition name="fade" mode="out-in">
@@ -217,9 +221,24 @@ onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
 </template>
 
 <style scoped>
+.layout-main {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
 .layout-sider :deep(.n-layout-sider-scroll-container) {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+
+.layout-menu {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .logo {
@@ -262,6 +281,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
 }
 
 body.dark-theme .logo {
+  background: #18181c;
   border-bottom-color: #3f3f46;
 }
 
@@ -269,12 +289,7 @@ body.dark-theme .logo-text {
   color: #ffffffd1;
 }
 
-.layout-menu {
-  flex: 1;
-  padding: 12px 8px;
-}
-
-.layout-header {
+.logo {
   height: 60px;
   display: flex;
   align-items: center;
@@ -285,6 +300,21 @@ body.dark-theme .logo-text {
 
 body.dark-theme .layout-header {
   background: #18181c;
+}
+
+.layout-header {
+  height: 60px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.header-left {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .header-primary :deep(.n-breadcrumb-item__link),
@@ -305,6 +335,8 @@ body.dark-theme .layout-header {
   display: flex;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .header-icon {

@@ -1,66 +1,113 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   NButton,
   NCheckbox,
+  NConfigProvider,
   NForm,
   NFormItem,
   NIcon,
   NInput,
+  NTooltip,
   useMessage
 } from 'naive-ui'
 import type { FormInst, FormRules } from 'naive-ui'
-import { LockClosedOutline, PersonOutline } from '@vicons/ionicons5'
+import { AppsOutline, GridOutline, LockClosedOutline, PersonOutline } from '@vicons/ionicons5'
+import { authPageThemeOverrides } from '@/theme/auth-page'
 import { login } from '@/api/client'
-import { resetNavigationRoutes } from '@/router'
-import { useNavigationStore } from '@/stores/navigation'
-import { usePermissionStore } from '@/stores/permission'
-import { useThemeStore } from '@/stores/theme'
-import { adjustColor } from '@/theme/naive'
+import { mockLogin } from '@/mocks/auth'
+import { useMock } from '@/mocks/dispatch'
+
+/** classic = Mars 经典分栏（居中卡片） | split = Mars 左右分栏（全屏 6:4） */
+type LoginLayout = 'classic' | 'split'
+
+const LOGIN_LAYOUT_KEY = 'somirk-login-layout'
+const CHARSET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 const router = useRouter()
 const message = useMessage()
-const navigation = useNavigationStore()
-const permission = usePermissionStore()
-const theme = useThemeStore()
 const formRef = ref<FormInst | null>(null)
 const loading = ref(false)
-const error = ref('')
 const rememberMe = ref(true)
+const layout = ref<LoginLayout>('classic')
+const captchaCode = ref(createCaptcha())
 
 const form = ref({
   username: 'admin',
-  password: 'Somirk@2026'
+  password: 'Somirk@2026',
+  captcha: ''
 })
 
 const rules: FormRules = {
-  username: { required: true, message: '请输入用户名', trigger: 'blur' },
-  password: { required: true, message: '请输入密码', trigger: 'blur' }
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  captcha: [{ required: true, message: '请输入验证码', trigger: 'blur' }]
 }
 
-const bannerStyle = computed(() => ({
-  background: `linear-gradient(135deg, ${theme.primaryColor} 0%, ${adjustColor(theme.primaryColor, -30)} 100%)`
-}))
+const layouts = [
+  { key: 'classic' as const, name: '经典分栏', icon: GridOutline },
+  { key: 'split' as const, name: '左右分栏', icon: AppsOutline }
+]
 
+onMounted(() => {
+  const saved = localStorage.getItem(LOGIN_LAYOUT_KEY) as LoginLayout | null
+  if (saved === 'split' || saved === 'classic') {
+    layout.value = saved
+  }
+  document.documentElement.style.overflow = 'hidden'
+  document.body.style.overflow = 'hidden'
+})
+
+onUnmounted(() => {
+  document.documentElement.style.overflow = ''
+  document.body.style.overflow = ''
+})
+
+function createCaptcha() {
+  return Array.from({ length: 4 }, () => CHARSET[Math.floor(Math.random() * CHARSET.length)]).join('')
+}
+
+function refreshCaptcha() {
+  captchaCode.value = createCaptcha()
+  form.value.captcha = ''
+}
+
+function setLayout(mode: LoginLayout) {
+  layout.value = mode
+  localStorage.setItem(LOGIN_LAYOUT_KEY, mode)
+}
+
+function goRegister() {
+  router.push('/register')
+}
 
 async function submit() {
-  error.value = ''
   try {
     await formRef.value?.validate()
   } catch {
     return
   }
+
+  if (form.value.captcha.toUpperCase() !== captchaCode.value) {
+    message.error('验证码错误')
+    refreshCaptcha()
+    return
+  }
+
   loading.value = true
   try {
-    await login(form.value.username, form.value.password)
-    navigation.reset()
-    permission.reset()
-    resetNavigationRoutes()
+    if (useMock()) {
+      await new Promise(resolve => setTimeout(resolve, 400))
+      mockLogin(form.value.username, form.value.password)
+    } else {
+      await login(form.value.username, form.value.password)
+    }
     message.success('登录成功')
-    await router.replace('/')
-  } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : '登录失败'
+    await router.push('/')
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '登录失败')
+    refreshCaptcha()
   } finally {
     loading.value = false
   }
@@ -68,103 +115,233 @@ async function submit() {
 </script>
 
 <template>
-  <div class="login-page">
-    <div class="login-container">
-      <div class="login-banner" :style="bannerStyle">
+  <NConfigProvider :theme="null" :theme-overrides="authPageThemeOverrides">
+    <div class="login-page" :class="`layout-${layout}`">
+    <div class="style-switcher">
+      <NTooltip v-for="item in layouts" :key="item.key" placement="bottom">
+        <template #trigger>
+          <button
+            type="button"
+            class="style-option"
+            :class="{ active: layout === item.key }"
+            :aria-label="item.name"
+            @click="setLayout(item.key)"
+          >
+            <NIcon size="18" :component="item.icon" />
+          </button>
+        </template>
+        {{ item.name }}
+      </NTooltip>
+    </div>
+
+    <div v-if="layout === 'split'" class="split-bg" />
+
+    <div class="login-container" :class="{ 'is-split': layout === 'split' }">
+      <aside class="login-banner">
         <div class="banner-content">
           <div class="banner-logo">
             <div class="logo-icon">S</div>
             <span class="logo-text">Somirk Admin</span>
           </div>
-          <h1 class="banner-title">企业级后台管理系统</h1>
-          <p class="banner-desc">打造一款现代化后台管理平台</p>
+          <h1 class="banner-title">开箱即用的后台脚手架</h1>
+          <p class="banner-desc">Vue 3 + Naive UI，fork 即用，按需裁剪</p>
           <div class="banner-features">
-            <div class="feature-item"><span class="feature-dot" />RBAC 权限管理</div>
-            <div class="feature-item"><span class="feature-dot" />高效开发体验</div>
-            <div class="feature-item"><span class="feature-dot" />精美界面设计</div>
+            <div class="feature-item"><span class="feature-dot" />RBAC 与动态菜单</div>
+            <div class="feature-item"><span class="feature-dot" />系统模块开箱即用</div>
+            <div class="feature-item"><span class="feature-dot" />结构清晰，方便二开</div>
           </div>
         </div>
-        <div class="banner-decoration">
-          <div class="circle circle-1" />
-          <div class="circle circle-2" />
-          <div class="circle circle-3" />
+        <div class="banner-decoration" aria-hidden="true">
+          <div class="decoration-circle circle-1" />
+          <div class="decoration-circle circle-2" />
+          <div class="decoration-circle circle-3" />
         </div>
-      </div>
+      </aside>
 
-      <div class="login-form-wrapper">
-        <div class="login-form">
-          <h2 class="form-title">欢迎回来</h2>
-          <p class="form-subtitle">请输入您的账号信息登录系统</p>
-          <p v-if="error" class="form-error">{{ error }}</p>
+      <main class="login-form-wrapper">
+          <div class="login-form">
+            <h2 class="form-title">欢迎回来</h2>
+            <p class="form-subtitle">请输入您的账号信息登录系统</p>
 
-          <NForm ref="formRef" :model="form" :rules="rules" size="large" @keyup.enter="submit">
-            <NFormItem path="username" label="用户名">
-              <NInput v-model:value="form.username" placeholder="请输入用户名" :maxlength="50">
-                <template #prefix>
-                  <NIcon :component="PersonOutline" />
-                </template>
-              </NInput>
-            </NFormItem>
-            <NFormItem path="password" label="密码">
-              <NInput
-                v-model:value="form.password"
-                type="password"
-                show-password-on="click"
-                placeholder="请输入密码"
-                :maxlength="50"
-              >
-                <template #prefix>
-                  <NIcon :component="LockClosedOutline" />
-                </template>
-              </NInput>
-            </NFormItem>
-            <NFormItem :show-label="false">
-              <div class="login-options">
-                <NCheckbox v-model:checked="rememberMe">记住我</NCheckbox>
-              </div>
-            </NFormItem>
-            <NFormItem :show-label="false">
-              <NButton type="primary" block :loading="loading" @click="submit">登 录</NButton>
-            </NFormItem>
-          </NForm>
+            <NForm ref="formRef" :model="form" :rules="rules" size="large" label-placement="top">
+              <NFormItem path="username" label="用户名">
+                <NInput
+                  v-model:value="form.username"
+                  placeholder="请输入用户名"
+                  :maxlength="50"
+                  @keyup.enter="submit"
+                >
+                  <template #prefix>
+                    <NIcon :component="PersonOutline" />
+                  </template>
+                </NInput>
+              </NFormItem>
 
-          <p class="demo-tip">演示账号 admin / Somirk@2026</p>
-        </div>
-      </div>
+              <NFormItem path="password" label="密码">
+                <NInput
+                  v-model:value="form.password"
+                  type="password"
+                  placeholder="请输入密码"
+                  show-password-on="click"
+                  :maxlength="50"
+                  @keyup.enter="submit"
+                >
+                  <template #prefix>
+                    <NIcon :component="LockClosedOutline" />
+                  </template>
+                </NInput>
+              </NFormItem>
+
+              <NFormItem path="captcha" label="验证码">
+                <div class="captcha-row">
+                  <NInput
+                    v-model:value="form.captcha"
+                    placeholder="请输入验证码"
+                    :maxlength="6"
+                    @keyup.enter="submit"
+                  />
+                  <button type="button" class="captcha-img" title="点击刷新" @click="refreshCaptcha">
+                    {{ captchaCode }}
+                  </button>
+                </div>
+              </NFormItem>
+
+              <NFormItem :show-label="false">
+                <div class="login-options">
+                  <NCheckbox v-model:checked="rememberMe">记住我</NCheckbox>
+                  <a class="register-link" href="javascript:void(0)" @click.prevent="goRegister">没有账号？立即注册</a>
+                </div>
+              </NFormItem>
+
+              <NFormItem :show-label="false" :show-feedback="false">
+                <NButton type="primary" block :loading="loading" @click="submit">登 录</NButton>
+              </NFormItem>
+            </NForm>
+          </div>
+      </main>
     </div>
-    <footer class="login-footer">© {{ new Date().getFullYear() }} Somirk Admin</footer>
-  </div>
+
+    <footer class="login-footer">
+      <span>© {{ new Date().getFullYear() }} Somirk Admin · 开源脚手架</span>
+    </footer>
+    </div>
+  </NConfigProvider>
 </template>
 
 <style scoped>
+/* ---- 对齐 Mars-Admin：整页锁高，禁止滚动 ---- */
 .login-page {
-  min-height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  background: #f3f4f6;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.layout-classic {
+  background: linear-gradient(135deg, #f9fafb 0%, #e5e7eb 100%);
+  padding: 20px;
+}
+
+.layout-split {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+}
+
+.split-bg {
+  position: absolute;
+  inset: 0;
+}
+
+.style-switcher {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 100;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(10px);
+}
+
+.style-option {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #666;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.style-option:hover {
+  background: #f0f0f0;
+  color: #333;
+}
+
+.style-option.active {
+  background: #111827;
+  color: #fff;
 }
 
 .login-container {
-  flex: 1;
   display: flex;
-  max-width: 1100px;
   width: 100%;
-  margin: auto;
-  min-height: 560px;
+  max-width: 1000px;
+  height: min(600px, calc(100dvh - 72px));
+  max-height: calc(100dvh - 72px);
+  min-height: 0;
   background: #fff;
-  border-radius: 16px;
+  border-radius: 24px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.12);
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+}
+
+.login-container.is-split {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+}
+
+.login-container.is-split .login-banner {
+  flex: 1.2;
+  border-radius: 0;
+}
+
+.login-container.is-split .login-form-wrapper {
+  flex: 0.8;
+  border-radius: 0;
+  background: #fff;
 }
 
 .login-banner {
-  flex: 1.1;
-  position: relative;
-  display: flex;
-  align-items: center;
+  flex: 1;
   padding: 48px;
-  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  position: relative;
   overflow: hidden;
+  background: linear-gradient(135deg, #111827 0%, #1f2937 100%);
 }
 
 .banner-content {
@@ -180,131 +357,251 @@ async function submit() {
 }
 
 .logo-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.2);
-  display: grid;
-  place-items: center;
+  width: 48px;
+  height: 48px;
+  background: #fff;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #111827;
+  font-size: 24px;
   font-weight: 700;
-  font-size: 20px;
 }
 
 .logo-text {
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 700;
+  color: #fff;
 }
 
 .banner-title {
-  margin: 0 0 12px;
-  font-size: 32px;
+  font-size: 36px;
   font-weight: 700;
-  line-height: 1.2;
+  color: #fff;
+  margin: 0 0 16px;
+  line-height: 1.25;
 }
 
 .banner-desc {
-  margin: 0 0 28px;
-  opacity: 0.9;
-  font-size: 15px;
+  font-size: 16px;
+  color: #d9dbdd;
+  margin: 0 0 40px;
+  line-height: 1.6;
 }
 
 .banner-features {
-  display: grid;
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .feature-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  opacity: 0.95;
+  gap: 12px;
+  font-size: 15px;
+  color: #d1d5db;
 }
 
 .feature-dot {
   width: 6px;
   height: 6px;
+  background: currentColor;
   border-radius: 50%;
-  background: #fff;
   flex-shrink: 0;
+  opacity: 0.6;
 }
 
-.banner-decoration .circle {
+.banner-decoration {
+  position: absolute;
+  inset: 0;
+}
+
+.decoration-circle {
   position: absolute;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
 }
 
-.circle-1 { width: 320px; height: 320px; top: -80px; right: -80px; }
-.circle-2 { width: 220px; height: 220px; bottom: -40px; left: -40px; }
-.circle-3 { width: 140px; height: 140px; top: 50%; right: 20%; }
+.circle-1 { width: 400px; height: 400px; top: -100px; right: -100px; }
+.circle-2 { width: 300px; height: 300px; bottom: -50px; left: -50px; }
+.circle-3 { width: 200px; height: 200px; top: 50%; left: 50%; transform: translate(-50%, -50%); }
 
 .login-form-wrapper {
-  flex: 0.9;
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px 32px;
+  padding: 28px 32px;
+  background: #fff;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .login-form {
   width: 100%;
-  max-width: 360px;
+  max-width: 320px;
 }
 
 .form-title {
-  margin: 0 0 6px;
   font-size: 24px;
   font-weight: 700;
   color: #111827;
+  margin: 0 0 6px;
 }
 
 .form-subtitle {
-  margin: 0 0 24px;
+  font-size: 14px;
   color: #6b7280;
+  margin: 0 0 24px;
+  line-height: 1.5;
+}
+
+.login-form :deep(.n-form-item) {
+  margin-bottom: 18px;
+}
+
+.login-form :deep(.n-form-item-label) {
+  font-weight: 500;
+  color: #374151;
+}
+
+.login-form :deep(.n-input) {
+  --n-height: 40px;
+  --n-border-radius: 8px;
+  --n-color: #fff;
+  --n-color-focus: #fff;
+  --n-text-color: #333639;
+  --n-placeholder-color: #c2c2c2;
+  --n-border: 1px solid #e0e0e6;
+  --n-border-hover: 1px solid #d4d4d8;
+  --n-border-focus: 1px solid #111827;
+  --n-box-shadow-focus: 0 0 0 2px rgba(17, 24, 39, 0.08);
+  --n-caret-color: #111827;
+}
+
+.login-form :deep(.n-input .n-input__prefix),
+.login-form :deep(.n-input .n-input__suffix) {
+  color: #9ca3af;
+}
+
+.login-form :deep(.n-button) {
+  --n-height: 40px;
+  --n-border-radius: 8px;
+  font-weight: 600;
   font-size: 14px;
 }
 
-.form-error {
-  margin: 0 0 16px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #fef2f2;
-  color: #dc2626;
-  font-size: 13px;
-}
-
-.login-options {
+.captcha-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   width: 100%;
 }
 
-.demo-tip {
-  margin: 16px 0 0;
-  text-align: center;
-  color: #9ca3af;
-  font-size: 13px;
+.captcha-row :deep(.n-input) {
+  flex: 1;
+}
+
+.captcha-img {
+  flex-shrink: 0;
+  width: 112px;
+  height: 40px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #f9fafb;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 700;
+  font-family: 'Courier New', Courier, monospace;
+  letter-spacing: 4px;
+  color: #1e40af;
+  transition: opacity 0.2s;
+}
+
+.captcha-img:hover {
+  opacity: 0.85;
+}
+
+.login-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.register-link {
+  color: #111827;
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.register-link:hover {
+  text-decoration: underline;
 }
 
 .login-footer {
+  position: absolute;
+  bottom: 24px;
+  left: 0;
+  right: 0;
   text-align: center;
-  padding: 20px;
-  color: #9ca3af;
+  color: #6b7280;
   font-size: 13px;
+  z-index: 3;
 }
 
-@media (max-width: 900px) {
-  .login-container {
+.layout-split .login-footer {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+@media (max-width: 960px) {
+  .login-page {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .login-container,
+  .login-container.is-split {
+    position: relative;
+    inset: auto;
     flex-direction: column;
-    margin: 16px;
-    min-height: auto;
+    width: calc(100% - 32px);
+    max-width: 400px;
+    height: min(640px, calc(100dvh - 48px));
+    max-height: calc(100dvh - 48px);
+    border-radius: 24px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+  }
+
+  .login-container.is-split .login-banner {
+    flex: none;
+    min-height: 300px;
+    padding: 40px 24px;
+  }
+
+  .login-container.is-split .login-form-wrapper {
+    flex: 1;
+    padding: 40px 24px;
   }
 
   .login-banner {
-    padding: 32px 24px;
+    padding: 32px;
+  }
+
+  .banner-title {
+    font-size: 24px;
   }
 
   .banner-features {
     display: none;
+  }
+
+  .login-form-wrapper {
+    padding: 32px;
   }
 }
 </style>

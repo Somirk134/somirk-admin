@@ -1,8 +1,10 @@
 import type { GlobalThemeOverrides } from 'naive-ui'
 
 export const THEME_COLORS = [
-  { name: '薄荷绿', color: '#18a058' },
+  { name: '企业蓝', color: '#1677ff' },
+  { name: '墨黑', color: '#0f172a' },
   { name: '拂晓蓝', color: '#1890ff' },
+  { name: '薄荷绿', color: '#18a058' },
   { name: '薄暮', color: '#f5222d' },
   { name: '火山', color: '#fa541c' },
   { name: '日暮', color: '#faad14' },
@@ -57,8 +59,15 @@ export function lightThemeOverrides(primaryColor: string): GlobalThemeOverrides 
       hoverColor: '#f3f4f6'
     },
     Button: { borderRadiusMedium: '8px', heightMedium: '36px' },
-    Card: { borderRadius: '12px', paddingMedium: '20px' },
-    DataTable: { borderRadius: '12px', thColor: '#f9fafb', thFontWeight: '600' },
+    Card: { borderRadius: '12px', paddingMedium: '20px', borderColor: '#e5e7eb' },
+    DataTable: {
+      borderRadius: '12px',
+      thColor: '#f9fafb',
+      thTextColor: '#6b7280',
+      thFontWeight: '600',
+      tdColor: '#ffffff',
+      borderColor: '#e5e7eb'
+    },
     Input: { borderRadius: '8px', heightMedium: '36px' },
     Menu: {
       itemHeight: '44px',
@@ -88,7 +97,14 @@ export function darkThemeOverrides(primaryColor: string): GlobalThemeOverrides {
     },
     Button: { borderRadiusMedium: '8px', heightMedium: '36px' },
     Card: { borderRadius: '12px', color: '#18181c', borderColor: '#3f3f46' },
-    DataTable: { borderRadius: '12px', thColor: '#262629', tdColor: '#18181c' },
+    DataTable: {
+      borderRadius: '12px',
+      thColor: '#262629',
+      thTextColor: '#ffffffa6',
+      tdColor: '#18181c',
+      tdColorHover: '#262629',
+      borderColor: '#3f3f46'
+    },
     Input: { borderRadius: '8px', color: '#27272a', border: '1px solid #3f3f46' },
     Menu: {
       itemHeight: '44px',

@@ -3,6 +3,8 @@ package com.somirk.platform.core.security;
 import com.somirk.platform.shared.api.TraceId;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -20,6 +22,18 @@ public class ApiExceptionHandler {
     ProblemDetail invalidState(IllegalStateException exception) {
         var detail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
         detail.setTitle("当前状态不允许该操作");
+        detail.setProperty("traceId", TraceId.current());
+        return detail;
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ProblemDetail validationFailed(MethodArgumentNotValidException exception) {
+        var message = exception.getBindingResult().getFieldErrors().stream()
+                .findFirst()
+                .map(FieldError::getDefaultMessage)
+                .orElse("请求参数无效");
+        var detail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message);
+        detail.setTitle("请求参数无效");
         detail.setProperty("traceId", TraceId.current());
         return detail;
     }

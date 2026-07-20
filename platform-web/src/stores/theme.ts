@@ -10,6 +10,7 @@ export const useThemeStore = defineStore('theme', () => {
   const mode = ref<ThemeMode>((localStorage.getItem('somirk-theme') as ThemeMode) || 'light')
   const primaryColor = ref(localStorage.getItem('somirk-primary') || DEFAULT_PRIMARY)
   const headerUsePrimaryColor = ref(localStorage.getItem('somirk-header-primary') === 'true')
+  const showTabs = ref(localStorage.getItem('somirk-show-tabs') !== 'false')
   const systemDark = ref(matchMedia('(prefers-color-scheme: dark)').matches)
 
   const resolved = computed(() =>
@@ -26,6 +27,7 @@ export const useThemeStore = defineStore('theme', () => {
     localStorage.setItem('somirk-theme', mode.value)
     localStorage.setItem('somirk-primary', primaryColor.value)
     localStorage.setItem('somirk-header-primary', String(headerUsePrimaryColor.value))
+    localStorage.setItem('somirk-show-tabs', String(showTabs.value))
     updateBodyClass()
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
       systemDark.value = event.matches
@@ -52,10 +54,16 @@ export const useThemeStore = defineStore('theme', () => {
     apply()
   }
 
+  function setShowTabs(value: boolean) {
+    showTabs.value = value
+    apply()
+  }
+
   return {
     mode,
     primaryColor,
     headerUsePrimaryColor,
+    showTabs,
     resolved,
     isDark,
     apply,
@@ -63,6 +71,7 @@ export const useThemeStore = defineStore('theme', () => {
     cycle,
     setPrimaryColor,
     setHeaderUsePrimaryColor,
+    setShowTabs,
     updateBodyClass
   }
 })

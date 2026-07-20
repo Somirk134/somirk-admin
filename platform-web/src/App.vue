@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   darkTheme,
   dateZhCN,
@@ -15,9 +16,15 @@ import { useThemeStore } from '@/stores/theme'
 import { darkThemeOverrides, lightThemeOverrides } from '@/theme/naive'
 
 const theme = useThemeStore()
-const naiveTheme = computed(() => (theme.isDark ? darkTheme : null))
+const route = useRoute()
+const isAuthPage = computed(() => route.path === '/login' || route.path === '/register')
+const naiveTheme = computed(() => (isAuthPage.value ? null : theme.isDark ? darkTheme : null))
 const themeOverrides = computed(() =>
-  theme.isDark ? darkThemeOverrides(theme.primaryColor) : lightThemeOverrides(theme.primaryColor)
+  isAuthPage.value
+    ? undefined
+    : theme.isDark
+      ? darkThemeOverrides(theme.primaryColor)
+      : lightThemeOverrides(theme.primaryColor)
 )
 
 onMounted(theme.apply)

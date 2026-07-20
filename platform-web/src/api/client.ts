@@ -18,7 +18,10 @@ async function ensureCsrf() {
   return csrf
 }
 
+import { mockDispatch, useMock } from '@/mocks/dispatch'
+
 export async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
+  if (useMock()) return mockDispatch<T>(url, init)
   const method = (init.method ?? 'GET').toUpperCase()
   const headers = new Headers(init.headers)
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
@@ -34,6 +37,12 @@ export async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function logout() {
+  if (useMock()) {
+    const { mockLogout } = await import('@/mocks/auth')
+    mockLogout()
+    csrf = null
+    return
+  }
   const token = await ensureCsrf()
   const response = await fetch('/api/v1/session/logout', {
     method: 'POST',
@@ -47,12 +56,18 @@ export async function logout() {
 export async function login(username: string, password: string) {
   const token = await ensureCsrf()
   const body = new URLSearchParams({ username, password })
-  const response = await fetch('/login', {
-    method: 'POST', body, credentials: 'include',
-    headers: token ? { 'Content-Type': 'application/x-www-form-urlencoded', [token.headerName]: token.token } : undefined,
-    redirect: 'manual'
+  const response = await fetch('/api/v1/auth/login', {
+    method: 'POST',
+    body,
+    credentials: 'include',
+    headers: token
+      ? { 'Content-Type': 'application/x-www-form-urlencoded', [token.headerName]: token.token }
+      : { 'Content-Type': 'application/x-www-form-urlencoded' }
   })
-  if (response.type !== 'opaqueredirect' && !response.ok && response.status !== 302) throw new Error('用户名或密码错误')
+  if (!response.ok) {
+    const problem = await response.json().catch(() => ({ detail: '用户名或密码错误' }))
+    throw new Error(problem.detail ?? '用户名或密码错误')
+  }
   csrf = null
 }
 

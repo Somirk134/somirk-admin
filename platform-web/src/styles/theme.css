@@ -14,13 +14,36 @@ body {
 }
 
 .layout-content {
-  min-height: calc(100vh - 60px);
+  flex: 1;
+  min-height: 0;
   background: #f3f4f6;
   transition: background-color 0.3s;
 }
 
 body.dark-theme .layout-content {
   background: #101014;
+}
+
+/* Card & table framing (Mars-like) */
+.n-card {
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+}
+
+body.dark-theme .n-card {
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.35);
+}
+
+body.dark-theme .n-data-table .n-data-table-th {
+  background-color: #262629 !important;
+  color: #ffffffa6 !important;
+}
+
+body.dark-theme .n-data-table .n-data-table-td {
+  background-color: #18181c !important;
+}
+
+body.dark-theme .n-data-table .n-data-table-tr:not(.n-data-table-tr--summary):hover .n-data-table-td {
+  background-color: #262629 !important;
 }
 
 .fade-enter-active,

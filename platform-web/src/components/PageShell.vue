@@ -47,4 +47,8 @@ body.dark-theme .page-title {
   font-size: 14px;
   color: #6b7280;
 }
+
+body.dark-theme .page-subtitle {
+  color: #ffffff73;
+}
 </style>

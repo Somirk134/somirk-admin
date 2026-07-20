@@ -1,4 +1,4 @@
-import type { RouteRecordRaw } from 'vue-router'
+﻿import type { RouteRecordRaw } from 'vue-router'
 import type { NavigationItem } from '@/types/navigation'
 
 const knownViews: Record<string, () => Promise<unknown>> = {
@@ -9,8 +9,20 @@ const knownViews: Record<string, () => Promise<unknown>> = {
   '/system/dept': () => import('@/views/system/DeptView.vue'),
   '/system/dict': () => import('@/views/system/DictView.vue'),
   '/system/config': () => import('@/views/system/ConfigView.vue'),
-  '/system/oper-log': () => import('@/views/system/OperLogView.vue'),
-  '/system/login-log': () => import('@/views/system/LoginLogView.vue')
+  '/system/post': () => import('@/views/system/PostView.vue'),
+  '/system/settings': () => import('@/views/system/SettingsView.vue'),
+  '/system/file-config': () => import('@/views/system/FileConfigView.vue'),
+  '/log/operlog': () => import('@/views/log/OperLogView.vue'),
+  '/log/loginlog': () => import('@/views/log/LoginLogView.vue'),
+  '/monitor/online': () => import('@/views/monitor/OnlineView.vue'),
+  '/monitor/job': () => import('@/views/monitor/JobView.vue'),
+  '/monitor/cache': () => import('@/views/monitor/CacheView.vue'),
+  '/monitor/server': () => import('@/views/monitor/ServerView.vue'),
+  '/monitor/api-access': () => import('@/views/monitor/ApiAccessView.vue'),
+  '/file/list': () => import('@/views/file/FileView.vue'),
+  '/message/notice': () => import('@/views/message/NoticeView.vue'),
+  '/message/chat': () => import('@/views/message/ChatView.vue'),
+  '/tool/gen': () => import('@/views/tool/GenView.vue')
 }
 
 export function resolveView(path: string | null) {
@@ -21,6 +33,48 @@ export function resolveView(path: string | null) {
 export function toRoutePath(path: string | null) {
   if (!path || path === '/') return ''
   return path.replace(/^\//, '')
+}
+
+function pathToRouteName(fullPath: string) {
+  if (fullPath === '/') return 'nav-dashboard'
+  return fullPath.slice(1).replace(/\//g, '-')
+}
+
+/** 启动时静态注册，避免动态路由尚未注入时访问 /tool/gen 等路径报错 */
+export function buildStaticViewRoutes(): RouteRecordRaw[] {
+  return Object.entries(knownViews).map(([fullPath, component]) => ({
+    path: toRoutePath(fullPath),
+    name: pathToRouteName(fullPath),
+    component,
+    meta: { fullPath: fullPath === '/' ? '/' : fullPath }
+  }))
+}
+
+export function enrichRouteMeta(path: string, items: NavigationItem[]) {
+  const fullPath = path === '' ? '/' : path
+  const item = flattenNavigation(items).find(node => node.type === 'ROUTE' && node.path === fullPath)
+  if (!item) return {}
+  return {
+    title: item.name,
+    permission: item.permission,
+    source: item.source,
+    icon: item.icon,
+    fullPath: item.path
+  }
+}
+
+export function legacyConfigRedirects(): RouteRecordRaw[] {
+  return [
+    { path: 'system/config', redirect: { path: '/system/settings', query: { tab: 'bizParams' } } },
+    { path: 'system/file-config', redirect: { path: '/system/settings', query: { tab: 'fileProfiles' } } },
+    { path: 'system/oper-log', redirect: '/log/operlog' },
+    { path: 'system/login-log', redirect: '/log/loginlog' },
+    { path: 'system/file', redirect: '/file/list' },
+    { path: 'dev/codegen', redirect: { path: '/tool/gen' } },
+    { path: 'monitor/status', redirect: '/monitor/server' },
+    { path: 'system/dept', redirect: '/system/user' },
+    { path: 'system/post', redirect: '/system/user' }
+  ]
 }
 
 export function buildChildRoutes(items: NavigationItem[]): RouteRecordRaw[] {
@@ -68,23 +122,6 @@ export function flattenNavigation(items: NavigationItem[]): NavigationItem[] {
   }
   visit(items)
   return result
-}
-
-export function navigationIcon(icon: string | null) {
-  const map: Record<string, string> = {
-    dashboard: 'i-carbon-dashboard',
-    settings: 'i-carbon-settings',
-    user: 'i-carbon-user',
-    'user-role': 'i-carbon-user-role',
-    menu: 'i-carbon-menu',
-    'tree-view': 'i-carbon-tree-view',
-    catalog: 'i-carbon-catalog',
-    'settings-adjust': 'i-carbon-settings-adjust',
-    document: 'i-carbon-document',
-    login: 'i-carbon-login'
-  }
-  if (!icon) return 'i-carbon-circle-dash'
-  return map[icon] ?? `i-carbon-${icon}`
 }
 
 export function routeNavigationItems(items: NavigationItem[]) {

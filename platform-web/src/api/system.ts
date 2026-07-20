@@ -1,16 +1,24 @@
-import { api } from '@/api/client'
+﻿import { api } from '@/api/client'
 import type { NavigationItem } from '@/types/navigation'
+
+export type UserStatus = 'ACTIVE' | 'DISABLED' | 'PENDING' | 'REJECTED'
 
 export interface SystemUser {
   id: string
   username: string
   displayName: string
   email: string
-  status: string
+  phone?: string
+  gender?: number
+  status: UserStatus
+  isQuit?: boolean
   deptId: string | null
-  deptName: string
+  deptName?: string
   roleIds: string[]
+  createdAt?: string
 }
+
+export type DataScope = 'ALL' | 'SELF'
 
 export interface SystemRole {
   id: string
@@ -19,6 +27,11 @@ export interface SystemRole {
   builtIn: boolean
   memberCount: number
   permissionCodes: string[]
+  dataScope?: DataScope
+  sort?: number
+  status?: string
+  remark?: string | null
+  createdAt?: string
 }
 
 export interface SystemDept {
@@ -70,6 +83,14 @@ export interface OperLog {
   createdAt: string
 }
 
+export interface SystemPost {
+  id: string
+  code: string
+  name: string
+  sort: number
+  status: string
+}
+
 export interface LoginLog {
   id: string
   username: string
@@ -86,6 +107,10 @@ export const systemApi = {
   createUser: (body: Record<string, unknown>) => api<string>('/api/v1/system/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   updateUser: (id: string, body: Record<string, unknown>) => api<void>(`/api/v1/system/users/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   deleteUser: (id: string) => api<void>(`/api/v1/system/users/${id}`, { method: 'DELETE' }),
+  approveUser: (id: string) => api<void>(`/api/v1/system/users/${id}/approve`, { method: 'POST' }),
+  rejectUser: (id: string) => api<void>(`/api/v1/system/users/${id}/reject`, { method: 'POST' }),
+  resetUserPassword: (id: string) => api<void>(`/api/v1/system/users/${id}/reset-password`, { method: 'POST' }),
+  toggleUserQuit: (id: string) => api<void>(`/api/v1/system/users/${id}/quit`, { method: 'POST' }),
   roles: () => api<SystemRole[]>('/api/v1/system/roles'),
   permissions: () => api<string[]>('/api/v1/system/permissions'),
   createRole: (body: Record<string, unknown>) => api<string>('/api/v1/system/roles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
@@ -112,5 +137,9 @@ export const systemApi = {
   updateConfig: (id: string, body: Record<string, unknown>) => api<void>(`/api/v1/system/configs/${id}`, { method: 'PUT', headers: jsonHeaders, body: JSON.stringify(body) }),
   deleteConfig: (id: string) => api<void>(`/api/v1/system/configs/${id}`, { method: 'DELETE' }),
   operLogs: () => api<OperLog[]>('/api/v1/system/oper-logs'),
-  loginLogs: () => api<LoginLog[]>('/api/v1/system/login-logs')
+  loginLogs: () => api<LoginLog[]>('/api/v1/system/login-logs'),
+  posts: () => api<SystemPost[]>('/api/v1/system/posts'),
+  createPost: (body: Record<string, unknown>) => api<string>('/api/v1/system/posts', { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }),
+  updatePost: (id: string, body: Record<string, unknown>) => api<void>('/api/v1/system/posts/' + id, { method: 'PUT', headers: jsonHeaders, body: JSON.stringify(body) }),
+  deletePost: (id: string) => api<void>('/api/v1/system/posts/' + id, { method: 'DELETE' })
 }

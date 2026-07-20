@@ -32,12 +32,23 @@ public class SecurityConfiguration {
         csrf.setHeaderName("X-SOMIRK-XSRF-TOKEN");
 
         http.authorizeHttpRequests(registry -> registry
-                .requestMatchers("/actuator/health", "/v3/api-docs/**", "/swagger-ui/**", "/api/v1/session/csrf").permitAll()
+                .requestMatchers(
+                        "/actuator/health",
+                        "/v3/api-docs/**",
+                        "/swagger-ui/**",
+                        "/api/v1/session/csrf",
+                        "/api/v1/auth/register",
+                        "/api/v1/auth/register/config")
+                .permitAll()
                 .anyRequest().authenticated())
             .csrf(configurer -> configurer.csrfTokenRepository(csrf))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .addFilterBefore(new TraceIdFilter(), SecurityContextHolderFilter.class)
-            .formLogin(form -> form.successHandler(loginSuccessHandler).failureHandler(loginFailureHandler))
+            .formLogin(form -> form
+                    .loginProcessingUrl("/api/v1/auth/login")
+                    .successHandler(loginSuccessHandler)
+                    .failureHandler(loginFailureHandler)
+                    .permitAll())
             .logout(logout -> logout.logoutUrl("/api/v1/session/logout").logoutSuccessHandler((request, response, authentication) -> {
                 response.setStatus(HttpServletResponse.SC_OK);
                 response.setCharacterEncoding(StandardCharsets.UTF_8.name());

@@ -64,6 +64,10 @@ const themeModes: Array<{ label: string; value: ThemeMode; color: string }> = [
           @update:value="theme.setHeaderUsePrimaryColor"
         />
       </div>
+      <div class="theme-section theme-switch-row">
+        <span class="theme-title">显示页签栏</span>
+        <NSwitch :value="theme.showTabs" size="small" @update:value="theme.setShowTabs" />
+      </div>
     </div>
   </NPopover>
 </template>

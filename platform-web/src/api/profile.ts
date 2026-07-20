@@ -2,15 +2,9 @@ import { api } from '@/api/client'
 
 export interface DashboardStats {
   userCount: number
-  moduleCount: number
-  todayLoginCount: number
-  onlineUserCount: number
-  recentLogins: Array<{
-    username: string
-    ip: string
-    status: string
-    createdAt: string
-  }>
+  roleCount: number
+  menuCount: number
+  permissionCount: number
 }
 
 export interface UserProfile {

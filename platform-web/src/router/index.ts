@@ -1,15 +1,17 @@
 import { createRouter, createWebHistory, type Router } from 'vue-router'
 import PlatformLayout from '@/layouts/PlatformLayout.vue'
-import { buildChildRoutes } from '@/router/dynamic'
+import { buildStaticViewRoutes, enrichRouteMeta, legacyConfigRedirects } from '@/router/dynamic'
 import type { NavigationItem } from '@/types/navigation'
 
 const SHELL_ROUTE_NAME = 'platform-shell'
 let dynamicRoutesReady = false
+const dynamicRouteNames = new Set<string | symbol>()
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
+    { path: '/register', name: 'register', component: () => import('@/views/RegisterView.vue') },
     {
       path: '/',
       name: SHELL_ROUTE_NAME,
@@ -20,17 +22,22 @@ const router = createRouter({
           name: 'profile',
           component: () => import('@/views/ProfileView.vue'),
           meta: { title: '个人中心' }
+        },
+        {
+          path: 'redirect/:path(.*)',
+          name: 'layout-redirect',
+          component: () => import('@/views/redirect/RedirectView.vue')
         }
       ]
     }
   ]
 })
 
-export async function ensureNavigationRoutes(items: NavigationItem[]) {
+export async function ensureNavigationRoutes(_items: NavigationItem[]) {
   if (dynamicRoutesReady) return
-  const childRoutes = buildChildRoutes(items)
-  for (const route of childRoutes) {
+  for (const route of legacyConfigRedirects()) {
     router.addRoute(SHELL_ROUTE_NAME, route)
+    if (route.name) dynamicRouteNames.add(route.name)
   }
   if (!router.hasRoute('navigation-fallback')) {
     router.addRoute(SHELL_ROUTE_NAME, {
@@ -38,26 +45,32 @@ export async function ensureNavigationRoutes(items: NavigationItem[]) {
       name: 'navigation-fallback',
       component: () => import('@/views/DynamicPlaceholderView.vue')
     })
+    dynamicRouteNames.add('navigation-fallback')
   }
   dynamicRoutesReady = true
 }
 
 export function resetNavigationRoutes(currentRouter: Router = router) {
-  const shell = currentRouter.getRoutes().find(route => route.name === SHELL_ROUTE_NAME)
-  shell?.children?.slice().forEach(child => {
-    if (child.name) currentRouter.removeRoute(child.name)
+  dynamicRouteNames.forEach(name => {
+    if (currentRouter.hasRoute(name)) currentRouter.removeRoute(name)
   })
+  dynamicRouteNames.clear()
   dynamicRoutesReady = false
 }
 
 router.beforeEach(async to => {
-  if (to.path === '/login') return true
+  if (to.path === '/login' || to.path === '/register') return true
+
+  const title = to.meta.title as string | undefined
+  document.title = title ? `${title} - Somirk Admin` : 'Somirk Admin'
 
   const { useSessionStore } = await import('@/stores/session')
   const sessionStore = useSessionStore()
   try {
     await sessionStore.load()
   } catch {
+    const { useNavigationStore } = await import('@/stores/navigation')
+    useNavigationStore().reset()
     resetNavigationRoutes()
     return '/login'
   }
@@ -77,7 +90,10 @@ router.beforeEach(async to => {
     return to.fullPath
   }
 
-  const required = to.meta.permission as string | undefined
+  const meta = enrichRouteMeta(to.path, navigationStore.tree)
+  Object.assign(to.meta, meta)
+
+  const required = (to.meta.permission as string | undefined) ?? meta.permission
   if (required && !permissionStore.can(required)) {
     return '/'
   }

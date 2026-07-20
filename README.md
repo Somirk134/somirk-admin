@@ -1,6 +1,6 @@
 # Somirk Admin
 
-开箱即用的企业后台管理脚手架，对齐 [mars-admin](https://gitee.com/Marsfactory/mars-admin) 能力模型：**用户 / 角色 / 菜单 / 部门 / 字典 / 参数 / 日志**，动态菜单路由与按钮级 RBAC。
+开箱即用的后台管理脚手架，类似若依：用户 / 角色 / 菜单 / 部门 / 字典 / 参数 / 日志，动态菜单路由与按钮级 RBAC。
 
 技术栈：Spring Boot 4.1 + Vue 3 + Naive UI + MySQL + Redis。
 

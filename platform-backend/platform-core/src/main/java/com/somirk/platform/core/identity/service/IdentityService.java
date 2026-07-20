@@ -17,10 +17,13 @@ public class IdentityService {
         this.userMapper = userMapper;
     }
 
-    public Optional<SysUser> findActiveUserByUsername(String username) {
+    public Optional<SysUser> findUserByUsername(String username) {
         return Optional.ofNullable(userMapper.selectOneByQuery(QueryWrapper.create()
-                .where("username = ?", username)
-                .and("status = ?", "ACTIVE")));
+                .where("username = ?", username)));
+    }
+
+    public Optional<SysUser> findActiveUserByUsername(String username) {
+        return findUserByUsername(username).filter(user -> "ACTIVE".equals(user.getStatus()));
     }
 
     public Optional<SysUser> findActiveUserById(UUID userId) {
