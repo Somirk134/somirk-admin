@@ -8,7 +8,6 @@ const knownViews: Record<string, () => Promise<unknown>> = {
   '/system/menu': () => import('@/views/system/MenuView.vue'),
   '/system/dept': () => import('@/views/system/DeptView.vue'),
   '/system/dict': () => import('@/views/system/DictView.vue'),
-  '/system/config': () => import('@/views/system/ConfigView.vue'),
   '/system/post': () => import('@/views/system/PostView.vue'),
   '/system/settings': () => import('@/views/system/SettingsView.vue'),
   '/system/file-config': () => import('@/views/system/FileConfigView.vue'),
@@ -65,7 +64,7 @@ export function enrichRouteMeta(path: string, items: NavigationItem[]) {
 
 export function legacyConfigRedirects(): RouteRecordRaw[] {
   return [
-    { path: 'system/config', redirect: { path: '/system/settings', query: { tab: 'bizParams' } } },
+    { path: 'system/config', redirect: '/system/settings' },
     { path: 'system/file-config', redirect: { path: '/system/settings', query: { tab: 'fileProfiles' } } },
     { path: 'system/oper-log', redirect: '/log/operlog' },
     { path: 'system/login-log', redirect: '/log/loginlog' },

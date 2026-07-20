@@ -52,10 +52,20 @@ export function lightThemeOverrides(primaryColor: string): GlobalThemeOverrides 
       primaryColorHover: colors.hover,
       primaryColorPressed: colors.pressed,
       primaryColorSuppl: colors.suppl,
+      textColorBase: '#1f2937',
+      textColor1: '#1f2937',
+      textColor2: '#6b7280',
+      textColor3: '#9ca3af',
+      borderColor: '#e5e7eb',
+      dividerColor: '#e5e7eb',
+      inputColor: '#f9fafb',
+      tableColor: '#ffffff',
+      cardColor: '#ffffff',
+      modalColor: '#ffffff',
+      popoverColor: '#ffffff',
       borderRadius: '8px',
       borderRadiusSmall: '6px',
       bodyColor: '#f3f4f6',
-      cardColor: '#ffffff',
       hoverColor: '#f3f4f6'
     },
     Button: { borderRadiusMedium: '8px', heightMedium: '36px' },
@@ -68,7 +78,16 @@ export function lightThemeOverrides(primaryColor: string): GlobalThemeOverrides 
       tdColor: '#ffffff',
       borderColor: '#e5e7eb'
     },
-    Input: { borderRadius: '8px', heightMedium: '36px' },
+    Input: { borderRadius: '8px', heightMedium: '36px', color: '#f9fafb' },
+    InternalSelection: {
+      borderRadius: '8px',
+      color: '#f9fafb',
+      colorActive: '#f9fafb'
+    },
+    Form: {
+      labelFontSizeTopMedium: '14px',
+      labelTextColor: '#374151'
+    },
     Menu: {
       itemHeight: '44px',
       borderRadius: '8px',
@@ -91,7 +110,12 @@ export function darkThemeOverrides(primaryColor: string): GlobalThemeOverrides {
       primaryColorSuppl: colors.hover,
       bodyColor: '#101014',
       cardColor: '#18181c',
+      modalColor: '#18181c',
+      popoverColor: '#27272a',
+      tableColor: '#18181c',
+      inputColor: '#27272a',
       borderColor: '#3f3f46',
+      dividerColor: '#3f3f46',
       hoverColor: '#27272a',
       borderRadius: '8px'
     },
@@ -106,6 +130,12 @@ export function darkThemeOverrides(primaryColor: string): GlobalThemeOverrides {
       borderColor: '#3f3f46'
     },
     Input: { borderRadius: '8px', color: '#27272a', border: '1px solid #3f3f46' },
+    InternalSelection: {
+      borderRadius: '8px',
+      color: '#27272a',
+      colorActive: '#27272a',
+      border: '1px solid #3f3f46'
+    },
     Menu: {
       itemHeight: '44px',
       borderRadius: '8px',

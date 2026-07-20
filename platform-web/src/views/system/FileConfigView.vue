@@ -2,7 +2,7 @@
 import { h, onMounted, ref } from 'vue'
 
 defineProps<{ embedded?: boolean }>()
-import { NButton, NCard, NDataTable, NForm, NFormItem, NInput, NModal, NSelect, NSpace, NTag, useMessage } from 'naive-ui'
+import { NAlert, NButton, NCard, NDataTable, NForm, NFormItem, NInput, NModal, NSelect, NSpace, NTag, useMessage } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
 import PageShell from '@/components/PageShell.vue'
 import { fileConfigApi, type FileConfigItem } from '@/api/integration'
@@ -38,7 +38,7 @@ async function test(id: string) { const res = await fileConfigApi.test(id); mess
 onMounted(load)
 </script>
 <template>
-  <PageShell v-if="!embedded" title="存储配置" subtitle="管理多套对象存储配置并设置主配置。">
+  <PageShell v-if="!embedded" title="文件存储" subtitle="管理上传存储方案，可配置多套并指定主存储。">
     <template #extra><NButton v-if="permission.can('system:fileconfig:edit')" type="primary" @click="openCreate">新增配置</NButton></template>
     <NCard :bordered="false"><NDataTable :columns="columns" :data="rows" /></NCard>
     <NModal v-model:show="showModal" preset="card" title="存储配置" style="width: 560px">
@@ -54,6 +54,9 @@ onMounted(load)
     </NModal>
   </PageShell>
   <div v-else class="embedded-panel">
+    <NAlert type="info" :bordered="false" style="margin-bottom: 16px">
+      可维护多套存储（本地 / MinIO / OSS 等），并设置一套「主配置」供文件管理、头像上传等模块使用。
+    </NAlert>
     <NSpace justify="end" style="margin-bottom: 12px">
       <NButton v-if="permission.can('system:fileconfig:edit')" type="primary" @click="openCreate">新增配置</NButton>
     </NSpace>

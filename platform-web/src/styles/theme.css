@@ -27,10 +27,40 @@ body.dark-theme .layout-content {
 /* Card & table framing (Mars-like) */
 .n-card {
   box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  background-color: #ffffff;
+}
+
+.n-data-table {
+  --n-merged-th-color: #f9fafb;
+  --n-merged-td-color: #ffffff;
+}
+
+/* 白底页面 + 灰控件：输入框、下拉框、数字框等 */
+.n-input,
+.n-input-number,
+.n-base-selection {
+  --n-color: #f9fafb;
+}
+
+.n-input .n-input__input-el,
+.n-input-number .n-input__input-el {
+  background-color: transparent;
 }
 
 body.dark-theme .n-card {
   box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.35);
+  background-color: #18181c;
+}
+
+body.dark-theme .n-data-table {
+  --n-merged-th-color: #262629;
+  --n-merged-td-color: #18181c;
+}
+
+body.dark-theme .n-input,
+body.dark-theme .n-input-number,
+body.dark-theme .n-base-selection {
+  --n-color: #27272a;
 }
 
 body.dark-theme .n-data-table .n-data-table-th {
@@ -44,6 +74,24 @@ body.dark-theme .n-data-table .n-data-table-td {
 
 body.dark-theme .n-data-table .n-data-table-tr:not(.n-data-table-tr--summary):hover .n-data-table-td {
   background-color: #262629 !important;
+}
+
+.n-modal .n-card,
+.n-drawer .n-drawer-content {
+  background-color: #ffffff;
+}
+
+body.dark-theme .n-modal .n-card,
+body.dark-theme .n-drawer .n-drawer-content {
+  background-color: #18181c;
+}
+
+.field-config-table :deep(.n-data-table-td) {
+  vertical-align: middle;
+}
+
+.field-config-table :deep(.n-switch) {
+  justify-content: center;
 }
 
 .fade-enter-active,

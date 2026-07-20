@@ -33,14 +33,13 @@ import {
 } from 'naive-ui'
 import { CloseOutline, ImageOutline } from '@vicons/ionicons5'
 import PageShell from '@/components/PageShell.vue'
-import ConfigView from '@/views/system/ConfigView.vue'
 import FileConfigView from '@/views/system/FileConfigView.vue'
 import { configGroupApi } from '@/api/integration'
 import { createDefaultConfigs, type SettingsConfigs } from '@/utils/config-defaults'
 import { useSiteStore } from '@/stores/site'
 
-const EMBEDDED_TABS = new Set(['bizParams', 'fileProfiles'])
-const EXCLUDED_GROUPS = new Set(['wechatMiniProgram', 'wechatMp'])
+const EMBEDDED_TABS = new Set(['fileProfiles'])
+const EXCLUDED_GROUPS = new Set(['wechatMiniProgram', 'wechatMp', 'storage'])
 
 const message = useMessage()
 const route = useRoute()
@@ -69,14 +68,6 @@ const smsProviderOptions = [
   { label: '阿里云', value: 'aliyun' },
   { label: '腾讯云', value: 'tencent' },
   { label: '七牛云', value: 'qiniu' }
-]
-
-const storageProviderOptions = [
-  { label: '本地存储', value: 'local' },
-  { label: 'MinIO', value: 'minio' },
-  { label: '阿里云OSS', value: 'aliyun' },
-  { label: '腾讯云COS', value: 'tencent' },
-  { label: 'RustFS', value: 'rustfs' }
 ]
 
 const alipayGatewayOptions = [
@@ -543,61 +534,6 @@ onMounted(() => {
               </NAlert>
             </template>
 
-            <template v-else-if="group.groupCode === 'storage'">
-              <NForm :model="configs.storage" label-placement="left" label-width="150">
-                <NFormItem label="存储方式">
-                  <NSelect v-model:value="configs.storage.provider" :options="storageProviderOptions" style="width: 200px" />
-                </NFormItem>
-                <NFormItem label="最大文件大小(MB)">
-                  <NInputNumber v-model:value="configs.storage.maxSize" :min="1" :max="1024" />
-                </NFormItem>
-                <NFormItem label="允许的文件类型">
-                  <NInput v-model:value="configs.storage.allowTypes" placeholder="如: jpg,png,pdf,doc,docx,xls,xlsx" />
-                </NFormItem>
-                <template v-if="configs.storage.provider === 'local'">
-                  <NDivider>本地存储配置</NDivider>
-                  <NFormItem label="存储路径">
-                    <NInput v-model:value="configs.storage.localPath" placeholder="如: ./uploads" />
-                  </NFormItem>
-                  <NAlert type="info" :bordered="false" style="margin-top: 8px">
-                    本地存储的访问地址与服务端一致，无需单独配置
-                  </NAlert>
-                </template>
-                <template v-if="configs.storage.provider === 'minio'">
-                  <NDivider>MinIO配置</NDivider>
-                  <NFormItem label="服务端点"><NInput v-model:value="configs.storage.minioEndpoint" placeholder="如: http://localhost:9000" /></NFormItem>
-                  <NFormItem label="AccessKey"><NInput v-model:value="configs.storage.minioAccessKey" placeholder="请输入AccessKey" /></NFormItem>
-                  <NFormItem label="SecretKey"><NInput v-model:value="configs.storage.minioSecretKey" type="password" show-password-on="click" placeholder="请输入SecretKey" /></NFormItem>
-                  <NFormItem label="存储桶名称"><NInput v-model:value="configs.storage.minioBucket" placeholder="请输入存储桶名称" /></NFormItem>
-                  <NFormItem label="访问域名"><NInput v-model:value="configs.storage.domain" placeholder="如: https://cdn.example.com" /></NFormItem>
-                </template>
-                <template v-if="configs.storage.provider === 'aliyun'">
-                  <NDivider>阿里云OSS配置</NDivider>
-                  <NFormItem label="Endpoint"><NInput v-model:value="configs.storage.aliyunEndpoint" placeholder="如: https://oss-cn-hangzhou.aliyuncs.com" /></NFormItem>
-                  <NFormItem label="AccessKeyId"><NInput v-model:value="configs.storage.aliyunAccessKey" placeholder="请输入AccessKeyId" /></NFormItem>
-                  <NFormItem label="AccessKeySecret"><NInput v-model:value="configs.storage.aliyunSecretKey" type="password" show-password-on="click" placeholder="请输入AccessKeySecret" /></NFormItem>
-                  <NFormItem label="存储桶名称"><NInput v-model:value="configs.storage.aliyunBucket" placeholder="请输入Bucket名称" /></NFormItem>
-                  <NFormItem label="访问域名"><NInput v-model:value="configs.storage.domain" placeholder="如: https://cdn.example.com" /></NFormItem>
-                </template>
-                <template v-if="configs.storage.provider === 'tencent'">
-                  <NDivider>腾讯云COS配置</NDivider>
-                  <NFormItem label="SecretId"><NInput v-model:value="configs.storage.tencentSecretId" placeholder="请输入SecretId" /></NFormItem>
-                  <NFormItem label="SecretKey"><NInput v-model:value="configs.storage.tencentSecretKey" type="password" show-password-on="click" placeholder="请输入SecretKey" /></NFormItem>
-                  <NFormItem label="存储桶名称"><NInput v-model:value="configs.storage.tencentBucket" placeholder="请输入Bucket名称" /></NFormItem>
-                  <NFormItem label="地域"><NInput v-model:value="configs.storage.tencentRegion" placeholder="如: ap-guangzhou" /></NFormItem>
-                  <NFormItem label="访问域名"><NInput v-model:value="configs.storage.domain" placeholder="如: https://cdn.example.com" /></NFormItem>
-                </template>
-                <template v-if="configs.storage.provider === 'rustfs'">
-                  <NDivider>RustFS配置</NDivider>
-                  <NFormItem label="服务端点"><NInput v-model:value="configs.storage.rustfsEndpoint" placeholder="如: http://localhost:9000" /></NFormItem>
-                  <NFormItem label="AccessKey"><NInput v-model:value="configs.storage.rustfsAccessKey" placeholder="请输入AccessKey" /></NFormItem>
-                  <NFormItem label="SecretKey"><NInput v-model:value="configs.storage.rustfsSecretKey" type="password" show-password-on="click" placeholder="请输入SecretKey" /></NFormItem>
-                  <NFormItem label="存储桶名称"><NInput v-model:value="configs.storage.rustfsBucket" placeholder="请输入存储桶名称" /></NFormItem>
-                  <NFormItem label="访问域名"><NInput v-model:value="configs.storage.domain" placeholder="如: https://cdn.example.com" /></NFormItem>
-                </template>
-              </NForm>
-            </template>
-
             <template v-else-if="group.groupCode === 'push'">
               <div class="push-config-layout">
                 <NTabs v-model:value="activePushTab" type="line" placement="left">
@@ -802,10 +738,7 @@ onMounted(() => {
             </template>
           </div>
         </NTabPane>
-        <NTabPane name="bizParams" tab="参数配置">
-          <ConfigView embedded />
-        </NTabPane>
-        <NTabPane name="fileProfiles" tab="存储配置">
+        <NTabPane name="fileProfiles" tab="文件存储">
           <FileConfigView embedded />
         </NTabPane>
       </NTabs>

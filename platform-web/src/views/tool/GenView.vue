@@ -20,6 +20,7 @@ import {
   NSpace,
   NStep,
   NSteps,
+  NSwitch,
   NTabPane,
   NTabs,
   NTag,
@@ -64,16 +65,16 @@ const presetOptions = [
 ]
 
 const htmlTypeOptions = [
-  { label: '输入框', value: 'input' },
-  { label: '多行文本', value: 'textarea' },
-  { label: '下拉框', value: 'select' },
+  { label: '文本框', value: 'input' },
+  { label: '文本域', value: 'textarea' },
+  { label: '下拉', value: 'select' },
   { label: '单选', value: 'radio' },
-  { label: '复选框', value: 'checkbox' },
-  { label: '日期时间', value: 'datetime' },
+  { label: '复选', value: 'checkbox' },
+  { label: '日期', value: 'datetime' },
   { label: '开关', value: 'switch' },
   { label: '富文本', value: 'editor' },
-  { label: '图片上传', value: 'imageUpload' },
-  { label: '文件上传', value: 'fileUpload' }
+  { label: '图片', value: 'imageUpload' },
+  { label: '文件', value: 'fileUpload' }
 ]
 
 const javaTypeOptions = JAVA_TYPE_OPTIONS.map(value => ({ label: value, value }))
@@ -127,6 +128,39 @@ const dictTypeOptions = ref<Array<{ label: string; value: string }>>([])
 
 const presetLabel = (value: GenPreset) => presetOptions.find(item => item.value === value)?.label ?? value
 
+function renderBoolSwitch(
+  row: GenColumn,
+  key: 'isInsert' | 'isRequired' | 'isList' | 'isEdit' | 'isQuery'
+) {
+  return h(NSwitch, {
+    value: row[key] === 1,
+    size: 'small',
+    onUpdateValue: (v: boolean) => { row[key] = v ? 1 : 0 }
+  })
+}
+
+function renderCellSelect<T extends string>(options: {
+  value: T | null | undefined
+  selectOptions: Array<{ label: string; value: string }>
+  width: number
+  clearable?: boolean
+  disabled?: boolean
+  placeholder?: string
+  onUpdateValue: (value: T | null) => void
+}) {
+  return h(NSelect, {
+    size: 'small',
+    consistentMenuWidth: false,
+    style: { width: `${options.width}px` },
+    value: options.value ?? null,
+    options: options.selectOptions,
+    clearable: options.clearable,
+    disabled: options.disabled,
+    placeholder: options.placeholder,
+    onUpdateValue: (v: T | null) => options.onUpdateValue(v)
+  })
+}
+
 const columns: DataTableColumns<GenTable> = [
   { type: 'selection' },
   { title: '表名', key: 'tableName', width: 160 },
@@ -168,107 +202,107 @@ const columns: DataTableColumns<GenTable> = [
 ]
 
 const columnEditColumns: DataTableColumns<GenColumn> = [
-  { title: '字段', key: 'columnName', width: 110, fixed: 'left' },
-  { title: '描述', key: 'columnComment', width: 120, render: row => h(NInput, { size: 'small', value: row.columnComment, onUpdateValue: (v: string) => { row.columnComment = v } }) },
+  { title: '字段', key: 'columnName', width: 88, ellipsis: { tooltip: true } },
+  {
+    title: '描述',
+    key: 'columnComment',
+    width: 96,
+    render: row => h(NInput, {
+      size: 'small',
+      style: { width: '88px' },
+      value: row.columnComment,
+      onUpdateValue: (v: string) => { row.columnComment = v }
+    })
+  },
   {
     title: 'Java类型',
     key: 'javaType',
-    width: 120,
-    render: row => h(NSelect, {
-      size: 'small',
+    width: 92,
+    render: row => renderCellSelect({
       value: row.javaType,
-      options: javaTypeOptions,
-      onUpdateValue: (v: string) => { row.javaType = v }
+      selectOptions: javaTypeOptions,
+      width: 84,
+      onUpdateValue: (v) => { if (v) row.javaType = v }
     })
   },
   {
     title: '插入',
     key: 'isInsert',
-    width: 70,
-    render: row => h(NSelect, {
-      size: 'small',
-      value: row.isInsert,
-      options: [{ label: '是', value: 1 }, { label: '否', value: 0 }],
-      onUpdateValue: (v: 0 | 1) => { row.isInsert = v }
-    })
+    width: 48,
+    align: 'center',
+    render: row => renderBoolSwitch(row, 'isInsert')
   },
   {
     title: '必填',
     key: 'isRequired',
-    width: 70,
-    render: row => h(NSelect, {
-      size: 'small',
-      value: row.isRequired,
-      options: [{ label: '是', value: 1 }, { label: '否', value: 0 }],
-      onUpdateValue: (v: 0 | 1) => { row.isRequired = v }
-    })
+    width: 48,
+    align: 'center',
+    render: row => renderBoolSwitch(row, 'isRequired')
   },
   {
     title: '列表',
     key: 'isList',
-    width: 70,
-    render: row => h(NSelect, {
-      size: 'small',
-      value: row.isList,
-      options: [{ label: '是', value: 1 }, { label: '否', value: 0 }],
-      onUpdateValue: (v: 0 | 1) => { row.isList = v }
-    })
+    width: 48,
+    align: 'center',
+    render: row => renderBoolSwitch(row, 'isList')
   },
   {
     title: '表单',
     key: 'isEdit',
-    width: 70,
-    render: row => h(NSelect, {
-      size: 'small',
-      value: row.isEdit,
-      options: [{ label: '是', value: 1 }, { label: '否', value: 0 }],
-      onUpdateValue: (v: 0 | 1) => { row.isEdit = v }
-    })
+    width: 48,
+    align: 'center',
+    render: row => renderBoolSwitch(row, 'isEdit')
   },
   {
     title: '查询',
     key: 'isQuery',
-    width: 70,
-    render: row => h(NSelect, {
-      size: 'small',
-      value: row.isQuery,
-      options: [{ label: '是', value: 1 }, { label: '否', value: 0 }],
-      onUpdateValue: (v: 0 | 1) => { row.isQuery = v }
+    width: 48,
+    align: 'center',
+    render: row => renderBoolSwitch(row, 'isQuery')
+  },
+  {
+    title: '查询方式',
+    key: 'queryType',
+    width: 80,
+    render: row => renderCellSelect({
+      value: row.queryType,
+      selectOptions: queryTypeOptions,
+      width: 72,
+      onUpdateValue: (v) => { if (v) row.queryType = v }
     })
   },
   {
     title: '控件',
     key: 'htmlType',
-    width: 120,
-    render: row => h(NSelect, {
-      size: 'small',
+    width: 92,
+    render: row => renderCellSelect({
       value: row.htmlType,
-      options: htmlTypeOptions,
-      onUpdateValue: (v: HtmlType) => { row.htmlType = v }
+      selectOptions: htmlTypeOptions,
+      width: 84,
+      onUpdateValue: (v) => {
+        if (!v) return
+        row.htmlType = v
+        if (!['select', 'radio', 'checkbox'].includes(v)) row.dictType = undefined
+      }
     })
   },
   {
     title: '字典类型',
     key: 'dictType',
-    width: 140,
-    render: row => h(NSelect, {
-      size: 'small',
-      value: row.dictType ?? '',
-      clearable: true,
-      options: dictTypeOptions.value,
-      onUpdateValue: (v: string | null) => { row.dictType = v || undefined }
-    })
-  },
-  {
-    title: '查询方式',
-    key: 'queryType',
-    width: 110,
-    render: row => h(NSelect, {
-      size: 'small',
-      value: row.queryType,
-      options: queryTypeOptions,
-      onUpdateValue: (v: GenColumn['queryType']) => { row.queryType = v }
-    })
+    width: 128,
+    ellipsis: { tooltip: true },
+    render: row => {
+      const isDictField = ['select', 'radio', 'checkbox'].includes(row.htmlType || '')
+      if (!isDictField) return '-'
+      return renderCellSelect({
+        value: row.dictType ?? '',
+        selectOptions: dictTypeOptions.value,
+        width: 120,
+        clearable: true,
+        placeholder: '字典',
+        onUpdateValue: (v) => { row.dictType = v || undefined }
+      })
+    }
   }
 ]
 
@@ -625,7 +659,7 @@ onMounted(loadData)
       </template>
     </NModal>
 
-    <NModal v-model:show="showEditModal" preset="card" title="编辑生成配置" style="width: 1100px">
+    <NModal v-model:show="showEditModal" preset="card" title="编辑生成配置" class="gen-edit-modal" style="width: 1100px">
       <NTabs v-if="editForm" type="line">
         <NTabPane name="basic" tab="基本信息">
           <NForm :model="editForm" label-placement="left" label-width="96">
@@ -667,7 +701,13 @@ onMounted(loadData)
           </NForm>
         </NTabPane>
         <NTabPane name="columns" tab="字段配置">
-          <NDataTable :columns="columnEditColumns" :data="editForm.columns" :max-height="420" :scroll-x="1200" />
+          <NDataTable
+            class="data-table-framed field-config-table"
+            :columns="columnEditColumns"
+            :data="editForm.columns"
+            :max-height="420"
+            size="small"
+          />
         </NTabPane>
         <NTabPane name="layout" tab="布局配置">
           <NForm :model="editForm" label-placement="left" label-width="120">
@@ -895,7 +935,25 @@ body.dark-theme .markdown-preview :deep(code) {
   line-height: 1.6;
 }
 
-body.dark-theme .markdown-preview :deep(code) {
-  background: #27272a;
+body.dark-theme .generate-option p {
+  color: #a1a1aa;
+}
+
+:deep(.field-config-table .n-data-table-th),
+:deep(.field-config-table .n-data-table-td) {
+  padding: 8px 6px;
+}
+
+:deep(.field-config-table .n-data-table-th) {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+:deep(.field-config-table .n-base-selection-label) {
+  font-size: 12px;
+}
+
+:deep(.field-config-table .n-input__input-el) {
+  font-size: 12px;
 }
 </style>
