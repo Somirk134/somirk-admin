@@ -521,7 +521,7 @@ export const defaultSession: Session = {
 }
 
 export const defaultConfigGroups: ConfigGroup[] = [
-  { groupCode: 'system', groupName: '系统配置', configValue: JSON.stringify({ siteName: 'Somirk Admin', siteDescription: '个人开发者后台脚手架', siteLogo: '', copyright: '© Somirk', icp: '', repositoryUrl: 'https://gitee.com/lancemorii-git/somirk-admin.git', contactWechat: '15035267995', authorName: 'Somirk', authorBio: '开源作者全栈开发，专注于后台管理系统的开发与优化。', authorAvatarUrl: '/author-avatar.png', watermarkEnabled: false, watermarkType: 'username', watermarkCustomText: '', watermarkOpacity: 0.1 }) },
+  { groupCode: 'system', groupName: '系统配置', configValue: JSON.stringify({ siteName: 'Somirk Admin', siteDescription: '个人开发者后台脚手架', siteLogo: '', copyright: '© Somirk', icp: '', repositoryUrl: 'https://gitee.com/lancemorii-git/somirk-admin.git', contactWechat: '15035267995', contactEmail: '15035267995@163.com', authorName: 'Somirk', authorBio: '开源作者全栈开发，专注于后台管理系统的开发与优化。', authorAvatarUrl: '/author-avatar.png', watermarkEnabled: false, watermarkType: 'username', watermarkCustomText: '', watermarkOpacity: 0.1 }) },
   { groupCode: 'register', groupName: '注册配置', configValue: JSON.stringify({ enabled: true, verifyEmail: false, verifyPhone: false, defaultRole: 'user', needAudit: true }) },
   { groupCode: 'login', groupName: '登录配置', configValue: JSON.stringify({ captchaEnabled: true, captchaType: 'image', maxRetryCount: 5, lockTime: 30, rememberMe: true }) },
   { groupCode: 'password', groupName: '密码配置', configValue: JSON.stringify({ minLength: 6, maxLength: 20, requireUppercase: false, requireLowercase: false, requireNumber: true, requireSpecial: false, expireDays: 0 }) },

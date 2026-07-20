@@ -18,6 +18,7 @@ export interface DashboardSystemInfo {
   springBootVersion: string
   repositoryUrl: string
   contactWechat: string
+  contactEmail: string
   copyright: string
   authorName: string
   authorBio: string

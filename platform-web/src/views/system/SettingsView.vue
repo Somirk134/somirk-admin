@@ -466,6 +466,9 @@ onMounted(() => {
                 <NFormItem label="联系微信">
                   <NInput v-model:value="configs.system.contactWechat" placeholder="请输入微信号或手机号" />
                 </NFormItem>
+                <NFormItem label="联系邮箱">
+                  <NInput v-model:value="configs.system.contactEmail" placeholder="作者联系邮箱" />
+                </NFormItem>
                 <NFormItem label="作者昵称">
                   <NInput v-model:value="configs.system.authorName" placeholder="首页关于作者展示" />
                 </NFormItem>

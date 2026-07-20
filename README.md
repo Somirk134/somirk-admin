@@ -7,6 +7,7 @@
 ![Vue](https://img.shields.io/badge/Vue-3.5-brightgreen?style=flat-square&logo=vue.js)
 ![Naive UI](https://img.shields.io/badge/Naive%20UI-2.44-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-Apache%202.0-yellow?style=flat-square)
+![Version](https://img.shields.io/badge/Version-0.2.1-blue?style=flat-square)
 
 **基于 Spring Boot 4 + Vue 3 的现代化后台管理系统**
 
@@ -14,11 +15,40 @@
 
 </div>
 
+## 本地体验
+
+项目**暂无在线演示环境**，请按下方 [快速开始](#快速开始) 在本地启动体验。
+
+| 账号 | 密码 | 说明 |
+|------|------|------|
+| admin | Somirk@2026 | 超级管理员（Flyway 初始化） |
+
+> 默认开启注册，新用户状态为「待审核」，可在 **系统管理 → 用户管理** 中通过或拒绝。
+
+**Druid SQL 监控控制台**（`http://localhost:8080/druid/index.html`，亦可在管理端 **监控中心 → SQL 监控** 内嵌访问）：
+
+| 账号 | 密码 | 说明 |
+|------|------|------|
+| admin | Somirk@2026 | 见 `application.yml` 中 `spring.datasource.druid.stat-view-servlet` |
+
+---
+
 ## 项目简介
 
-Somirk Admin 是一套前后端分离的企业级后台管理脚手架，提供完整的 RBAC 权限体系、系统配置中心、监控日志、文件管理、代码生成、消息通知等能力。项目采用模块化分层设计，代码结构清晰，适合作为中小型后台管理系统的开发基础。
+Somirk Admin 是一套前后端分离的企业级后台管理脚手架，提供 RBAC 权限体系、12 组系统配置中心、监控日志、文件管理、代码生成、消息通知等能力。后端采用 Maven 多模块分层，前端基于 Naive UI，适合作为中小型后台管理系统的开发基础。
 
-> 本项目参考 [Mars Admin](https://gitee.com/Marsfactory/mars-admin) 的功能布局与交互风格，技术栈与实现按 Somirk 自身需求独立演进。
+> 本项目参考 [Mars Admin](https://gitee.com/Marsfactory/mars-admin) 的功能布局与交互风格，技术栈与实现按 Somirk 自身需求独立演进（Spring Boot 4、MyBatis-Flex、Session 认证等）。
+
+### 与 Mars Admin 的主要差异
+
+| 维度 | Somirk Admin | Mars Admin |
+|------|--------------|------------|
+| Spring Boot | 4.1 | 3.2 |
+| ORM | MyBatis-Flex | MyBatis-Plus |
+| 认证 | Spring Security Session + CSRF | Sa-Token 为主 |
+| 定时任务 | Spring `TaskScheduler` | Quartz |
+| 即时通讯 | REST API | WebSocket 实时 |
+| 移动端 | 无 | UniApp 小程序 |
 
 ## 技术栈
 
@@ -27,16 +57,18 @@ Somirk Admin 是一套前后端分离的企业级后台管理脚手架，提供�
 | 技术 | 版本 | 说明 |
 |------|------|------|
 | Spring Boot | 4.1.0 | 基础框架 |
-| Java | 25 | 运行环境 |
+| Java | 25 | 运行环境（支持虚拟线程） |
 | MyBatis-Flex | 1.11.8 | ORM 框架 |
 | Spring Security | - | 认证鉴权（Session + CSRF） |
 | Spring Session Redis | - | 分布式会话 |
-| Sa-Token | 1.45.0 | 辅助 Token 签发（OAuth 回调等） |
-| Flyway | - | 数据库版本迁移 |
+| Sa-Token | 1.45.0 | 辅助 Token（OAuth 回调等场景） |
+| Flyway | - | 数据库版本迁移（V1–V12） |
+| Druid | 1.2.28 | 连接池与 SQL 监控 |
+| Apache SSHD | 2.14.0 | SSH 终端后端 |
 | Redis | 8.x | 缓存 / 会话存储 |
 | MySQL | 8.x | 关系型数据库 |
-| MinIO | 8.5.x | 对象存储（可选） |
-| AWS S3 SDK | - | S3 兼容存储（可选） |
+| MinIO | 8.5.17 | 对象存储（可选） |
+| AWS S3 SDK | 2.31.50 | S3 兼容存储（可选） |
 
 ### 前端（PC 管理后台）
 
@@ -50,25 +82,26 @@ Somirk Admin 是一套前后端分离的企业级后台管理脚手架，提供�
 | Vue Router | 5.2.0 | 路由管理 |
 | UnoCSS | 66.7.5 | 原子化 CSS |
 | ECharts | 6.1.0 | 图表组件 |
+| xterm.js | 6.0.0 | SSH Web 终端 |
 
 ## 项目结构
 
 ```
 Somirk-Admin/
 ├── platform-backend/              # 后端工程
-│   ├── platform-shared/           # 公共类型、工具
+│   ├── platform-shared/           # 公共类型、工具、统一响应
 │   ├── platform-core/             # 业务核心
 │   │   └── src/main/java/.../
 │   │       ├── auth/              # 认证、验证码、OAuth
 │   │       ├── authorization/     # 权限解析
 │   │       ├── codegen/           # 代码生成
-│   │       ├── configgroup/       # 配置分组
+│   │       ├── configgroup/       # 配置分组（12 组）
 │   │       ├── dashboard/         # 控制台
 │   │       ├── file/              # 文件管理
 │   │       ├── identity/          # 用户身份
 │   │       ├── integration/       # 邮件 / 短信 / 支付 / 推送
 │   │       ├── message/           # 通知公告、即时通讯
-│   │       ├── monitor/           # 系统监控
+│   │       ├── monitor/           # 系统监控、定时任务、SSH
 │   │       ├── navigation/        # 动态菜单
 │   │       ├── profile/           # 个人中心
 │   │       ├── security/          # 安全配置、接口加密
@@ -78,7 +111,7 @@ Somirk-Admin/
 │   └── platform-boot/             # 启动模块
 │       └── src/main/resources/
 │           ├── application.yml
-│           └── db/migration/      # Flyway 迁移脚本
+│           └── db/migration/      # Flyway 迁移脚本 V1–V12
 │
 ├── platform-web/                  # 前端工程
 │   └── src/
@@ -89,7 +122,6 @@ Somirk-Admin/
 │       ├── stores/                # Pinia 状态
 │       ├── utils/                 # 工具函数
 │       └── views/                 # 页面视图
-│           ├── dashboard/         # 控制台
 │           ├── system/            # 系统管理
 │           ├── monitor/           # 系统监控
 │           ├── log/               # 日志管理
@@ -106,11 +138,12 @@ Somirk-Admin/
 
 ### 系统管理
 
-- **用户管理** — 用户增删改查、角色分配、状态管理、密码重置、注册审核
-- **角色管理** — 角色授权、菜单权限勾选
+- **用户管理** — 用户增删改查、角色分配、状态管理、密码重置、注册审核（通过 / 拒绝）
+- **角色管理** — 角色授权、菜单权限勾选、数据范围（全部 / 仅本人）
 - **菜单管理** — 菜单树增删改查、路由与权限标识配置
 - **字典管理** — 字典类型与字典数据维护
-- **系统配置** — 12 个配置分组动态管理（站点、登录、注册、密码、邮件、短信、存储、推送、第三方、支付、安全等），支持刷新缓存与连通性测试
+- **系统配置** — 12 个配置分组动态管理（站点、登录、注册、密码、邮件、邮件模板、短信、存储、推送、第三方、支付、安全），支持刷新缓存与连通性测试
+- **部门管理** — 后端 REST API 与 `sys_dept` 表已具备，**管理页面尚未开放**（见 [已知限制](#已知限制)）
 
 ### 系统监控
 
@@ -119,18 +152,18 @@ Somirk-Admin/
 - **服务监控** — 服务器 CPU、内存、磁盘、JVM 等信息采集展示
 - **缓存监控** — Redis 连接状态、Key 数量与内存占用
 - **接口访问** — API 访问日志记录与分页查询
-- **服务器管理** — SSH 远程主机 CRUD、连接测试、Web 终端（xterm.js + Apache MINA SSHD）
-- **SQL 监控** — 嵌入 Druid 控制台（慢 SQL、连接池、SQL 防火墙）
+- **服务器管理** — SSH 远程主机 CRUD、连接测试、Web 终端（xterm.js + WebSocket `/ws/ssh`）
+- **SQL 监控** — 管理端内嵌 Druid 控制台（慢 SQL、连接池、SQL 防火墙）
 
 ### 日志管理
 
 - **登录日志** — 用户登录记录、登录 IP 与结果
-- **操作日志** — 用户操作记录，支持分页查询与清理
+- **操作日志** — 系统管理写操作自动记录（AOP 切面），支持分页查询与清理
 
 ### 消息中心
 
 - **通知公告** — 公告发布与管理，支持站内信、邮件、钉钉 / 飞书 / 企业微信 Webhook 推送
-- **即时通讯** — 私聊与群聊（REST API），消息收发与历史记录
+- **即时通讯** — 私聊与群聊（**REST API**，消息轮询拉取；非 WebSocket 实时推送）
 
 ### 文件管理
 
@@ -141,30 +174,71 @@ Somirk-Admin/
 
 - **代码生成器** — 读取数据库表结构，生成 Entity / Mapper / Service / Controller / Vue 页面，支持预览与 ZIP 下载
 
-### 控制台
+### 控制台与个人中心
 
 - **数据概览** — 用户、角色、菜单、权限数量统计
-- **快捷入口** — 常用功能一键跳转
-- **更新日志** — 版本更新记录展示
+- **快捷入口** — 常用功能一键跳转（8 项）
+- **更新日志** — 版本更新记录展示（数据来自 `changelog.json`）
 - **系统信息** — 技术栈与运行环境信息
 - **关于作者** — 项目介绍与仓库链接
+- **个人中心** — 基本资料、账号安全（改密 / 密码强度）、外观偏好（主题）、头像上传
 
 ### 安全特性
 
-- **验证码** — 图片验证码、滑块验证码、短信验证码（登录时可配置启用）
-- **接口加密** — RSA-OAEP + AES-GCM 请求/响应加解密，支持关闭 / 部分 / 全局三种模式
-- **登录安全** — Session + CSRF 防护、登录失败限制（可配置）
+- **验证码** — 图片验证码、滑块验证码、短信验证码（登录时在系统配置中按需启用）
+- **接口加密** — RSA-OAEP + AES-GCM 请求/响应加解密，支持关闭 / 部分 / 全局三种模式（默认关闭，可在安全配置中启用）
+- **登录安全** — Session + CSRF 防护、登录失败次数限制与账号锁定（可配置）
 - **权限控制** — 基于 RBAC 的菜单权限与按钮级权限（`@PreAuthorize` + 前端 `can()`）
-- **多种登录方式** — 账号密码登录；第三方登录（微信 / 支付宝 / GitHub，需在系统配置中启用）
+- **多种登录方式** — 账号密码登录；第三方 OAuth（微信 / 支付宝 / GitHub，需在系统配置中填写密钥并启用）
 
 ### 扩展服务（配置驱动，按需启用）
 
-- **文件存储** — 本地存储 / MinIO / S3 兼容对象存储
-- **短信服务** — 阿里云短信 / 腾讯云短信
-- **支付服务** — 微信支付 APIv3（Native 下单）/ 支付宝（预下单、查单、退款）
-- **推送服务** — 钉钉 / 飞书 / 企业微信 Webhook
-- **邮件服务** — SMTP 邮件发送
-- **社交登录** — 微信 / 支付宝 / GitHub OAuth
+| 类别 | 支持方式 |
+|------|----------|
+| 文件存储 | 本地 / MinIO / S3 兼容对象存储 |
+| 短信服务 | 阿里云短信 / 腾讯云短信 |
+| 支付服务 | 微信支付 APIv3（Native 扫码）/ 支付宝（预下单、查单、退款） |
+| 推送服务 | 钉钉 / 飞书 / 企业微信 Webhook |
+| 邮件服务 | SMTP 邮件发送 |
+| 社交登录 | 微信 / 支付宝 / GitHub OAuth |
+
+> 以上扩展服务均通过 **系统管理 → 系统配置** 维护，填写真实密钥后方可联调；未配置时相关能力不会生效。
+
+### 已知限制
+
+以下为当前代码库的真实状态，README 不做夸大描述：
+
+| 模块 | 状态 |
+|------|------|
+| 部门管理页面 | 后端 API 已有，前端管理页未实现 |
+| 岗位管理 | 未实现（路由 `/system/post` 重定向至用户管理） |
+| 角色数据权限 | 仅支持「全部 / 仅本人」，部门级数据范围过滤待完善 |
+| 即时通讯 | REST 轮询，无 WebSocket 实时消息 |
+| 定时任务 | Spring `TaskScheduler`，非 Quartz 集群调度 |
+| 在线演示 | 暂无公网演示地址（开发中） |
+
+## 系统截图
+
+### 登录页面
+![登录](docs/screenshots/login.png)
+
+### 控制台首页
+![控制台首页](docs/screenshots/dashboard.png)
+
+### 用户管理
+![用户管理](docs/screenshots/user-management.png)
+
+### 系统配置
+![系统配置](docs/screenshots/system-config.png)
+
+### 服务监控
+![服务监控](docs/screenshots/server-monitor.png)
+
+### 个人中心
+![个人中心](docs/screenshots/profile.png)
+
+### 服务器管理（SSH 终端）
+![SSH 终端](docs/screenshots/ssh-terminal.png)
 
 ## 快速开始
 
@@ -190,6 +264,15 @@ docker compose -f deploy/compose.yml up -d
 
 将启动 MySQL 8.4、Redis 8、MinIO，数据持久化至 `deploy/data/`。
 
+Docker Compose 默认数据库账号：
+
+| 项 | 值 |
+|----|-----|
+| 数据库名 | `somirk` |
+| 用户名 | `somirk` |
+| 密码 | `somirk_dev` |
+| root 密码 | `somirk_root` |
+
 **2. 修改配置（如需要）**
 
 编辑 `platform-backend/platform-boot/src/main/resources/application.yml`：
@@ -197,16 +280,14 @@ docker compose -f deploy/compose.yml up -d
 ```yaml
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/somirk?...
-    username: root
-    password: root
+    url: jdbc:mysql://localhost:3306/somirk?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root        # 使用 Docker 时改为 somirk
+    password: root        # 使用 Docker 时改为 somirk_dev
   data:
     redis:
       host: localhost
       port: 6379
 ```
-
-使用 Docker Compose 时，数据库账号为 `somirk / somirk_dev`。
 
 **3. 编译并启动**
 
@@ -215,7 +296,7 @@ mvn -pl platform-backend/platform-boot -am clean package -DskipTests
 java -jar platform-backend/platform-boot/target/platform-boot-0.1.0-SNAPSHOT.jar
 ```
 
-后端默认运行在 `http://localhost:8080`，Flyway 将自动执行数据库迁移。
+后端默认运行在 `http://localhost:8080`。首次启动时 Flyway 自动执行 V1–V12 迁移脚本建表并写入种子数据。
 
 ### 前端启动
 
@@ -225,15 +306,7 @@ pnpm install
 pnpm dev
 ```
 
-前端默认运行在 `http://localhost:5173`。
-
-### 默认账号
-
-| 账号 | 密码 | 说明 |
-|------|------|------|
-| admin | Somirk@2026 | 超级管理员 |
-
-> 支持开放注册（可在系统配置中设置是否需要审核）。
+前端默认运行在 `http://localhost:5173`，开发环境通过 Vite 代理将 `/api`、`/druid`、`/ws` 转发至后端。
 
 ### 重建数据库
 
@@ -249,50 +322,41 @@ docker compose -f deploy/compose.yml up -d
 
 系统配置通过管理后台 **系统管理 → 系统配置** 页面维护，对应 `sys_config_group` 表，无需修改代码即可切换策略。
 
+### 12 个配置分组
+
+| 分组编码 | 名称 | 主要内容 |
+|----------|------|----------|
+| `system` | 系统配置 | 站点名称、Logo、版权、水印 |
+| `register` | 注册配置 | 开放注册、默认角色、是否审核 |
+| `login` | 登录配置 | 验证码类型、失败锁定策略 |
+| `password` | 密码配置 | 长度与复杂度规则 |
+| `email` | 邮件配置 | SMTP 连接参数 |
+| `emailTemplate` | 邮件模板 | 验证码、重置密码等模板 |
+| `sms` | 短信配置 | 阿里云 / 腾讯云密钥与模板 |
+| `storage` | 文件存储 | 本地 / MinIO / S3 兼容参数 |
+| `push` | 推送配置 | 钉钉 / 飞书 / 企业微信 Webhook |
+| `thirdParty` | 第三方登录 | 微信 / 支付宝 / GitHub OAuth |
+| `payment` | 支付配置 | 微信支付 / 支付宝 |
+| `security` | 安全配置 | 接口加密、Token 与会话策略 |
+
 ### 文件存储
 
 | 方式 | 说明 |
 |------|------|
-| 本地存储 | 默认方式，文件存储在服务器本地目录 |
-| MinIO | 分布式对象存储 |
+| 本地存储 | 默认方式，文件存储在服务器 `uploads` 目录 |
+| MinIO | 分布式对象存储（`deploy/compose.yml` 已预置） |
 | S3 兼容 | 阿里云 OSS、腾讯云 COS、RustFS 等 |
 
-### 短信服务
+### 短信 / 支付 / 推送 / 社交登录
 
-| 服务商 | 说明 |
-|--------|------|
-| 阿里云 | 阿里云短信服务 |
-| 腾讯云 | 腾讯云短信服务 |
-
-### 支付服务
-
-| 方式 | 说明 |
-|------|------|
-| 微信支付 | 微信支付 APIv3（Native 扫码） |
-| 支付宝 | 支付宝开放平台 |
-
-### 推送服务
-
-| 方式 | 说明 |
-|------|------|
-| 钉钉 | Webhook 机器人推送 |
-| 飞书 | Webhook 机器人推送 |
-| 企业微信 | Webhook 机器人推送 |
-
-### 社交登录
-
-| 方式 | 说明 |
-|------|------|
-| 微信 | 微信开放平台网页授权 |
-| 支付宝 | 支付宝账号授权登录 |
-| GitHub | GitHub OAuth |
+配置项与 Mars Admin 类似，均通过对应配置分组在后台维护。开发阶段可先使用控制台输出或留空，生产环境请填写真实密钥并修改 Druid、数据库等默认密码。
 
 ## 开发指引
 
 ### 新增业务页面
 
 1. 在 `platform-backend` 对应包下创建 Entity / Mapper / Service / Controller
-2. 在 `sys_navigation` 表中添加菜单记录（或通过菜单管理页面配置）
+2. 新增 Flyway 迁移脚本，在 `sys_navigation` 中插入菜单（或通过菜单管理页面配置）
 3. 在 `platform-web/src/router/dynamic.ts` 的 `knownViews` 中注册路由映射
 4. 在 `platform-web/src/views/` 下创建 Vue 页面组件
 
@@ -303,9 +367,9 @@ docker compose -f deploy/compose.yml up -d
 后端使用 Spring Security `@PreAuthorize`：
 
 ```java
-@PreAuthorize("hasAuthority('system:user:add')")
+@PreAuthorize("@permission.check('system:user:add')")
 @PostMapping
-public void create(@RequestBody UserCreateRequest request) {
+public ApiResponse<Void> create(@RequestBody UserCreateRequest request) {
     // ...
 }
 ```
@@ -323,18 +387,23 @@ if (permission.can('system:user:add')) {
 
 ### 操作日志
 
-通过 AOP 切面自动记录用户操作，日志可在 **日志管理 → 操作日志** 中查看。
+`SystemAdminController` 的写操作由 `OperLogAspect` AOP 自动记录，日志可在 **日志管理 → 操作日志** 中查看。
 
 更多架构与数据流说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 ## 更新日志
+
+### v0.2.1 (2026-07-20)
+
+- 服务器管理：SSH 主机 CRUD、连接测试与 Web 终端
+- SQL 监控：接入 Druid 控制台（慢 SQL / 连接池）
+- 首页快捷入口布局与用户审核操作优化
 
 ### v0.2.0 (2026-07-20)
 
 - 全局接口加密与共享 AES 密钥
 - 滑块验证码登录与安全配置优化
 - 文件存储配置接入上传链路
-- 控制台首页四宫格布局优化
 
 ### v0.1.0 (2026-07-01)
 
@@ -359,6 +428,7 @@ if (permission.can('system:user:add')) {
 - **作者**: Somirk
 - **Gitee**: [somirk-admin](https://gitee.com/lancemorii-git/somirk-admin)
 - **微信**: 15035267995
+- **邮箱**: [15035267995@163.com](mailto:15035267995@163.com)
 
 ---
 

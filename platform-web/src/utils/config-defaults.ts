@@ -8,6 +8,7 @@ export function createDefaultConfigs() {
       icp: '',
       repositoryUrl: 'https://gitee.com/lancemorii-git/somirk-admin.git',
       contactWechat: '15035267995',
+      contactEmail: '15035267995@163.com',
       authorName: 'Somirk',
       authorBio: '开源作者全栈开发，专注于后台管理系统的开发与优化。',
       authorAvatarUrl: '/author-avatar.png',

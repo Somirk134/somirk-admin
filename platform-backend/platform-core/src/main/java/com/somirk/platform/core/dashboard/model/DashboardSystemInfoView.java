@@ -11,6 +11,7 @@ public record DashboardSystemInfoView(
         String springBootVersion,
         String repositoryUrl,
         String contactWechat,
+        String contactEmail,
         String copyright,
         String authorName,
         String authorBio,

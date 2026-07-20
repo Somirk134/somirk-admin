@@ -20,6 +20,7 @@ import {
   HardwareChipOutline,
   LockClosedOutline,
   LogoWechat,
+  MailOutline,
   MenuOutline,
   PeopleOutline,
   PersonOutline,
@@ -81,7 +82,7 @@ const changelog = computed(() => overview.value?.changelog ?? [])
 
 const systemInfo = computed(() => ({
   siteName: overview.value?.system.siteName || 'Somirk Admin',
-  backendVersion: overview.value?.system.backendVersion || '0.2.0',
+  backendVersion: overview.value?.system.backendVersion || '0.2.1',
   frontendFramework: overview.value?.system.frontendFramework || 'Vue 3 + Naive UI',
   backendFramework: overview.value?.system.backendFramework || 'Spring Boot 4',
   databaseLabel: overview.value?.system.databaseLabel || 'MySQL 8.0',
@@ -99,7 +100,7 @@ const systemInfoRows = computed(() => [
 
 const projectDesc = computed(() => {
   const name = overview.value?.system.siteName || 'Somirk Admin'
-  return `${name} 是一个基于 Spring Boot 3 + Vue 3 的现代化后台管理系统，采用最新的技术栈，提供完整的权限管理、系统配置、监控日志等功能。`
+  return `${name} 是一个基于 Spring Boot 4 + Vue 3 的现代化后台管理系统，采用最新的技术栈，提供完整的权限管理、系统配置、监控日志等功能。`
 })
 
 const projectStats = [
@@ -270,6 +271,14 @@ onBeforeUnmount(() => { if (timer) window.clearInterval(timer) })
                         <span>{{ overview?.system.contactWechat }}</span>
                       </div>
                     </NPopover>
+                    <a
+                      v-if="overview?.system.contactEmail"
+                      :href="`mailto:${overview.system.contactEmail}`"
+                      class="author-link"
+                    >
+                      <NIcon size="16" color="#2563EB"><MailOutline /></NIcon>
+                      <span>邮箱</span>
+                    </a>
                   </NSpace>
                 </div>
               </div>

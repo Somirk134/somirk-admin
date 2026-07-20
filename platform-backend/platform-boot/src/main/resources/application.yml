@@ -75,10 +75,11 @@ somirk:
   authorization:
     cache: memory
   platform:
-    version: 0.2.0
-    frontend-version: 0.2.0
+    version: 0.2.1
+    frontend-version: 0.2.1
     repository-url: https://gitee.com/lancemorii-git/somirk-admin.git
     contact-wechat: "15035267995"
+    contact-email: "15035267995@163.com"
     database-label: MySQL 8.0
     cache-label: Redis
   file:

@@ -18,7 +18,7 @@ import java.util.List;
 @Service
 public class DashboardService {
     private static final String FRONTEND_FRAMEWORK = "Vue 3 + Naive UI";
-    private static final String BACKEND_FRAMEWORK = "Spring Boot 3";
+    private static final String BACKEND_FRAMEWORK = "Spring Boot 4";
 
     private final JdbcTemplate jdbcTemplate;
     private final SiteBrandingService siteBrandingService;
@@ -51,6 +51,7 @@ public class DashboardService {
         var branding = siteBrandingService.branding();
         var repositoryUrl = configReader.text("system", "repositoryUrl", platformProperties.getRepositoryUrl());
         var contactWechat = configReader.text("system", "contactWechat", platformProperties.getContactWechat());
+        var contactEmail = configReader.text("system", "contactEmail", platformProperties.getContactEmail());
         var system = new DashboardSystemInfoView(
                 branding.siteName(),
                 branding.siteDescription(),
@@ -62,6 +63,7 @@ public class DashboardService {
                 SpringBootVersion.getVersion(),
                 repositoryUrl,
                 contactWechat,
+                contactEmail,
                 branding.copyright(),
                 configReader.text("system", "authorName", "Somirk"),
                 configReader.text("system", "authorBio",

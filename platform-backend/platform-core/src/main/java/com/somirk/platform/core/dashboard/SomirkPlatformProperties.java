@@ -4,10 +4,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "somirk.platform")
 public class SomirkPlatformProperties {
-    private String version = "0.2.0";
-    private String frontendVersion = "0.2.0";
+    private String version = "0.2.1";
+    private String frontendVersion = "0.2.1";
     private String repositoryUrl = "https://gitee.com/lancemorii-git/somirk-admin.git";
     private String contactWechat = "15035267995";
+    private String contactEmail = "15035267995@163.com";
     private String databaseLabel = "MySQL 8.0";
     private String cacheLabel = "Redis";
 
@@ -41,6 +42,14 @@ public class SomirkPlatformProperties {
 
     public void setContactWechat(String contactWechat) {
         this.contactWechat = contactWechat;
+    }
+
+    public String getContactEmail() {
+        return contactEmail;
+    }
+
+    public void setContactEmail(String contactEmail) {
+        this.contactEmail = contactEmail;
     }
 
     public String getDatabaseLabel() {

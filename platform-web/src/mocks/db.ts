@@ -202,14 +202,15 @@ export function dashboardOverview() {
     system: {
       siteName: 'Somirk Admin',
       siteDescription: '个人开发者后台脚手架，集成 RBAC、系统配置、文件存储、监控日志等常用能力。',
-      frontendVersion: '0.2.0',
-      backendVersion: '0.2.0',
+      frontendVersion: '0.2.1',
+      backendVersion: '0.2.1',
       frontendFramework: 'Vue 3 + Naive UI',
       backendFramework: 'Spring Boot 3',
       javaVersion: '21',
       springBootVersion: '3.5.0',
       repositoryUrl: 'https://gitee.com/lancemorii-git/somirk-admin.git',
       contactWechat: '15035267995',
+      contactEmail: '15035267995@163.com',
       copyright: '© Somirk',
       authorName: 'Somirk',
       authorBio: '开源作者全栈开发，专注于后台管理系统的开发与优化。',
@@ -218,6 +219,16 @@ export function dashboardOverview() {
       cacheLabel: 'Redis'
     },
     changelog: [
+      {
+        version: 'v0.2.1',
+        date: '2026-07-20',
+        type: 'success',
+        changes: [
+          '服务器管理：SSH 主机 CRUD、连接测试与 Web 终端',
+          'SQL 监控：接入 Druid 控制台（慢 SQL / 连接池）',
+          '首页四宫格布局与用户审核操作优化'
+        ]
+      },
       {
         version: 'v0.2.0',
         date: '2026-07-20',
