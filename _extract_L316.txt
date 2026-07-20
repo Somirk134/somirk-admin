@@ -1,0 +1,68 @@
+cd E:\code\Somirk-Admin; python -c "
+from pathlib import Path
+p = Path('platform-web/src/views/system/SettingsView.vue')
+text = p.read_text(encoding='utf-8', errors='replace')
+
+# Fix key option labels (replace whole array blocks by markers)
+import re
+
+replacements = [
+    (r\"const captchaTypeOptions = \[[\s\S]*?\]\",
+     \"const captchaTypeOptions = [\\n  { label: '图片验证码', value: 'image' },\\n  { label: '滑块验证码', value: 'slider' },\\n  { label: '短信验证码', value: 'sms' }\\n]\"),
+    (r\"const watermarkTypeOptions = \[[\s\S]*?\]\",
+     \"const watermarkTypeOptions = [\\n  { label: '用户名', value: 'username' },\\n  { label: '用户名+时间', value: 'username_time' },\\n  { label: '站点名称', value: 'sitename' },\\n  { label: '自定义文本', value: 'custom' }\\n]\"),
+    (r\"const smsProviderOptions = \[[\s\S]*?\]\",
+     \"const smsProviderOptions = [\\n  { label: '阿里云', value: 'aliyun' },\\n  { label: '腾讯云', value: 'tencent' }\\n]\"),
+]
+
+for pat, rep in replacements:
+    text2, n = re.subn(pat, rep, text, count=1)
+    print(pat[:40], '->', n)
+    text = text2
+
+# Fix message strings that got corrupted in payment helpers
+text = text.replace('message.success(`?????${order.status}`)', \"message.success(`订单状态：\${order.status}`)\")
+# careful - the above might not match if already different
+text = re.sub(r\"message\.success\(`[^`]*\$\{order\.status\}`\)\", \"message.success(`订单状态：\${order.status}`)\", text, count=1)
+text = re.sub(r\"message\.error\(error instanceof Error \? error\.message : '[^']*'\)\", \"message.error(error instanceof Error ? error.message : '查单失败')\", text, count=1)
+text = re.sub(r\"message\.success\(`[^`]*\$\{order\.status\}`\)\", \"message.success(`退款结果：\${order.status}`)\", text, count=1)
+text = re.sub(r\"message\.error\(error instanceof Error \? error\.message : '[^']*'\)\", \"message.error(error instanceof Error ? error.message : '退款失败')\", text, count=1)
+
+# Enable tokenName
+text = text.replace('style=\"width: 250px\" disabled />', 'style=\"width: 250px\" />', 1)
+
+# Add payment query/refund buttons if missing
+needle = 'paymentResult.payUrl && paymentResult.type === \\'alipay\\''
+if 'queryPaymentOrder' not in text.split('NModal')[1] if 'NModal' in text else '':
+    pass
+
+marker = '''                  <div v-if=\"paymentResult.payUrl && paymentResult.type === 'alipay'\" class=\"payment-link\">
+                    <NButton type=\"primary\" tag=\"a\" :href=\"paymentResult.payUrl\" target=\"_blank\">'''
+idx = text.find(\"class=\\\"payment-link\\\"\")
+print('payment-link idx', idx)
+print('queryPaymentOrder in file', 'queryPaymentOrder' in text)
+print('tokenName disabled left', 'tokenName' in text and 'disabled' in text[text.find('tokenName'):text.find('tokenName')+200])
+
+# Insert buttons before closing of payment-test-modal
+close_modal_inner = '                </div>\\n              </NModal>\\n            </template>\\n\\n            <template v-else-if=\"group.groupCode === \\'security\\'\">'
+if 'queryPaymentOrder' in text and '@click=\"queryPaymentOrder\"' not in text:
+    insert = '''                  <NSpace style=\"margin-top: 16px\" justify=\"center\">
+                    <NButton :loading=\"paymentBusy\" @click=\"queryPaymentOrder\">查询订单</NButton>
+                    <NButton type=\"warning\" :loading=\"paymentBusy\" @click=\"refundPaymentOrder\">申请退款</NButton>
+                  </NSpace>
+'''
+    # find last occurrence of payment-link block end before </div></NModal
+    pos = text.find('class=\"payment-link\"')
+    if pos > 0:
+        end = text.find('</div>', text.find('</NButton>', pos))
+        end = text.find('\\n', end) + 1
+        text = text[:end] + insert + text[end:]
+        print('inserted payment buttons')
+
+# Fix SETTINGS_TABS fileProfiles name
+text = re.sub(r\"groupName: '[^']*'\s*\}\)\s*\n\s*return tabs\", \"groupName: '文件配置' })\\n  return tabs\", text, count=1)
+
+p.write_text(text, encoding='utf-8', newline='\\n')
+print('written, replacement count now', p.read_text(encoding='utf-8').count('\\ufffd'))
+print('captcha sample', re.search(r'captchaTypeOptions = \\[[\\s\\S]*?\\]', p.read_text(encoding='utf-8')).group(0)[:120])
+"

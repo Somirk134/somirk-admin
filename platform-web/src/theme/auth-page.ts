@@ -1,8 +1,10 @@
 import type { GlobalThemeOverrides } from 'naive-ui'
+import { APP_FONT_FAMILY } from '@/theme/naive'
 
 /** 登录 / 注册页强制浅色组件主题 */
 export const authPageThemeOverrides: GlobalThemeOverrides = {
   common: {
+    fontFamily: APP_FONT_FAMILY,
     primaryColor: '#111827',
     primaryColorHover: '#1f2937',
     primaryColorPressed: '#0f172a',

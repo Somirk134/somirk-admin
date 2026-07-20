@@ -5,10 +5,40 @@ spring:
     virtual:
       enabled: true
   datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/somirk?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: root
     password: root
+    druid:
+      initial-size: 5
+      min-idle: 5
+      max-active: 20
+      max-wait: 60000
+      test-while-idle: true
+      validation-query: SELECT 1
+      stat-view-servlet:
+        enabled: true
+        url-pattern: /druid/*
+        # 开发默认账号；生产请改掉
+        login-username: admin
+        login-password: Somirk@2026
+        reset-enable: false
+      web-stat-filter:
+        enabled: true
+        url-pattern: /*
+        exclusions: "*.js,*.gif,*.jpg,*.png,*.css,*.ico,/druid/*"
+      filter:
+        stat:
+          enabled: true
+          log-slow-sql: true
+          slow-sql-millis: 2000
+        wall:
+          enabled: true
+          # Flyway 等管理脚本可能含多语句；业务 SQL 仍受防火墙保护
+          config:
+            multi-statement-allow: true
+            none-base-statement-allow: true
   flyway:
     enabled: true
     # 已有业务表、尚无 flyway_schema_history 时，自动基线后继续跑后续迁移
@@ -44,8 +74,26 @@ management:
 somirk:
   authorization:
     cache: memory
+  platform:
+    version: 0.2.0
+    frontend-version: 0.2.0
+    repository-url: https://gitee.com/lancemorii-git/somirk-admin.git
+    contact-wechat: "15035267995"
+    database-label: MySQL 8.0
+    cache-label: Redis
   file:
     upload-dir: ./uploads
+
+sa-token:
+  token-name: Authorization
+  timeout: 86400
+  active-timeout: -1
+  is-concurrent: true
+  is-share: true
+  token-style: uuid
+  is-log: false
+  is-read-header: true
+  is-read-cookie: false
 
 logging:
   pattern:

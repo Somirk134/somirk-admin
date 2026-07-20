@@ -1,0 +1,32 @@
+[
+  {
+    "version": "v0.2.1",
+    "date": "2026-07-20",
+    "type": "success",
+    "changes": [
+      "服务器管理：SSH 主机 CRUD、连接测试与 Web 终端",
+      "SQL 监控：接入 Druid 控制台（慢 SQL / 连接池）",
+      "首页四宫格布局与用户审核操作优化"
+    ]
+  },
+  {
+    "version": "v0.2.0",
+    "date": "2026-07-20",
+    "type": "success",
+    "changes": [
+      "全局接口加密与共享 AES 密钥",
+      "滑块验证码登录与安全配置优化",
+      "文件存储配置接入上传链路"
+    ]
+  },
+  {
+    "version": "v0.1.0",
+    "date": "2026-07-01",
+    "type": "info",
+    "changes": [
+      "Somirk Admin 脚手架首发",
+      "系统管理、配置分组与监控模块",
+      "Vue 3 + Spring Boot 前后端分离"
+    ]
+  }
+]

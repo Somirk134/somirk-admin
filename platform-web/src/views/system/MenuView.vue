@@ -91,7 +91,7 @@ const columns: DataTableColumns<NavigationItem> = [
     key: 'icon',
     width: 180,
     render: row => {
-      const Icon = resolveNavIcon(row.icon)
+      const Icon = resolveNavIcon(row.icon, row.path)
       if (!Icon) return '-'
       return h(NSpace, { align: 'center', size: 4 }, {
         default: () => [

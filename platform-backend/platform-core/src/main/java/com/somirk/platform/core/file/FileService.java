@@ -8,13 +8,13 @@ import com.somirk.platform.core.file.model.FileItemView;
 import com.somirk.platform.core.file.model.FilePageResult;
 import com.somirk.platform.core.file.model.FileUploadRequest;
 import com.somirk.platform.core.file.model.FileUploadResult;
+import com.somirk.platform.core.file.storage.ObjectStorageFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -28,10 +28,15 @@ public class FileService {
 
     private final SysFileMapper fileMapper;
     private final FileStorageProperties properties;
+    private final ObjectStorageFactory storageFactory;
 
-    public FileService(SysFileMapper fileMapper, FileStorageProperties properties) {
+    public FileService(
+            SysFileMapper fileMapper,
+            FileStorageProperties properties,
+            ObjectStorageFactory storageFactory) {
         this.fileMapper = fileMapper;
         this.properties = properties;
+        this.storageFactory = storageFactory;
     }
 
     public List<FileItemView> list() {
@@ -56,32 +61,75 @@ public class FileService {
     }
 
     @Transactional
+    public FileUploadResult upload(MultipartFile file, String groupId) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("请选择文件");
+        }
+        try {
+            UUID id = UUID.randomUUID();
+            String name = file.getOriginalFilename() == null || file.getOriginalFilename().isBlank()
+                    ? "未命名文件" : file.getOriginalFilename();
+            String mime = file.getContentType() == null ? "application/octet-stream" : file.getContentType();
+            var settings = storageFactory.settings();
+            settings.validateUpload(name, file.getSize());
+            String objectKey = id + "/" + sanitize(name);
+            var storage = storageFactory.master();
+            var stored = storage.put(file.getInputStream(), file.getSize(), mime, objectKey);
+
+            var row = new SysFile();
+            row.setId(id);
+            row.setName(name);
+            row.setUrl(stored.url());
+            row.setSize(file.getSize());
+            row.setStorageType(settings.provider());
+            row.setGroupId(blankToNull(groupId));
+            row.setMimeType(mime);
+            row.setObjectKey(objectKey);
+            row.setCreatedAt(Instant.now());
+            fileMapper.insert(row);
+            return new FileUploadResult(id.toString(), stored.url());
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("文件上传失败：" + e.getMessage(), e);
+        }
+    }
+
+    /** 兼容旧 JSON 元数据上传：写入占位内容到主存储 */
+    @Transactional
     public FileUploadResult upload(FileUploadRequest request) {
         String name = request == null || request.name() == null || request.name().isBlank()
-                ? "未命名文件"
-                : request.name().trim();
+                ? "未命名文件" : request.name().trim();
         long size = request == null || request.size() == null ? 0L : request.size();
         String mimeType = request == null || request.mimeType() == null || request.mimeType().isBlank()
-                ? "application/octet-stream"
-                : request.mimeType();
-        String groupId = request == null || request.groupId() == null || request.groupId().isBlank()
-                ? null
-                : request.groupId();
-
-        UUID id = UUID.randomUUID();
-        String url = storeLocalPlaceholder(id, name, mimeType);
-
-        var row = new SysFile();
-        row.setId(id);
-        row.setName(name);
-        row.setUrl(url);
-        row.setSize(size);
-        row.setStorageType("local");
-        row.setGroupId(groupId);
-        row.setMimeType(mimeType);
-        row.setCreatedAt(Instant.now());
-        fileMapper.insert(row);
-        return new FileUploadResult(id.toString(), url);
+                ? "application/octet-stream" : request.mimeType();
+        var settings = storageFactory.settings();
+        settings.validateUpload(name, size);
+        byte[] content = mimeType.startsWith("text/")
+                ? ("uploaded:" + name).getBytes(StandardCharsets.UTF_8)
+                : new byte[Math.max(0, (int) Math.min(size, 1024))];
+        try {
+            UUID id = UUID.randomUUID();
+            String objectKey = id + "/" + sanitize(name);
+            var storage = storageFactory.master();
+            var stored = storage.put(new ByteArrayInputStream(content), content.length, mimeType, objectKey);
+            var row = new SysFile();
+            row.setId(id);
+            row.setName(name);
+            row.setUrl(stored.url());
+            row.setSize(size);
+            row.setStorageType(settings.provider());
+            row.setGroupId(request == null ? null : blankToNull(request.groupId()));
+            row.setMimeType(mimeType);
+            row.setObjectKey(objectKey);
+            row.setCreatedAt(Instant.now());
+            fileMapper.insert(row);
+            return new FileUploadResult(id.toString(), stored.url());
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("文件上传失败：" + e.getMessage(), e);
+        }
     }
 
     public void rename(UUID id, String name) {
@@ -94,6 +142,13 @@ public class FileService {
     }
 
     public void remove(UUID id) {
+        var row = fileMapper.selectOneById(id);
+        if (row != null && row.getObjectKey() != null && !row.getObjectKey().isBlank()) {
+            try {
+                storageFactory.master().delete(row.getObjectKey());
+            } catch (Exception ignored) {
+            }
+        }
         fileMapper.deleteById(id);
     }
 
@@ -103,7 +158,7 @@ public class FileService {
             return;
         }
         for (String id : ids) {
-            fileMapper.deleteById(UUID.fromString(id));
+            remove(UUID.fromString(id));
         }
     }
 
@@ -112,7 +167,7 @@ public class FileService {
         if (ids == null || ids.isEmpty()) {
             return;
         }
-        String target = groupId == null || groupId.isBlank() ? null : groupId;
+        String target = blankToNull(groupId);
         for (String id : ids) {
             var row = fileMapper.selectOneById(UUID.fromString(id));
             if (row != null) {
@@ -128,21 +183,6 @@ public class FileService {
             throw new IllegalArgumentException("文件不存在");
         }
         return row;
-    }
-
-    private String storeLocalPlaceholder(UUID id, String name, String mimeType) {
-        try {
-            Path dir = Path.of(properties.getUploadDir()).toAbsolutePath().normalize().resolve(id.toString());
-            Files.createDirectories(dir);
-            Path file = dir.resolve(sanitize(name));
-            byte[] content = mimeType != null && mimeType.startsWith("text/")
-                    ? ("uploaded:" + name).getBytes(StandardCharsets.UTF_8)
-                    : new byte[0];
-            Files.write(file, content);
-            return "/uploads/" + id + "/" + file.getFileName();
-        } catch (IOException e) {
-            throw new IllegalStateException("本地存储失败");
-        }
     }
 
     private FileItemView toView(SysFile row) {
@@ -191,6 +231,10 @@ public class FileService {
     private static String sanitize(String name) {
         String cleaned = name.replaceAll("[\\\\/:*?\"<>|]", "_");
         return cleaned.isBlank() ? "file" : cleaned;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     private static String formatTime(Instant instant) {

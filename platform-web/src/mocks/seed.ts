@@ -135,6 +135,9 @@ export const ALL_PERMISSIONS = [
   'monitor:online:list', 'monitor:online:kick',
   'monitor:job:list', 'monitor:job:add', 'monitor:job:edit', 'monitor:job:delete', 'monitor:job:run',
   'monitor:cache:view', 'monitor:server:view', 'monitor:api:view',
+  'monitor:server-manager:list', 'monitor:server-manager:add', 'monitor:server-manager:edit',
+  'monitor:server-manager:delete', 'monitor:server-manager:test', 'monitor:server-manager:connect',
+  'monitor:druid:list',
   'message:notice:list', 'message:notice:add', 'message:notice:edit', 'message:notice:delete',
   'message:chat:view',
   'dev:codegen:view',
@@ -179,7 +182,9 @@ export const navigationTree: NavigationItem[] = [
     nav('nav-job', 'nav-monitor', '定时任务', 'ROUTE', 32, '/monitor/job', 'TimerOutline', 'monitor:job:list'),
     nav('nav-cache', 'nav-monitor', '缓存监控', 'ROUTE', 33, '/monitor/cache', 'LayersOutline', 'monitor:cache:view'),
     nav('nav-server', 'nav-monitor', '服务监控', 'ROUTE', 34, '/monitor/server', 'HardwareChipOutline', 'monitor:server:view'),
-    nav('nav-api', 'nav-monitor', 'API访问统计', 'ROUTE', 35, '/monitor/api-access', 'AnalyticsOutline', 'monitor:api:view')
+    nav('nav-api', 'nav-monitor', 'API访问统计', 'ROUTE', 35, '/monitor/api-access', 'AnalyticsOutline', 'monitor:api:view'),
+    nav('nav-server-manager', 'nav-monitor', '服务器管理', 'ROUTE', 36, '/monitor/server-manager', 'ServerOutline', 'monitor:server-manager:list'),
+    nav('nav-druid', 'nav-monitor', 'SQL监控', 'ROUTE', 37, '/monitor/druid', 'PieChartOutline', 'monitor:druid:list')
   ]),
   nav('nav-file', null, '文件管理', 'DIR', 40, null, 'FolderOpenOutline', null, [
     nav('nav-file-list', 'nav-file', '文件列表', 'ROUTE', 41, '/file/list', 'DocumentsOutline', 'system:file:list')
@@ -516,14 +521,14 @@ export const defaultSession: Session = {
 }
 
 export const defaultConfigGroups: ConfigGroup[] = [
-  { groupCode: 'system', groupName: '系统配置', configValue: JSON.stringify({ siteName: 'Somirk Admin', siteDescription: '个人开发者后台脚手架', siteLogo: '', copyright: '© Somirk', icp: '', watermarkEnabled: false, watermarkType: 'username', watermarkCustomText: '', watermarkOpacity: 0.1 }) },
+  { groupCode: 'system', groupName: '系统配置', configValue: JSON.stringify({ siteName: 'Somirk Admin', siteDescription: '个人开发者后台脚手架', siteLogo: '', copyright: '© Somirk', icp: '', repositoryUrl: 'https://gitee.com/lancemorii-git/somirk-admin.git', contactWechat: '15035267995', authorName: 'Somirk', authorBio: '开源作者全栈开发，专注于后台管理系统的开发与优化。', authorAvatarUrl: '/author-avatar.png', watermarkEnabled: false, watermarkType: 'username', watermarkCustomText: '', watermarkOpacity: 0.1 }) },
   { groupCode: 'register', groupName: '注册配置', configValue: JSON.stringify({ enabled: true, verifyEmail: false, verifyPhone: false, defaultRole: 'user', needAudit: true }) },
   { groupCode: 'login', groupName: '登录配置', configValue: JSON.stringify({ captchaEnabled: true, captchaType: 'image', maxRetryCount: 5, lockTime: 30, rememberMe: true }) },
   { groupCode: 'password', groupName: '密码配置', configValue: JSON.stringify({ minLength: 6, maxLength: 20, requireUppercase: false, requireLowercase: false, requireNumber: true, requireSpecial: false, expireDays: 0 }) },
   { groupCode: 'email', groupName: '邮件配置', configValue: JSON.stringify({ enabled: false, host: 'smtp.qq.com', port: 465, username: '', password: '', fromName: 'Somirk', ssl: true }) },
   { groupCode: 'emailTemplate', groupName: '邮件模板', configValue: JSON.stringify({ verifyCode: '验证码：{code}', resetPassword: '重置码：{code}', welcome: '欢迎加入 {siteName}' }) },
   { groupCode: 'sms', groupName: '短信配置', configValue: JSON.stringify({ enabled: false, provider: 'aliyun', accessKeyId: '', accessKeySecret: '', signName: '', tencentAppId: '', templateVerifyCode: '', templateResetPassword: '', templateNotice: '' }) },
-  { groupCode: 'storage', groupName: '文件存储', configValue: JSON.stringify({ provider: 'local', domain: 'http://localhost:5173', localPath: './uploads', maxSize: 10, allowTypes: 'jpg,png,pdf', minioEndpoint: '', minioAccessKey: '', minioSecretKey: '', minioBucket: '', aliyunEndpoint: '', aliyunAccessKey: '', aliyunSecretKey: '', aliyunBucket: '', tencentSecretId: '', tencentSecretKey: '', tencentBucket: '', tencentRegion: '', rustfsEndpoint: '', rustfsAccessKey: '', rustfsSecretKey: '', rustfsBucket: '' }) },
+  { groupCode: 'storage', groupName: '文件存储', configValue: JSON.stringify({ provider: 'local', domain: '', localPath: './uploads', maxSize: 100, allowTypes: 'jpg,jpeg,png,gif,webp,bmp,ico,svg,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,md,zip,rar,7z,mp3,mp4,avi,mov', minioEndpoint: '', minioAccessKey: '', minioSecretKey: '', minioBucket: '', aliyunEndpoint: '', aliyunAccessKey: '', aliyunSecretKey: '', aliyunBucket: '', tencentSecretId: '', tencentSecretKey: '', tencentBucket: '', tencentRegion: '', rustfsEndpoint: '', rustfsAccessKey: '', rustfsSecretKey: '', rustfsBucket: '' }) },
   { groupCode: 'push', groupName: '推送配置', configValue: JSON.stringify({ dingtalk: { signName: '', tokenId: '' }, feishu: { signName: '', tokenId: '' }, wechat_work: { signName: '', tokenId: '' } }) },
   { groupCode: 'thirdParty', groupName: '第三方登录', configValue: JSON.stringify({ wechat: { enabled: false, appId: '', appSecret: '' }, alipay: { enabled: false, appId: '', privateKey: '', publicKey: '' }, github: { enabled: false, clientId: '', clientSecret: '' } }) },
   { groupCode: 'payment', groupName: '支付配置', configValue: JSON.stringify({ wechatPay: { enabled: false, mchId: '', appId: '', apiV3Key: '', privateKey: '', certSerialNo: '', notifyUrl: '' }, alipay: { enabled: false, appId: '', privateKey: '', publicKey: '', signType: 'RSA2', gatewayUrl: 'https://openapi.alipay.com/gateway.do', notifyUrl: '' } }) },

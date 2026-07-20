@@ -36,7 +36,7 @@ public class ConfigGroupAlignRunner implements ApplicationRunner {
             g("sms", "短信配置",
                     "{\"enabled\":false,\"provider\":\"aliyun\",\"accessKeyId\":\"\",\"accessKeySecret\":\"\",\"signName\":\"\",\"tencentAppId\":\"\",\"templateVerifyCode\":\"\",\"templateResetPassword\":\"\",\"templateNotice\":\"\"}"),
             g("storage", "文件存储",
-                    "{\"provider\":\"local\",\"domain\":\"http://localhost:5173\",\"localPath\":\"./uploads\",\"maxSize\":10,\"allowTypes\":\"jpg,png,pdf\",\"minioEndpoint\":\"\",\"minioAccessKey\":\"\",\"minioSecretKey\":\"\",\"minioBucket\":\"\",\"aliyunEndpoint\":\"\",\"aliyunAccessKey\":\"\",\"aliyunSecretKey\":\"\",\"aliyunBucket\":\"\",\"tencentSecretId\":\"\",\"tencentSecretKey\":\"\",\"tencentBucket\":\"\",\"tencentRegion\":\"\",\"rustfsEndpoint\":\"\",\"rustfsAccessKey\":\"\",\"rustfsSecretKey\":\"\",\"rustfsBucket\":\"\"}"),
+                    "{\"provider\":\"local\",\"domain\":\"\",\"localPath\":\"./uploads\",\"maxSize\":100,\"allowTypes\":\"jpg,jpeg,png,gif,webp,bmp,ico,svg,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,md,zip,rar,7z,mp3,mp4,avi,mov\",\"minioEndpoint\":\"\",\"minioAccessKey\":\"\",\"minioSecretKey\":\"\",\"minioBucket\":\"\",\"aliyunEndpoint\":\"\",\"aliyunAccessKey\":\"\",\"aliyunSecretKey\":\"\",\"aliyunBucket\":\"\",\"tencentSecretId\":\"\",\"tencentSecretKey\":\"\",\"tencentBucket\":\"\",\"tencentRegion\":\"\",\"rustfsEndpoint\":\"\",\"rustfsAccessKey\":\"\",\"rustfsSecretKey\":\"\",\"rustfsBucket\":\"\"}"),
             g("push", "推送配置",
                     "{\"dingtalk\":{\"signName\":\"\",\"tokenId\":\"\"},\"feishu\":{\"signName\":\"\",\"tokenId\":\"\"},\"wechat_work\":{\"signName\":\"\",\"tokenId\":\"\"}}"),
             g("thirdParty", "第三方登录",

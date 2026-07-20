@@ -3,6 +3,9 @@ package com.somirk.platform.core.security;
 import com.somirk.platform.core.auth.captcha.LoginCaptchaFilter;
 import com.somirk.platform.core.identity.security.PlatformLoginFailureHandler;
 import com.somirk.platform.core.identity.security.PlatformLoginSuccessHandler;
+import com.somirk.platform.core.monitor.filter.ApiAccessRecordFilter;
+import com.somirk.platform.core.security.crypto.ApiCryptoFilter;
+import com.somirk.platform.core.security.crypto.ApiCryptoService;
 import com.somirk.platform.shared.api.TraceId;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -40,6 +43,8 @@ public class SecurityConfiguration {
     SecurityFilterChain platformSecurity(
             HttpSecurity http,
             LoginCaptchaFilter loginCaptchaFilter,
+            ApiCryptoFilter apiCryptoFilter,
+            ApiAccessRecordFilter apiAccessRecordFilter,
             PlatformLoginSuccessHandler loginSuccessHandler,
             PlatformLoginFailureHandler loginFailureHandler) throws Exception {
         // SPA 从 /session/csrf 取 token 放 Header：用 Session 存 CSRF，避免 Cookie 与 Header 不一致
@@ -59,14 +64,30 @@ public class SecurityConfiguration {
                         "/api/v1/auth/register/config",
                         "/api/v1/auth/login/config",
                         "/api/v1/auth/captcha",
-                        "/api/v1/site/branding")
+                        "/api/v1/auth/captcha/sms",
+                        "/api/v1/auth/captcha/slider/check",
+                        "/api/v1/auth/oauth/**",
+                        "/api/v1/payments/notify/**",
+                        "/api/v1/site/branding",
+                        "/api/v1/site/crypto-public-key",
+                        "/ws/**")
                 .permitAll()
+                .requestMatchers("/druid/**").authenticated()
                 .anyRequest().authenticated())
             .csrf(configurer -> configurer
                     .csrfTokenRepository(csrfRepository)
-                    .csrfTokenRequestHandler(csrfRequestHandler))
+                    .csrfTokenRequestHandler(csrfRequestHandler)
+                    .ignoringRequestMatchers(
+                            "/api/v1/payments/notify/**",
+                            "/api/v1/auth/oauth/callback/**",
+                            "/ws/**",
+                            "/druid/**"))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+            // 允许同源 iframe 嵌入（SQL/Druid 监控页）；默认 DENY 会导致内嵌空白
+            .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
             .addFilterBefore(new TraceIdFilter(), SecurityContextHolderFilter.class)
+            .addFilterBefore(apiCryptoFilter, SecurityContextHolderFilter.class)
+            .addFilterAfter(apiAccessRecordFilter, SecurityContextHolderFilter.class)
             .addFilterBefore(loginCaptchaFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterAfter(new OncePerRequestFilter() {
                 @Override
@@ -104,6 +125,19 @@ public class SecurityConfiguration {
                         + "\",\"timestamp\":\"" + Instant.now() + "\"}");
             }));
         return http.build();
+    }
+
+    @Bean
+    ApiCryptoFilter apiCryptoFilter(ApiCryptoService apiCryptoService) {
+        return new ApiCryptoFilter(apiCryptoService);
+    }
+
+    @Bean
+    org.springframework.boot.web.servlet.FilterRegistrationBean<ApiAccessRecordFilter> disableApiAccessServletFilter(
+            ApiAccessRecordFilter filter) {
+        var registration = new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     @Bean

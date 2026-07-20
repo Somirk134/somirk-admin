@@ -160,6 +160,44 @@ export interface ApiAccessStatistics {
   methodCount: Record<string, number>
 }
 
+export interface ManagedServer {
+  id: string
+  name: string
+  host: string
+  port: number
+  username: string
+  authType: number
+  description?: string | null
+  status: number
+  sort: number
+  lastConnectTime?: string | null
+  createdAt?: string | null
+}
+
+export interface ManagedServerSave {
+  name: string
+  host: string
+  port: number
+  username: string
+  authType: number
+  password?: string
+  privateKey?: string
+  passphrase?: string
+  description?: string
+  status: number
+  sort: number
+}
+
+export interface ManagedServerTestParams {
+  host: string
+  port: number
+  username: string
+  authType: number
+  password?: string
+  privateKey?: string
+  passphrase?: string
+}
+
 function query(params: Record<string, string | number | undefined | null>) {
   const search = new URLSearchParams()
   Object.entries(params).forEach(([key, value]) => {
@@ -185,11 +223,23 @@ export const monitorApi = {
 
   jobPage: (params: { page?: number; pageSize?: number; jobName?: string; jobGroup?: string; status?: number | null }) =>
     api<PageResult<SysJob>>(`/api/v1/monitor/jobs/page${query(params)}`),
-  createJob: (data: SysJob) => api<void>('/api/v1/monitor/jobs', { method: 'POST', body: JSON.stringify(data) }),
-  updateJob: (id: string, data: SysJob) => api<void>(`/api/v1/monitor/jobs/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  createJob: (data: SysJob) => api<void>('/api/v1/monitor/jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  }),
+  updateJob: (id: string, data: SysJob) => api<void>(`/api/v1/monitor/jobs/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  }),
   deleteJob: (id: string) => api<void>(`/api/v1/monitor/jobs/${id}`, { method: 'DELETE' }),
   changeJobStatus: (id: string, status: number) =>
-    api<void>(`/api/v1/monitor/jobs/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+    api<void>(`/api/v1/monitor/jobs/${id}/status`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    }),
   runJob: (id: string) => api<void>(`/api/v1/monitor/jobs/${id}/run`, { method: 'POST' }),
   jobLogPage: (params: { page?: number; pageSize?: number; jobName?: string; jobGroup?: string; status?: number | null }) =>
     api<PageResult<SysJobLog>>(`/api/v1/monitor/jobs/logs/page${query(params)}`),
@@ -201,6 +251,31 @@ export const monitorApi = {
   deleteCache: (key: string) => api<void>(`/api/v1/monitor/cache${query({ key })}`, { method: 'DELETE' }),
 
   serverInfo: () => api<ServerInfo>('/api/v1/monitor/server/info'),
+
+  serverManagerPage: (params: { page?: number; pageSize?: number; name?: string; status?: number | null }) =>
+    api<PageResult<ManagedServer>>(`/api/v1/monitor/server-manager/page${query(params)}`),
+  createManagedServer: (data: ManagedServerSave) =>
+    api<string>('/api/v1/monitor/server-manager', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    }),
+  updateManagedServer: (id: string, data: ManagedServerSave) =>
+    api<void>(`/api/v1/monitor/server-manager/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    }),
+  deleteManagedServer: (id: string) =>
+    api<void>(`/api/v1/monitor/server-manager/${id}`, { method: 'DELETE' }),
+  testManagedServer: (id: string) =>
+    api<boolean>(`/api/v1/monitor/server-manager/test/${id}`, { method: 'POST' }),
+  testManagedServerParams: (data: ManagedServerTestParams) =>
+    api<boolean>('/api/v1/monitor/server-manager/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    }),
 
   apiAccessPage: (params: {
     page?: number

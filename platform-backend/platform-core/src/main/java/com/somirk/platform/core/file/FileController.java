@@ -51,7 +51,15 @@ public class FileController {
                 TraceId.current());
     }
 
-    @PostMapping("/upload")
+    @PostMapping(value = "/upload", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("@permission.check('system:file:upload')")
+    ApiResponse<FileUploadResult> uploadMultipart(
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+            @RequestParam(required = false) String groupId) {
+        return ApiResponse.ok(fileService.upload(file, groupId), TraceId.current());
+    }
+
+    @PostMapping(value = "/upload", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("@permission.check('system:file:upload')")
     ApiResponse<FileUploadResult> upload(@RequestBody FileUploadRequest request) {
         return ApiResponse.ok(fileService.upload(request), TraceId.current());

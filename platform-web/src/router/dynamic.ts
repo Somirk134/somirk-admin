@@ -14,6 +14,8 @@ const knownViews: Record<string, () => Promise<unknown>> = {
   '/monitor/job': () => import('@/views/monitor/JobView.vue'),
   '/monitor/cache': () => import('@/views/monitor/CacheView.vue'),
   '/monitor/server': () => import('@/views/monitor/ServerView.vue'),
+  '/monitor/server-manager': () => import('@/views/monitor/ServerManagerView.vue'),
+  '/monitor/druid': () => import('@/views/monitor/DruidView.vue'),
   '/monitor/api-access': () => import('@/views/monitor/ApiAccessView.vue'),
   '/file/list': () => import('@/views/file/FileView.vue'),
   '/message/notice': () => import('@/views/message/NoticeView.vue'),
@@ -57,7 +59,7 @@ export function enrichRouteMeta(path: string, items: NavigationItem[]) {
 export function legacyConfigRedirects(): RouteRecordRaw[] {
   return [
     { path: 'system/config', redirect: '/system/settings' },
-    { path: 'system/file-config', redirect: { path: '/system/settings', query: { tab: 'fileProfiles' } } },
+    { path: 'system/file-config', redirect: { path: '/system/settings', query: { tab: 'storage' } } },
     { path: 'system/oper-log', redirect: '/log/operlog' },
     { path: 'system/login-log', redirect: '/log/loginlog' },
     { path: 'system/file', redirect: '/file/list' },
@@ -70,10 +72,11 @@ export function legacyConfigRedirects(): RouteRecordRaw[] {
 
 export function flattenNavigation(items: NavigationItem[]): NavigationItem[] {
   const result: NavigationItem[] = []
-  const visit = (nodes: NavigationItem[]) => {
+  const visit = (nodes: NavigationItem[] | null | undefined) => {
+    if (!Array.isArray(nodes)) return
     for (const item of nodes) {
       result.push(item)
-      if (item.children.length > 0) visit(item.children)
+      if (Array.isArray(item.children) && item.children.length > 0) visit(item.children)
     }
   }
   visit(items)

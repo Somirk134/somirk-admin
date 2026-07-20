@@ -5,6 +5,7 @@ import com.somirk.platform.core.file.entity.SysFileConfig;
 import com.somirk.platform.core.file.mapper.SysFileConfigMapper;
 import com.somirk.platform.core.file.model.FileConfigItemView;
 import com.somirk.platform.core.file.model.FileConfigTestView;
+import com.somirk.platform.core.file.storage.ObjectStorageFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,9 +16,11 @@ import java.util.UUID;
 @Service
 public class FileConfigService {
     private final SysFileConfigMapper fileConfigMapper;
+    private final ObjectStorageFactory storageFactory;
 
-    public FileConfigService(SysFileConfigMapper fileConfigMapper) {
+    public FileConfigService(SysFileConfigMapper fileConfigMapper, ObjectStorageFactory storageFactory) {
         this.fileConfigMapper = fileConfigMapper;
+        this.storageFactory = storageFactory;
     }
 
     public List<FileConfigItemView> list() {
@@ -56,8 +59,13 @@ public class FileConfigService {
     }
 
     public FileConfigTestView test(UUID id) {
-        var row = require(id);
-        return new FileConfigTestView(true, "连接成功（" + row.getStorageType() + "）");
+        try {
+            storageFactory.fromId(id).testConnection();
+            var row = require(id);
+            return new FileConfigTestView(true, "连接成功（" + row.getStorageType() + "）");
+        } catch (Exception e) {
+            return new FileConfigTestView(false, e.getMessage() == null ? "连接失败" : e.getMessage());
+        }
     }
 
     private SysFileConfig require(UUID id) {

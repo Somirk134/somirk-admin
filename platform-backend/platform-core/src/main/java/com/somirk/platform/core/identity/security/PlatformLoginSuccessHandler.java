@@ -1,8 +1,10 @@
 package com.somirk.platform.core.identity.security;
 
+import cn.dev33.satoken.stp.StpUtil;
 import com.somirk.platform.core.auth.lock.LoginLockService;
 import com.somirk.platform.core.identity.model.PlatformUserDetails;
 import com.somirk.platform.core.monitor.support.MonitorSupport;
+import com.somirk.platform.core.security.satoken.SaTokenDynamicConfigurer;
 import com.somirk.platform.core.system.service.LogRecordService;
 import com.somirk.platform.core.system.support.ClientIpSupport;
 import com.somirk.platform.shared.api.TraceId;
@@ -26,10 +28,15 @@ public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler
 
     private final LogRecordService logRecordService;
     private final LoginLockService loginLockService;
+    private final SaTokenDynamicConfigurer saTokenDynamicConfigurer;
 
-    public PlatformLoginSuccessHandler(LogRecordService logRecordService, LoginLockService loginLockService) {
+    public PlatformLoginSuccessHandler(
+            LogRecordService logRecordService,
+            LoginLockService loginLockService,
+            SaTokenDynamicConfigurer saTokenDynamicConfigurer) {
         this.logRecordService = logRecordService;
         this.loginLockService = loginLockService;
+        this.saTokenDynamicConfigurer = saTokenDynamicConfigurer;
     }
 
     @Override
@@ -41,6 +48,13 @@ public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler
             loginLockService.onSuccess(principal.getUsername());
         } catch (Exception ex) {
             log.error("登录成功计数清除失败 user={}", principal.getUsername(), ex);
+        }
+        try {
+            saTokenDynamicConfigurer.apply();
+            StpUtil.login(principal.getUserId().toString());
+            response.setHeader(StpUtil.getTokenName(), StpUtil.getTokenValue());
+        } catch (Exception ex) {
+            log.warn("Sa-Token 登录写入失败 user={} err={}", principal.getUsername(), ex.getMessage());
         }
         var session = request.getSession(true);
         var ip = ClientIpSupport.resolve(request);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   NButton,
@@ -40,7 +40,7 @@ const agreeTerms = ref(false)
 const registerEnabled = ref(true)
 const captchaCode = ref(createCaptcha())
 
-const form = ref({
+const form = reactive({
   username: '',
   password: '',
   confirmPassword: '',
@@ -53,18 +53,25 @@ const rules: FormRules = {
     { pattern: /^[a-zA-Z0-9_]{4,20}$/, message: '4-20 位字母、数字或下划线', trigger: 'blur' }
   ],
   password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 6, max: 32, message: '密码长度为 6-32 位', trigger: 'blur' }
-  ],
-  confirmPassword: [
-    { required: true, message: '请确认密码', trigger: 'blur' },
+    { required: true, message: '请输入密码', trigger: ['blur', 'change'] },
     {
-      validator: (_rule, value: string) =>
-        value === form.value.password ? true : new Error('两次输入的密码不一致'),
-      trigger: 'blur'
+      validator: (_rule, value: string) => {
+        const len = value?.length ?? 0
+        if (len < 6 || len > 32) return new Error('密码长度为 6-32 位')
+        return true
+      },
+      trigger: ['blur', 'change']
     }
   ],
-  captcha: [{ required: true, message: '请输入验证码', trigger: 'blur' }]
+  confirmPassword: [
+    { required: true, message: '请确认密码', trigger: ['blur', 'change'] },
+    {
+      validator: (_rule, value: string) =>
+        value === form.password ? true : new Error('两次输入的密码不一致'),
+      trigger: ['blur', 'change']
+    }
+  ],
+  captcha: [{ required: true, message: '请输入验证码', trigger: ['blur', 'change'] }]
 }
 
 const features = ['快速注册，即刻体验', '开源脚手架，自由二开', '用户名即显示名称']
@@ -75,7 +82,24 @@ function createCaptcha() {
 
 function refreshCaptcha() {
   captchaCode.value = createCaptcha()
-  form.value.captcha = ''
+  form.captcha = ''
+}
+
+/** 兼容浏览器自动填充未同步到 v-model 的情况 */
+function syncAutofillValues() {
+  const inputs = document.querySelectorAll<HTMLInputElement>('.register-form input')
+  inputs.forEach(input => {
+    if (!input.value) return
+    if (input.type === 'password') {
+      const passwordInputs = document.querySelectorAll<HTMLInputElement>('.register-form input[type="password"]')
+      if (passwordInputs[0] === input) form.password = input.value
+      if (passwordInputs[1] === input) form.confirmPassword = input.value
+      return
+    }
+    if (input.autocomplete?.includes('username') || input.placeholder.includes('用户名')) {
+      form.username = input.value
+    }
+  })
 }
 
 async function submit() {
@@ -88,13 +112,23 @@ async function submit() {
     return
   }
 
+  syncAutofillValues()
+
   try {
     await formRef.value?.validate()
   } catch {
+    message.warning('请检查表单填写是否正确')
     return
   }
 
-  if (form.value.captcha.toUpperCase() !== captchaCode.value) {
+  const password = form.password.trim()
+  const username = form.username.trim()
+  if (!password) {
+    message.warning('请输入密码')
+    return
+  }
+
+  if (form.captcha.toUpperCase() !== captchaCode.value) {
     message.error('验证码错误')
     refreshCaptcha()
     return
@@ -102,10 +136,7 @@ async function submit() {
 
   loading.value = true
   try {
-    const result = await authApi.register({
-      username: form.value.username,
-      password: form.value.password
-    })
+    const result = await authApi.register({ username, password })
     if (result === 'needAudit') {
       message.success('注册成功，请等待管理员审核通过后再登录')
     } else {
@@ -178,11 +209,12 @@ onUnmounted(() => {
             <h2 class="form-title">用户注册</h2>
             <p class="form-subtitle">填写信息完成注册，用户名即显示名称</p>
 
-            <NForm ref="formRef" :model="form" :rules="rules" size="large" label-placement="top">
+            <NForm ref="formRef" class="register-form" :model="form" :rules="rules" size="large" label-placement="top" @submit.prevent="submit">
               <NFormItem path="username" label="用户名" :show-feedback="false">
                 <NInput
                   v-model:value="form.username"
                   placeholder="4-20 位字母数字下划线"
+                  autocomplete="username"
                   :maxlength="20"
                 >
                   <template #prefix>
@@ -196,8 +228,10 @@ onUnmounted(() => {
                   v-model:value="form.password"
                   type="password"
                   placeholder="请输入密码"
+                  autocomplete="new-password"
                   show-password-on="click"
                   :maxlength="32"
+                  @update:value="value => { form.password = value }"
                 >
                   <template #prefix>
                     <NIcon :component="LockClosedOutline" />
@@ -210,8 +244,10 @@ onUnmounted(() => {
                   v-model:value="form.confirmPassword"
                   type="password"
                   placeholder="请再次输入密码"
+                  autocomplete="new-password"
                   show-password-on="click"
                   :maxlength="32"
+                  @update:value="value => { form.confirmPassword = value }"
                 >
                   <template #prefix>
                     <NIcon :component="LockClosedOutline" />
@@ -238,7 +274,7 @@ onUnmounted(() => {
               </NFormItem>
 
               <NFormItem :show-label="false" :show-feedback="false">
-                <NButton type="primary" block :loading="loading" :disabled="!agreeTerms" @click="submit">
+                <NButton type="primary" block :loading="loading" :disabled="!agreeTerms" attr-type="submit">
                   注 册
                 </NButton>
               </NFormItem>

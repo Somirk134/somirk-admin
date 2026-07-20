@@ -7,6 +7,38 @@ export interface DashboardStats {
   permissionCount: number
 }
 
+export interface DashboardSystemInfo {
+  siteName: string
+  siteDescription: string
+  frontendVersion: string
+  backendVersion: string
+  frontendFramework: string
+  backendFramework: string
+  javaVersion: string
+  springBootVersion: string
+  repositoryUrl: string
+  contactWechat: string
+  copyright: string
+  authorName: string
+  authorBio: string
+  authorAvatarUrl: string
+  databaseLabel: string
+  cacheLabel: string
+}
+
+export interface DashboardChangelogItem {
+  version: string
+  date: string
+  type: 'default' | 'success' | 'info' | 'warning' | 'error'
+  changes: string[]
+}
+
+export interface DashboardOverview {
+  stats: DashboardStats
+  system: DashboardSystemInfo
+  changelog: DashboardChangelogItem[]
+}
+
 export interface UserProfile {
   id: string
   username: string
@@ -17,7 +49,8 @@ export interface UserProfile {
 }
 
 export const dashboardApi = {
-  stats: () => api<DashboardStats>('/api/v1/dashboard/stats')
+  stats: () => api<DashboardStats>('/api/v1/dashboard/stats'),
+  overview: () => api<DashboardOverview>('/api/v1/dashboard/overview')
 }
 
 export const profileApi = {

@@ -14,7 +14,7 @@ const text = computed(() => {
   if (site.watermarkType === 'sitename') {
     return site.siteName
   }
-  const username = session.session?.user.displayName || session.session?.user.username || '用户'
+  const username = session.session?.user.displayName || session.session?.user.username || site.siteName || '用户'
   if (site.watermarkType === 'username_time') {
     const now = new Date()
     const pad = (n: number) => String(n).padStart(2, '0')
@@ -24,33 +24,37 @@ const text = computed(() => {
   return username
 })
 
-const marks = computed(() => {
-  if (!site.watermarkEnabled || !text.value) return []
-  return Array.from({ length: 24 }, (_, i) => i)
+const patternUrl = computed(() => {
+  if (!text.value) return ''
+  const label = text.value.replace(/[<>&"]/g, (ch) => ({
+    '<': '&lt;',
+    '>': '&gt;',
+    '&': '&amp;',
+    '"': '&quot;'
+  }[ch] as string))
+  const opacity = Math.min(0.35, Math.max(0.12, (site.watermarkOpacity || 0.12) * 1.4))
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100" viewBox="0 0 160 100">
+  <text x="80" y="56" text-anchor="middle" fill="rgba(148,163,184,${opacity})" font-size="14" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-weight="600" transform="rotate(-24 80 50)">${label}</text>
+</svg>`
+  return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`
 })
 
 watchEffect(() => {
-  // keep reactive dependency for opacity/text updates
   void site.watermarkOpacity
   void text.value
 })
 </script>
 
 <template>
-  <div
-    v-if="site.watermarkEnabled && text"
-    class="site-watermark"
-    aria-hidden="true"
-  >
-    <span
-      v-for="item in marks"
-      :key="item"
-      class="site-watermark__item"
-      :style="{ opacity: site.watermarkOpacity }"
+  <Teleport to="body">
+    <div
+      v-if="site.watermarkEnabled && text"
+      class="site-watermark"
+      aria-hidden="true"
     >
-      {{ text }}
-    </span>
-  </div>
+      <div class="site-watermark__layer" :style="{ backgroundImage: patternUrl }" />
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -60,18 +64,24 @@ watchEffect(() => {
   inset: 0;
   z-index: 4000;
   overflow: hidden;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 80px 40px;
-  padding: 40px;
-  transform: rotate(-22deg) scale(1.2);
   user-select: none;
 }
 
-.site-watermark__item {
-  color: #111827;
-  font-size: 16px;
-  white-space: nowrap;
-  text-align: center;
+.site-watermark__layer {
+  position: absolute;
+  inset: -50%;
+  width: 200%;
+  height: 200%;
+  background-repeat: repeat;
+  background-size: 140px 88px;
+  /* 深色/浅色区域都能看见 */
+  mix-blend-mode: difference;
+  opacity: 0.55;
+}
+
+body.dark-theme .site-watermark__layer {
+  mix-blend-mode: soft-light;
+  opacity: 0.75;
+  filter: none;
 }
 </style>

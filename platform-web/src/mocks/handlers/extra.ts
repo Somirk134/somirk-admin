@@ -51,6 +51,27 @@ export function handleConfigGroup(method: string, path: string, init?: RequestIn
   if (path === '/api/v1/config-groups/test-payment' && method === 'POST') {
     return { orderNo: `MOCK${Date.now()}`, qrcode: '', payUrl: 'https://example.com/pay' }
   }
+  const payMatch = path.match(/^\/api\/v1\/payments\/([^/]+)(?:\/(refund))?$/)
+  if (payMatch && method === 'GET' && !payMatch[2]) {
+    return {
+      orderNo: decodeURIComponent(payMatch[1]),
+      channel: 'mock',
+      amountFen: 1,
+      subject: 'Mock order',
+      status: 'SUCCESS',
+      providerTradeNo: 'MOCK-TRADE'
+    }
+  }
+  if (payMatch?.[2] === 'refund' && method === 'POST') {
+    return {
+      orderNo: decodeURIComponent(payMatch[1]),
+      channel: 'mock',
+      amountFen: 1,
+      subject: 'Mock order',
+      status: 'REFUND',
+      providerTradeNo: 'MOCK-TRADE'
+    }
+  }
   return undefined
 }
 

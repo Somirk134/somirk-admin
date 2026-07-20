@@ -78,6 +78,9 @@ class RedisCacheMonitorService implements CacheMonitorService {
         }
         var list = new ArrayList<>(keys);
         Collections.sort(list);
+        if (list.size() > 200) {
+            return list.subList(0, 200);
+        }
         return list;
     }
 

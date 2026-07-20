@@ -1,5 +1,9 @@
 import type { GlobalThemeOverrides } from 'naive-ui'
 
+/** 与 theme.css --somirk-font-family 保持一致 */
+export const APP_FONT_FAMILY =
+  "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif"
+
 export const THEME_COLORS = [
   { name: '企业蓝', color: '#1677ff' },
   { name: '墨黑', color: '#0f172a' },
@@ -48,6 +52,8 @@ export function lightThemeOverrides(primaryColor: string): GlobalThemeOverrides 
   const colors = palette(primaryColor)
   return {
     common: {
+      fontFamily: APP_FONT_FAMILY,
+      fontFamilyMono: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
       primaryColor: colors.primary,
       primaryColorHover: colors.hover,
       primaryColorPressed: colors.pressed,
@@ -104,6 +110,8 @@ export function darkThemeOverrides(primaryColor: string): GlobalThemeOverrides {
   const colors = palette(primaryColor)
   return {
     common: {
+      fontFamily: APP_FONT_FAMILY,
+      fontFamilyMono: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
       primaryColor: colors.light,
       primaryColorHover: colors.lighter,
       primaryColorPressed: colors.primary,

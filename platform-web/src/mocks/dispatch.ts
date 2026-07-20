@@ -16,7 +16,7 @@ export async function mockDispatch<T>(url: string, init: RequestInit = {}): Prom
   try { body = init.body ? JSON.parse(String(init.body)) : undefined } catch { body = undefined }
 
   const handlers = [
-    () => handleSession(method, path, body),
+    () => handleSession(method, path, body, url),
     () => handleNavigation(method, path),
     () => handlePermissions(method, path),
     () => handleDashboard(method, path),

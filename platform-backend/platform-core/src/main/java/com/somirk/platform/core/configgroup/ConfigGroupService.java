@@ -11,6 +11,8 @@ import com.somirk.platform.core.configgroup.runtime.ConfigCacheService;
 import com.somirk.platform.core.integration.email.EmailDispatchService;
 import com.somirk.platform.core.integration.payment.PaymentDispatchService;
 import com.somirk.platform.core.integration.sms.SmsDispatchService;
+import com.somirk.platform.core.security.crypto.ApiCryptoService;
+import com.somirk.platform.core.security.satoken.SaTokenDynamicConfigurer;
 import com.somirk.platform.core.configgroup.model.ConfigGroupDetailView;
 import com.somirk.platform.core.configgroup.model.ConfigGroupMetaView;
 import com.somirk.platform.core.configgroup.model.KeyPairView;
@@ -58,6 +60,7 @@ public class ConfigGroupService {
     private final EmailDispatchService emailDispatchService;
     private final SmsDispatchService smsDispatchService;
     private final PaymentDispatchService paymentDispatchService;
+    private final SaTokenDynamicConfigurer saTokenDynamicConfigurer;
 
     public ConfigGroupService(
             SysConfigGroupMapper configGroupMapper,
@@ -67,7 +70,8 @@ public class ConfigGroupService {
             ConfigCacheService configCacheService,
             EmailDispatchService emailDispatchService,
             SmsDispatchService smsDispatchService,
-            PaymentDispatchService paymentDispatchService) {
+            PaymentDispatchService paymentDispatchService,
+            SaTokenDynamicConfigurer saTokenDynamicConfigurer) {
         this.configGroupMapper = configGroupMapper;
         this.smsLogMapper = smsLogMapper;
         this.configMapper = configMapper;
@@ -76,6 +80,7 @@ public class ConfigGroupService {
         this.emailDispatchService = emailDispatchService;
         this.smsDispatchService = smsDispatchService;
         this.paymentDispatchService = paymentDispatchService;
+        this.saTokenDynamicConfigurer = saTokenDynamicConfigurer;
     }
 
     public List<ConfigGroupMetaView> list() {
@@ -106,6 +111,9 @@ public class ConfigGroupService {
         row.setUpdatedAt(Instant.now());
         configGroupMapper.update(row);
         syncAuthConfig(code, row.getConfigValue());
+        if ("security".equals(code)) {
+            saTokenDynamicConfigurer.apply();
+        }
         configCacheService.put(code, row.getConfigValue());
         configCacheService.publishRefresh(code);
     }
@@ -118,6 +126,7 @@ public class ConfigGroupService {
                 configCacheService.put(group.getGroupCode(), group.getConfigValue());
             }
         });
+        saTokenDynamicConfigurer.apply();
     }
 
     public void testEmail(String email) {
@@ -183,7 +192,8 @@ public class ConfigGroupService {
             var pair = generator.generateKeyPair();
             return new KeyPairView(
                     Base64.getEncoder().encodeToString(pair.getPublic().getEncoded()),
-                    Base64.getEncoder().encodeToString(pair.getPrivate().getEncoded()));
+                    Base64.getEncoder().encodeToString(pair.getPrivate().getEncoded()),
+                    ApiCryptoService.generateAesKeyBase64());
         } catch (Exception e) {
             throw new IllegalStateException("密钥生成失败");
         }

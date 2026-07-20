@@ -19,6 +19,7 @@ import {
   NSpace,
   NSwitch,
   NTag,
+  NAlert,
   NTooltip,
   useDialog,
   useMessage,
@@ -27,7 +28,7 @@ import {
   type FormInst,
   type FormRules
 } from 'naive-ui'
-import { AddOutline, ChevronDownOutline, RefreshOutline, SearchOutline, TrashOutline } from '@vicons/ionicons5'
+import { AddOutline, CheckmarkCircleOutline, ChevronDownOutline, CloseCircleOutline, RefreshOutline, SearchOutline, TrashOutline } from '@vicons/ionicons5'
 import PageShell from '@/components/PageShell.vue'
 import { systemApi, type SystemRole, type SystemUser, type UserStatus } from '@/api/system'
 import { usePermissionStore } from '@/stores/permission'
@@ -110,13 +111,29 @@ const filteredUsers = computed(() => {
   return rows.slice(start, start + pagination.pageSize)
 })
 
+const pendingCount = computed(() => allUsers.value.filter(user => user.status === 'PENDING').length)
+
 function renderActions(row: SystemUser) {
   const buttons: ReturnType<typeof h>[] = []
 
   if (row.status === 'PENDING' && permission.can('system:user:edit')) {
     buttons.push(
-      h(NButton, { size: 'small', type: 'success', onClick: () => handleApprove(row) }, { default: () => '通过' }),
-      h(NButton, { size: 'small', type: 'error', onClick: () => handleReject(row) }, { default: () => '拒绝' })
+      h(
+        NButton,
+        { size: 'small', type: 'success', onClick: () => handleApprove(row) },
+        {
+          default: () => '通过',
+          icon: () => h(NIcon, null, { default: () => h(CheckmarkCircleOutline) })
+        }
+      ),
+      h(
+        NButton,
+        { size: 'small', type: 'error', onClick: () => handleReject(row) },
+        {
+          default: () => '拒绝',
+          icon: () => h(NIcon, null, { default: () => h(CloseCircleOutline) })
+        }
+      )
     )
   }
 
@@ -128,7 +145,7 @@ function renderActions(row: SystemUser) {
 
   if (permission.can('system:user:delete') && row.username !== 'admin') {
     buttons.push(
-      h(NButton, { size: 'small', type: 'error', onClick: () => remove(row.id) }, { default: () => '删除' })
+      h(NButton, { size: 'small', type: 'error', secondary: true, onClick: () => remove(row.id) }, { default: () => '删除' })
     )
   }
 
@@ -161,7 +178,9 @@ function renderActions(row: SystemUser) {
     )
   }
 
-  return buttons.length ? h('div', { class: 'table-actions' }, buttons) : '-'
+  return buttons.length
+    ? h(NSpace, { class: 'table-actions', size: 6, wrap: true }, { default: () => buttons })
+    : '-'
 }
 
 const columns: DataTableColumns<SystemUser> = [
@@ -206,7 +225,7 @@ const columns: DataTableColumns<SystemUser> = [
   {
     title: '操作',
     key: 'actions',
-    width: 240,
+    width: 360,
     fixed: 'right',
     className: 'col-actions',
     render: row => renderActions(row)
@@ -376,11 +395,30 @@ function handleBatchDelete() {
   })
 }
 
+function filterPending() {
+  searchForm.status = 'PENDING'
+  handleSearch()
+}
+
 onMounted(load)
 </script>
 
 <template>
   <PageShell title="用户管理" subtitle="维护系统账号、审核注册申请与角色分配。">
+    <NAlert
+      v-if="pendingCount > 0"
+      type="warning"
+      :bordered="false"
+      class="pending-alert"
+      :title="`有 ${pendingCount} 个用户待审核`"
+    >
+      <template #default>
+        <NSpace align="center" justify="space-between" style="width: 100%">
+          <span>注册申请需管理员审核通过后才能登录。</span>
+          <NButton size="small" type="warning" secondary @click="filterPending">查看待审核</NButton>
+        </NSpace>
+      </template>
+    </NAlert>
     <NCard size="small" bordered class="page-card">
       <div class="search-form">
         <NForm inline label-placement="left">
@@ -429,7 +467,7 @@ onMounted(load)
         :data="filteredUsers"
         :loading="loading"
         :row-key="row => row.id"
-        :scroll-x="1280"
+        :scroll-x="1400"
         bordered
         single-line
         size="small"
@@ -516,3 +554,9 @@ onMounted(load)
     </NModal>
   </PageShell>
 </template>
+
+<style scoped>
+.pending-alert {
+  margin-bottom: 16px;
+}
+</style>

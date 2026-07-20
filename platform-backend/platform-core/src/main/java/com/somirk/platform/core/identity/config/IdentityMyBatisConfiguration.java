@@ -13,7 +13,9 @@ import org.springframework.context.annotation.Configuration;
         "com.somirk.platform.core.configgroup.mapper",
         "com.somirk.platform.core.file.mapper",
         "com.somirk.platform.core.message.mapper",
-        "com.somirk.platform.core.monitor.mapper"
+        "com.somirk.platform.core.monitor.mapper",
+        "com.somirk.platform.core.auth.oauth.mapper",
+        "com.somirk.platform.core.integration.payment.mapper"
 })
 public class IdentityMyBatisConfiguration {
 }

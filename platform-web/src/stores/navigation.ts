@@ -10,7 +10,13 @@ export const useNavigationStore = defineStore('navigation', () => {
 
   async function load(force = false) {
     if (loaded.value && !force) return tree.value
-    tree.value = await api<NavigationItem[]>('/api/v1/navigation')
+    const raw = await api<NavigationItem[] | { data?: NavigationItem[] } | null>('/api/v1/navigation')
+    const items = Array.isArray(raw)
+      ? raw
+      : Array.isArray((raw as { data?: NavigationItem[] } | null)?.data)
+        ? (raw as { data: NavigationItem[] }).data
+        : []
+    tree.value = items.map(normalizeNavItem)
     if (force) {
       const { resetNavigationRoutes, ensureNavigationRoutes } = await import('@/router')
       resetNavigationRoutes()
@@ -18,6 +24,13 @@ export const useNavigationStore = defineStore('navigation', () => {
     }
     loaded.value = true
     return tree.value
+  }
+
+  function normalizeNavItem(item: NavigationItem): NavigationItem {
+    return {
+      ...item,
+      children: Array.isArray(item.children) ? item.children.map(normalizeNavItem) : []
+    }
   }
 
   function reset() {

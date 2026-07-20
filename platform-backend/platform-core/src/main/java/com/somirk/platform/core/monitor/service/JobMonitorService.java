@@ -4,6 +4,8 @@ import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.monitor.entity.SysJob;
 import com.somirk.platform.core.monitor.entity.SysJobLog;
+import com.somirk.platform.core.monitor.job.JobExecutionRunner;
+import com.somirk.platform.core.monitor.job.JobScheduleRegistry;
 import com.somirk.platform.core.monitor.mapper.SysJobLogMapper;
 import com.somirk.platform.core.monitor.mapper.SysJobMapper;
 import com.somirk.platform.core.monitor.model.JobLogDailyStatView;
@@ -13,6 +15,7 @@ import com.somirk.platform.core.monitor.model.MonitorPageResult;
 import com.somirk.platform.core.monitor.model.SysJobLogView;
 import com.somirk.platform.core.monitor.model.SysJobView;
 import com.somirk.platform.core.monitor.support.MonitorSupport;
+import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,10 +28,18 @@ import java.util.UUID;
 public class JobMonitorService {
     private final SysJobMapper jobMapper;
     private final SysJobLogMapper jobLogMapper;
+    private final JobScheduleRegistry jobScheduleRegistry;
+    private final JobExecutionRunner jobExecutionRunner;
 
-    public JobMonitorService(SysJobMapper jobMapper, SysJobLogMapper jobLogMapper) {
+    public JobMonitorService(
+            SysJobMapper jobMapper,
+            SysJobLogMapper jobLogMapper,
+            JobScheduleRegistry jobScheduleRegistry,
+            JobExecutionRunner jobExecutionRunner) {
         this.jobMapper = jobMapper;
         this.jobLogMapper = jobLogMapper;
+        this.jobScheduleRegistry = jobScheduleRegistry;
+        this.jobExecutionRunner = jobExecutionRunner;
     }
 
     public MonitorPageResult<SysJobView> pageJobs(
@@ -56,6 +67,7 @@ public class JobMonitorService {
         applyJobFields(row, body);
         row.setCreatedAt(Instant.now());
         jobMapper.insert(row);
+        jobScheduleRegistry.refresh(row);
     }
 
     @Transactional
@@ -63,11 +75,14 @@ public class JobMonitorService {
         var row = requireJob(id);
         applyJobFields(row, body);
         jobMapper.update(row);
+        jobScheduleRegistry.refresh(row);
     }
 
     @Transactional
     public void deleteJob(String id) {
-        jobMapper.deleteById(UUID.fromString(id));
+        UUID uuid = UUID.fromString(id);
+        jobScheduleRegistry.cancel(uuid);
+        jobMapper.deleteById(uuid);
     }
 
     @Transactional
@@ -78,23 +93,11 @@ public class JobMonitorService {
         var row = requireJob(id);
         row.setStatus(status);
         jobMapper.update(row);
+        jobScheduleRegistry.refresh(row);
     }
 
-    @Transactional
     public void runJob(String id) {
-        var job = requireJob(id);
-        var now = Instant.now();
-        var log = new SysJobLog();
-        log.setId(UUID.randomUUID());
-        log.setJobName(job.getJobName());
-        log.setJobGroup(job.getJobGroup());
-        log.setInvokeTarget(job.getInvokeTarget());
-        log.setJobMessage("手动执行成功");
-        log.setStatus(0);
-        log.setExceptionInfo("");
-        log.setStartTime(now);
-        log.setStopTime(now);
-        jobLogMapper.insert(log);
+        jobExecutionRunner.execute(UUID.fromString(id), true);
     }
 
     public MonitorPageResult<SysJobLogView> pageJobLogs(
@@ -156,6 +159,9 @@ public class JobMonitorService {
         }
         if (body.cronExpression() == null || body.cronExpression().isBlank()) {
             throw new IllegalArgumentException("cron 表达式不能为空");
+        }
+        if (!CronExpression.isValidExpression(body.cronExpression().trim())) {
+            throw new IllegalArgumentException("cron 表达式无效");
         }
         row.setJobName(body.jobName().trim());
         row.setJobGroup(body.jobGroup() == null || body.jobGroup().isBlank() ? "DEFAULT" : body.jobGroup().trim());

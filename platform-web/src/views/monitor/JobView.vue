@@ -19,6 +19,7 @@ import {
   NSpace,
   NSwitch,
   NTag,
+  NTooltip,
   useDialog,
   useMessage,
   type DataTableColumns,
@@ -28,6 +29,7 @@ import {
 import { AddOutline, ListOutline, RefreshOutline, SearchOutline } from '@vicons/ionicons5'
 import { monitorApi, type SysJob, type SysJobLog } from '@/api/monitor'
 import { usePermissionStore } from '@/stores/permission'
+import { shortId } from '@/utils/id'
 
 const message = useMessage()
 const dialog = useDialog()
@@ -64,7 +66,16 @@ let barChart: { dispose: () => void; setOption: (opt: unknown) => void } | null 
 const pagination = reactive({ page: 1, pageSize: 10, itemCount: 0 })
 
 const columns: DataTableColumns<SysJob> = [
-  { title: 'ID', key: 'id', width: 80 },
+  {
+    title: 'ID',
+    key: 'id',
+    width: 88,
+    render: row =>
+      h(NTooltip, null, {
+        trigger: () => h('span', { class: 'mono-id' }, shortId(row.id)),
+        default: () => row.id
+      })
+  },
   { title: '任务名称', key: 'jobName', width: 150 },
   { title: '任务组名', key: 'jobGroup', width: 100 },
   { title: '调用目标', key: 'invokeTarget', ellipsis: { tooltip: true } },
@@ -130,7 +141,16 @@ const logData = ref<SysJobLog[]>([])
 const logLoading = ref(false)
 const logPagination = reactive({ page: 1, pageSize: 10, itemCount: 0 })
 const logColumns: DataTableColumns<SysJobLog> = [
-  { title: 'ID', key: 'id', width: 80 },
+  {
+    title: 'ID',
+    key: 'id',
+    width: 88,
+    render: row =>
+      h(NTooltip, null, {
+        trigger: () => h('span', { class: 'mono-id' }, shortId(row.id)),
+        default: () => row.id
+      })
+  },
   { title: '任务名称', key: 'jobName', width: 120 },
   { title: '调用目标', key: 'invokeTarget', ellipsis: { tooltip: true } },
   { title: '日志信息', key: 'jobMessage', width: 100 },
@@ -140,8 +160,8 @@ const logColumns: DataTableColumns<SysJobLog> = [
     width: 80,
     render: row => h(NTag, { type: row.status === 0 ? 'success' : 'error', size: 'small' }, { default: () => (row.status === 0 ? '成功' : '失败') })
   },
-  { title: '开始时间', key: 'startTime', width: 180 },
-  { title: '结束时间', key: 'stopTime', width: 180 }
+  { title: '开始时间', key: 'startTime', width: 170, ellipsis: { tooltip: true } },
+  { title: '结束时间', key: 'stopTime', width: 170, ellipsis: { tooltip: true } }
 ]
 
 watch(showLogModal, val => {

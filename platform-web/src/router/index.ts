@@ -78,10 +78,15 @@ router.beforeEach(async to => {
   const { useSessionStore } = await import('@/stores/session')
   const sessionStore = useSessionStore()
   try {
-    await sessionStore.load()
+    if (!sessionStore.session?.authenticated) {
+      await sessionStore.load()
+    }
   } catch {
     const { useNavigationStore } = await import('@/stores/navigation')
+    const { usePermissionStore } = await import('@/stores/permission')
     useNavigationStore().reset()
+    usePermissionStore().reset()
+    sessionStore.reset()
     resetNavigationRoutes()
     return '/login'
   }

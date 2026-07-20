@@ -69,6 +69,10 @@ class RedisOnlineSessionManager implements OnlineSessionManager {
             if (session == null || session.isExpired()) {
                 continue;
             }
+            var loginName = asString(session.getAttribute(SessionAttributes.LOGIN_NAME));
+            if (loginName.isBlank()) {
+                continue;
+            }
             users.add(toOnlineUser(session));
         }
         users.sort(Comparator.comparing(OnlineUserView::loginTime).reversed());

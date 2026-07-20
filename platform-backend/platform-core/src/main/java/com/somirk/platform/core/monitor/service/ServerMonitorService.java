@@ -10,6 +10,7 @@ import com.somirk.platform.core.monitor.support.MonitorSupport;
 import org.springframework.stereotype.Service;
 
 import java.lang.management.ManagementFactory;
+import java.lang.management.OperatingSystemMXBean;
 import java.net.InetAddress;
 import java.nio.file.FileStore;
 import java.nio.file.FileSystems;
@@ -31,7 +32,7 @@ public class ServerMonitorService {
                 os.getName() == null ? "Unknown" : os.getName(),
                 System.getProperty("os.arch", "unknown"),
                 os.getAvailableProcessors(),
-                roundLoad(os.getSystemLoadAverage()));
+                resolveCpuLoad(os));
 
         var memoryInfo = new ServerMemoryInfoView(
                 formatBytes(heap.getInit()),
@@ -48,6 +49,28 @@ public class ServerMonitorService {
 
         var sys = resolveSys(os.getName(), os.getVersion());
         return new ServerInfoView(cpu, memoryInfo, jvm, sys, resolveDisks());
+    }
+
+    private double resolveCpuLoad(OperatingSystemMXBean os) {
+        double load = os.getSystemLoadAverage();
+        if (load >= 0) {
+            return roundLoad(load);
+        }
+        try {
+            if (os instanceof com.sun.management.OperatingSystemMXBean extended) {
+                double process = extended.getProcessCpuLoad();
+                double system = extended.getCpuLoad();
+                if (system >= 0) {
+                    return roundLoad(system * os.getAvailableProcessors());
+                }
+                if (process >= 0) {
+                    return roundLoad(process * os.getAvailableProcessors());
+                }
+            }
+        } catch (Exception ignored) {
+            // keep fallback
+        }
+        return 0;
     }
 
     private ServerSysInfoView resolveSys(String osName, String osVersion) {
@@ -74,16 +97,16 @@ public class ServerMonitorService {
                 FileStore store = java.nio.file.Files.getFileStore(root);
                 long total = store.getTotalSpace();
                 long usable = store.getUsableSpace();
-                long free = store.getUnallocatedSpace();
                 if (total <= 0) {
                     continue;
                 }
-                double usedPercent = ((double) (total - usable) / (double) total) * 100.0;
+                long used = Math.max(0, total - usable);
+                double usedPercent = ((double) used / (double) total) * 100.0;
                 disks.add(new ServerDiskInfoView(
                         root.toString(),
                         formatBytes(total),
-                        formatBytes(free),
                         formatBytes(usable),
+                        formatBytes(used),
                         String.format(Locale.ROOT, "%.2f", usedPercent)));
             } catch (Exception ignored) {
                 // skip inaccessible roots
@@ -102,28 +125,31 @@ public class ServerMonitorService {
         return Math.round(load * 100.0) / 100.0;
     }
 
-    private String formatBytes(long bytes) {
-        if (bytes < 0) {
-            return "0 MB";
-        }
-        double mb = bytes / (1024.0 * 1024.0);
-        if (mb >= 1024) {
-            return String.format(Locale.ROOT, "%.0f GB", mb / 1024.0);
-        }
-        return String.format(Locale.ROOT, "%.0f MB", mb);
-    }
-
     private String formatUptime(long uptimeMs) {
-        var duration = Duration.ofMillis(Math.max(uptimeMs, 0));
+        var duration = Duration.ofMillis(uptimeMs);
         long days = duration.toDays();
-        long hours = duration.minusDays(days).toHours();
+        long hours = duration.toHours() % 24;
+        long minutes = duration.toMinutes() % 60;
         if (days > 0) {
-            return days + "天 " + hours + "小时";
+            return days + "天 " + hours + "小时 " + minutes + "分钟";
         }
-        long minutes = duration.minusHours(hours).toMinutes();
         if (hours > 0) {
             return hours + "小时 " + minutes + "分钟";
         }
         return minutes + "分钟";
+    }
+
+    private String formatBytes(long bytes) {
+        if (bytes < 0) {
+            return "未知";
+        }
+        double value = bytes;
+        String[] units = {"B", "KB", "MB", "GB", "TB"};
+        int idx = 0;
+        while (value >= 1024 && idx < units.length - 1) {
+            value /= 1024;
+            idx++;
+        }
+        return String.format(Locale.ROOT, "%.2f %s", value, units[idx]);
     }
 }

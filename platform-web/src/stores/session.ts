@@ -14,9 +14,17 @@ export const useSessionStore = defineStore('session', () => {
   const session = ref<Session | null>(null)
 
   async function load() {
-    session.value = await api<Session>('/api/v1/session')
+    const data = await api<Session>('/api/v1/session')
+    if (!data?.authenticated || !data.user) {
+      throw new Error('当前会话无效')
+    }
+    session.value = data
     return session.value
   }
 
-  return { session, load }
+  function reset() {
+    session.value = null
+  }
+
+  return { session, load, reset }
 })

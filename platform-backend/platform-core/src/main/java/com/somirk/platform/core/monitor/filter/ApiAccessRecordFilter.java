@@ -71,7 +71,7 @@ public class ApiAccessRecordFilter extends OncePerRequestFilter {
     private Long resolveUserId() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof PlatformUserDetails principal) {
-            return (long) Math.abs(principal.getUserId().hashCode());
+            return Math.abs((long) principal.getUsername().hashCode());
         }
         return null;
     }

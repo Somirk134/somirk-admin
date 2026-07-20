@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   NButton,
   NCheckbox,
@@ -9,23 +9,27 @@ import {
   NFormItem,
   NIcon,
   NInput,
+  NModal,
+  NSpace,
   NTooltip,
   useMessage
 } from 'naive-ui'
 import type { FormInst, FormRules } from 'naive-ui'
 import { AppsOutline, GridOutline, LockClosedOutline, PersonOutline } from '@vicons/ionicons5'
 import { authPageThemeOverrides } from '@/theme/auth-page'
-import { login } from '@/api/client'
-import { authApi } from '@/api/auth'
+import { login, prepareAuthenticatedSession } from '@/api/client'
+import { authApi, type OAuthProvider } from '@/api/auth'
 import { mockLogin } from '@/mocks/auth'
 import { useMock } from '@/mocks/dispatch'
 import { useSiteStore } from '@/stores/site'
+import SliderCaptcha from '@/components/SliderCaptcha.vue'
 
 /** classic = Mars 经典分栏（居中卡片） | split = Mars 左右分栏（全屏 6:4） */
 type LoginLayout = 'classic' | 'split'
 
 const LOGIN_LAYOUT_KEY = 'somirk-login-layout'
 const router = useRouter()
+const route = useRoute()
 const message = useMessage()
 const site = useSiteStore()
 const formRef = ref<FormInst | null>(null)
@@ -33,16 +37,33 @@ const loading = ref(false)
 const rememberMe = ref(true)
 const showRememberMe = ref(true)
 const captchaEnabled = ref(true)
+const captchaType = ref('image')
 const layout = ref<LoginLayout>('classic')
 const captchaId = ref('')
 const captchaImage = ref('')
+const captchaSlider = ref('')
+const captchaSliderY = ref(40)
 const captchaLoading = ref(false)
+const smsSending = ref(false)
+const smsCooldown = ref(0)
+const sliderValue = ref(0)
+const sliderVerified = ref(false)
+const sliderChecking = ref(false)
+const sliderModalOpen = ref(false)
+const sliderCaptchaRef = ref<{ failShake: () => void; reset: () => void } | null>(null)
+const oauthProviders = ref<OAuthProvider[]>([])
+let smsTimer: ReturnType<typeof setInterval> | null = null
 
 const form = ref({
   username: 'admin',
   password: 'Somirk@2026',
+  phone: '',
   captcha: ''
 })
+
+const isSlider = computed(() => captchaEnabled.value && captchaType.value === 'slider')
+const isSms = computed(() => captchaEnabled.value && captchaType.value === 'sms')
+const isImage = computed(() => captchaEnabled.value && captchaType.value === 'image')
 
 const rules: FormRules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
@@ -50,7 +71,11 @@ const rules: FormRules = {
   captcha: [{
     validator: (_rule, value: string) => {
       if (!captchaEnabled.value) return true
-      if (!value) return new Error('请输入验证码')
+      if (isSlider.value) {
+        if (!sliderVerified.value) return new Error('请先完成安全验证')
+        return true
+      }
+      if (!value) return new Error(isSms.value ? '请输入短信验证码' : '请输入验证码')
       return true
     },
     trigger: 'blur'
@@ -70,15 +95,36 @@ onMounted(async () => {
   document.documentElement.style.overflow = 'hidden'
   document.body.style.overflow = 'hidden'
   await site.loadFromConfig()
+
+  if (route.query.oauth === 'ok') {
+    try {
+      await prepareAuthenticatedSession()
+      message.success('第三方登录成功')
+      await router.replace('/')
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '登录状态加载失败')
+    }
+    return
+  }
+
   try {
     const config = await authApi.loginConfig()
     captchaEnabled.value = config.captchaEnabled !== false
+    captchaType.value = (config.captchaType || 'image').toLowerCase()
     showRememberMe.value = config.rememberMe !== false
     rememberMe.value = config.rememberMe !== false
   } catch {
     // keep defaults
   }
-  if (captchaEnabled.value) {
+
+  try {
+    const providers = await authApi.oauthProviders()
+    oauthProviders.value = providers.filter(item => item.enabled)
+  } catch {
+    oauthProviders.value = []
+  }
+
+  if (captchaEnabled.value && captchaType.value === 'image') {
     await refreshCaptcha()
   }
 })
@@ -86,20 +132,129 @@ onMounted(async () => {
 onUnmounted(() => {
   document.documentElement.style.overflow = ''
   document.body.style.overflow = ''
+  if (smsTimer) clearInterval(smsTimer)
 })
 
 async function refreshCaptcha() {
   form.value.captcha = ''
-  if (!captchaEnabled.value) return
+  sliderValue.value = 0
+  sliderVerified.value = false
+  captchaSlider.value = ''
+  captchaImage.value = ''
+  if (!captchaEnabled.value || captchaType.value === 'sms') return
   captchaLoading.value = true
   try {
-    const captcha = await authApi.captcha()
+    const captcha = await authApi.captcha({ type: captchaType.value })
     captchaId.value = captcha.captchaId
-    captchaImage.value = captcha.imageBase64
+    captchaImage.value = captcha.imageBase64 || ''
+    captchaSlider.value = captcha.sliderBase64 || ''
+    captchaSliderY.value = captcha.sliderY ?? 40
+    if (captcha.type) captchaType.value = captcha.type
+    if (captchaType.value === 'slider' && (!captchaImage.value || !captchaSlider.value)) {
+      message.error('滑块验证码数据不完整，请重启后端后刷新')
+    }
   } catch (error) {
     message.error(error instanceof Error ? error.message : '验证码加载失败')
   } finally {
     captchaLoading.value = false
+  }
+}
+
+async function openSliderVerify() {
+  if (!form.value.username.trim()) {
+    message.warning('请先输入用户名')
+    return
+  }
+  if (!form.value.password) {
+    message.warning('请先输入密码')
+    return
+  }
+  sliderVerified.value = false
+  sliderValue.value = 0
+  sliderModalOpen.value = true
+  await refreshCaptcha()
+  sliderCaptchaRef.value?.reset()
+}
+
+function onSliderChange(value: number) {
+  sliderValue.value = value
+  form.value.captcha = String(Math.round(value))
+}
+
+async function onSliderConfirm(value: number) {
+  if (sliderChecking.value || sliderVerified.value) return
+  sliderValue.value = value
+  form.value.captcha = String(Math.round(value))
+  if (value <= 8) {
+    sliderCaptchaRef.value?.failShake()
+    message.warning('请拖动滑块完成拼图')
+    return
+  }
+  if (!captchaId.value) {
+    message.error('验证码已失效，请刷新后重试')
+    await refreshCaptcha()
+    sliderCaptchaRef.value?.reset()
+    return
+  }
+  sliderChecking.value = true
+  try {
+    await authApi.checkSliderCaptcha({ captchaId: captchaId.value, x: Math.round(value) })
+    sliderVerified.value = true
+    sliderModalOpen.value = false
+    message.success('安全验证通过')
+  } catch (error) {
+    sliderCaptchaRef.value?.failShake()
+    message.error(error instanceof Error ? error.message : '验证失败，请重试')
+    window.setTimeout(() => {
+      void refreshCaptcha()
+    }, 300)
+  } finally {
+    sliderChecking.value = false
+  }
+}
+
+function closeSliderModal() {
+  sliderModalOpen.value = false
+  if (!sliderVerified.value) {
+    sliderValue.value = 0
+    form.value.captcha = ''
+    sliderCaptchaRef.value?.reset()
+  }
+}
+
+async function sendSmsCode() {
+  if (!form.value.phone.trim()) {
+    message.warning('请输入手机号')
+    return
+  }
+  smsSending.value = true
+  try {
+    const captcha = await authApi.sendSmsCaptcha(form.value.phone.trim())
+    captchaId.value = captcha.captchaId
+    message.success('验证码已发送')
+    smsCooldown.value = 60
+    if (smsTimer) clearInterval(smsTimer)
+    smsTimer = setInterval(() => {
+      smsCooldown.value -= 1
+      if (smsCooldown.value <= 0 && smsTimer) {
+        clearInterval(smsTimer)
+        smsTimer = null
+      }
+    }, 1000)
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '短信发送失败')
+  } finally {
+    smsSending.value = false
+  }
+}
+
+async function startOAuth(provider: string) {
+  try {
+    const redirectUri = `${window.location.origin}/login`
+    const result = await authApi.oauthAuthorize(provider, redirectUri)
+    window.location.href = result.authorizeUrl
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '无法发起第三方登录')
   }
 }
 
@@ -113,6 +268,14 @@ function goRegister() {
 }
 
 async function submit() {
+  if (isSlider.value) {
+    if (!sliderVerified.value) {
+      message.warning('请先完成安全验证')
+      await openSliderVerify()
+      return
+    }
+    form.value.captcha = String(Math.round(sliderValue.value))
+  }
   try {
     await formRef.value?.validate()
   } catch {
@@ -137,7 +300,14 @@ async function submit() {
     await router.push('/')
   } catch (error) {
     message.error(error instanceof Error ? error.message : '登录失败')
-    await refreshCaptcha()
+    if (isSlider.value) {
+      sliderVerified.value = false
+      sliderModalOpen.value = false
+      sliderCaptchaRef.value?.failShake()
+    }
+    if (captchaType.value === 'image') {
+      await refreshCaptcha()
+    }
   } finally {
     loading.value = false
   }
@@ -222,7 +392,7 @@ async function submit() {
                 </NInput>
               </NFormItem>
 
-              <NFormItem v-if="captchaEnabled" path="captcha" label="验证码">
+              <NFormItem v-if="isImage" path="captcha" label="验证码">
                 <div class="captcha-row">
                   <NInput
                     v-model:value="form.captcha"
@@ -237,6 +407,45 @@ async function submit() {
                 </div>
               </NFormItem>
 
+              <NFormItem v-else-if="isSlider" path="captcha" :show-label="false">
+                <div class="slider-verify-row">
+                  <span class="slider-verify-hint" :class="{ 'is-done': sliderVerified }">
+                    {{ sliderVerified ? '安全验证已通过' : '登录前需完成安全验证' }}
+                  </span>
+                  <NButton
+                    size="small"
+                    :type="sliderVerified ? 'default' : 'primary'"
+                    :ghost="sliderVerified"
+                    @click="openSliderVerify"
+                  >
+                    {{ sliderVerified ? '重新验证' : '去验证' }}
+                  </NButton>
+                </div>
+              </NFormItem>
+
+              <template v-else-if="isSms">
+                <NFormItem label="手机号">
+                  <div class="captcha-row">
+                    <NInput v-model:value="form.phone" placeholder="请输入手机号" :maxlength="11" />
+                    <NButton
+                      :loading="smsSending"
+                      :disabled="smsCooldown > 0"
+                      @click="sendSmsCode"
+                    >
+                      {{ smsCooldown > 0 ? `${smsCooldown}s` : '获取验证码' }}
+                    </NButton>
+                  </div>
+                </NFormItem>
+                <NFormItem path="captcha" label="短信验证码">
+                  <NInput
+                    v-model:value="form.captcha"
+                    placeholder="请输入短信验证码"
+                    :maxlength="6"
+                    @keyup.enter="submit"
+                  />
+                </NFormItem>
+              </template>
+
               <NFormItem :show-label="false">
                 <div class="login-options">
                   <NCheckbox v-if="showRememberMe" v-model:checked="rememberMe">记住我</NCheckbox>
@@ -247,6 +456,20 @@ async function submit() {
               <NFormItem :show-label="false" :show-feedback="false">
                 <NButton type="primary" block :loading="loading" @click="submit">登 录</NButton>
               </NFormItem>
+
+              <div v-if="oauthProviders.length" class="oauth-section">
+                <div class="oauth-divider"><span>第三方登录</span></div>
+                <NSpace justify="center">
+                  <NButton
+                    v-for="item in oauthProviders"
+                    :key="item.provider"
+                    quaternary
+                    @click="startOAuth(item.provider)"
+                  >
+                    {{ item.label }}
+                  </NButton>
+                </NSpace>
+              </div>
             </NForm>
           </div>
       </main>
@@ -256,6 +479,28 @@ async function submit() {
       <span>{{ site.copyright || `© ${new Date().getFullYear()} Somirk Admin` }}</span>
       <span v-if="site.icp" style="margin-left: 12px">{{ site.icp }}</span>
     </footer>
+
+    <NModal
+      v-model:show="sliderModalOpen"
+      preset="card"
+      title="安全验证"
+      :style="{ width: 'min(420px, calc(100vw - 32px))' }"
+      :mask-closable="false"
+      :closable="true"
+      @after-leave="closeSliderModal"
+    >
+      <p class="slider-modal-tip">请拖动滑块，将拼图对准缺口（松手后由服务端校验）</p>
+      <SliderCaptcha
+        ref="sliderCaptchaRef"
+        :background="captchaImage"
+        :piece="captchaSlider"
+        :piece-y="captchaSliderY"
+        :loading="captchaLoading || sliderChecking"
+        @change="onSliderChange"
+        @confirm="onSliderConfirm"
+        @refresh="refreshCaptcha"
+      />
+    </NModal>
     </div>
   </NConfigProvider>
 </template>
@@ -562,6 +807,58 @@ async function submit() {
 
 .captcha-img:hover {
   opacity: 0.85;
+}
+
+.slider-verify-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+}
+
+.slider-verify-hint {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.slider-verify-hint.is-done {
+  color: #059669;
+  font-weight: 500;
+}
+
+.slider-modal-tip {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.oauth-section {
+  margin-top: 8px;
+}
+
+.oauth-divider {
+  display: flex;
+  align-items: center;
+  margin: 12px 0;
+  color: #bfbfbf;
+  font-size: 12px;
+}
+
+.oauth-divider::before,
+.oauth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #f0f0f0;
+}
+
+.oauth-divider span {
+  padding: 0 12px;
 }
 
 .login-options {

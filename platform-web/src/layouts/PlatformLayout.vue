@@ -23,13 +23,12 @@ import { useThemeStore } from '@/stores/theme'
 import { resetNavigationRoutes } from '@/router'
 import type { NavigationItem } from '@/types/navigation'
 import CommandPalette from '@/components/CommandPalette.vue'
+import MenuItemIcon from '@/components/MenuItemIcon.vue'
 import SomirkLogo from '@/components/SomirkLogo.vue'
-import SiteWatermark from '@/components/SiteWatermark.vue'
 import TabBar from '@/components/TabBar.vue'
 import ThemeSettings from '@/components/ThemeSettings.vue'
 import { useTabsStore } from '@/stores/tabs'
 import { useSiteStore } from '@/stores/site'
-import { resolveNavIcon } from '@/utils/icons'
 
 const router = useRouter()
 const route = useRoute()
@@ -40,7 +39,12 @@ const theme = useThemeStore()
 const tabsStore = useTabsStore()
 const site = useSiteStore()
 const paletteOpen = ref(false)
-const collapsed = ref(localStorage.getItem('somirk-sider-collapsed') === 'true')
+const collapsed = ref((() => {
+  const saved = localStorage.getItem('somirk-sider-collapsed')
+  // 无记录时默认收缩；仅当用户主动展开并记住后才保持展开
+  return saved === null ? true : saved === 'true'
+})())
+const expandedKeys = ref<string[]>([])
 const isFullscreen = ref(false)
 
 const displayName = computed(() => session.session?.user.displayName ?? '管理员')
@@ -63,24 +67,31 @@ const breadcrumbs = computed(() => {
   return items
 })
 
-function renderMenuIcon(name: string | null) {
-  const Icon = resolveNavIcon(name)
-  if (!Icon) return undefined
-  return () => h(NIcon, { size: 18 }, { default: () => h(Icon) })
+function renderMenuIcon(item: NavigationItem, iconSize: number) {
+  return () =>
+    h(MenuItemIcon, {
+      icon: item.icon,
+      path: item.path,
+      id: item.id,
+      name: item.name,
+      size: iconSize
+    })
 }
 
-function toMenuOptions(items: NavigationItem[]): MenuOption[] {
-  return items
+function toMenuOptions(items: NavigationItem[], iconSize: number): MenuOption[] {
+  return (items || [])
     .filter(item => item.visible)
     .map(item => ({
       label: item.name,
       key: item.path || item.id,
-      icon: renderMenuIcon(item.icon),
-      children: item.children.length > 0 ? toMenuOptions(item.children) : undefined
+      icon: renderMenuIcon(item, iconSize),
+      children: Array.isArray(item.children) && item.children.length > 0
+        ? toMenuOptions(item.children, iconSize)
+        : undefined
     }))
 }
 
-const menuOptions = computed(() => toMenuOptions(navigation.tree))
+const menuOptions = computed(() => toMenuOptions(navigation.tree, collapsed.value ? 22 : 18))
 
 function handleMenuUpdate(key: string) {
   if (key.startsWith('/')) router.push(key)
@@ -89,6 +100,15 @@ function handleMenuUpdate(key: string) {
 function handleCollapse(value: boolean) {
   collapsed.value = value
   localStorage.setItem('somirk-sider-collapsed', String(value))
+  if (value) {
+    expandedKeys.value = []
+  }
+}
+
+function onExpandedKeysUpdate(keys: string[]) {
+  if (!collapsed.value) {
+    expandedKeys.value = keys
+  }
 }
 
 async function handleLogout() {
@@ -138,14 +158,14 @@ onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
 
 <template>
   <NLayout has-sider class="layout" style="height: 100vh">
-    <SiteWatermark />
     <NLayoutSider
       bordered
       collapse-mode="width"
       :collapsed-width="64"
       :width="240"
       :collapsed="collapsed"
-      show-trigger
+      show-trigger="arrow-circle"
+      :native-scrollbar="false"
       class="layout-sider"
       @collapse="handleCollapse(true)"
       @expand="handleCollapse(false)"
@@ -164,8 +184,9 @@ onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
         :collapsed="collapsed"
         :collapsed-width="64"
         :collapsed-icon-size="22"
+        :expanded-keys="expandedKeys"
         :options="menuOptions"
-        default-expand-all
+        @update:expanded-keys="onExpandedKeysUpdate"
         @update:value="handleMenuUpdate"
       />
     </NLayoutSider>
@@ -233,18 +254,39 @@ onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
   height: 100vh;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+}
+
+.layout-content {
+  flex: 1;
+  min-height: 0;
+}
+
+.layout-sider {
+  z-index: 100;
 }
 
 .layout-sider :deep(.n-layout-sider-scroll-container) {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: hidden;
+}
+
+.layout-sider :deep(.n-layout-toggle-button) {
+  z-index: 30;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+body.dark-theme .layout-sider :deep(.n-layout-toggle-button) {
+  background: #18181c;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 .layout-menu {
   flex: 1;
   min-height: 0;
-  padding: 12px 8px;
+  padding: 8px 0;
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -253,15 +295,18 @@ onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
   height: 60px;
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   padding: 0 20px;
   gap: 12px;
   border-bottom: 1px solid #e5e7eb;
   cursor: pointer;
   flex-shrink: 0;
+  background: #fff;
+  overflow: hidden;
 }
 
 .logo.logo-collapsed {
-  padding: 0 16px;
+  padding: 0;
   justify-content: center;
 }
 
@@ -295,15 +340,6 @@ body.dark-theme .logo {
 
 body.dark-theme .logo-text {
   color: #ffffffd1;
-}
-
-.logo {
-  height: 60px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 20px;
-  background: #fff;
 }
 
 body.dark-theme .layout-header {
@@ -393,6 +429,7 @@ body.dark-theme .user-info:hover {
   font-size: 14px;
   font-weight: 500;
   color: #1f2937;
+  white-space: nowrap;
 }
 
 body.dark-theme .user-name {

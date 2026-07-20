@@ -16,6 +16,7 @@ public class SysFile {
     private String storageType;
     private String groupId;
     private String mimeType;
+    private String objectKey;
     private Instant createdAt;
 
     public UUID getId() { return id; }
@@ -32,6 +33,8 @@ public class SysFile {
     public void setGroupId(String groupId) { this.groupId = groupId; }
     public String getMimeType() { return mimeType; }
     public void setMimeType(String mimeType) { this.mimeType = mimeType; }
+    public String getObjectKey() { return objectKey; }
+    public void setObjectKey(String objectKey) { this.objectKey = objectKey; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

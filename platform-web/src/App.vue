@@ -13,9 +13,12 @@ import {
   zhCN
 } from 'naive-ui'
 import { useThemeStore } from '@/stores/theme'
+import { useSiteStore } from '@/stores/site'
 import { darkThemeOverrides, lightThemeOverrides } from '@/theme/naive'
+import SiteWatermark from '@/components/SiteWatermark.vue'
 
 const theme = useThemeStore()
+const site = useSiteStore()
 const route = useRoute()
 const isAuthPage = computed(() => route.path === '/login' || route.path === '/register')
 const naiveTheme = computed(() => (isAuthPage.value ? null : theme.isDark ? darkTheme : null))
@@ -27,7 +30,10 @@ const themeOverrides = computed(() =>
       : lightThemeOverrides(theme.primaryColor)
 )
 
-onMounted(theme.apply)
+onMounted(() => {
+  theme.apply()
+  void site.loadFromConfig()
+})
 watch(() => [theme.isDark, theme.primaryColor], theme.updateBodyClass)
 </script>
 
@@ -44,6 +50,7 @@ watch(() => [theme.isDark, theme.primaryColor], theme.updateBodyClass)
         <NNotificationProvider>
           <NMessageProvider>
             <RouterView />
+            <SiteWatermark />
           </NMessageProvider>
         </NNotificationProvider>
       </NDialogProvider>

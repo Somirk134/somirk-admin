@@ -1,0 +1,35 @@
+# -*- coding: utf-8 -*-
+from pathlib import Path
+import re
+
+p = Path(r"E:\code\Somirk-Admin\platform-web\src\views\system\SettingsView.vue")
+t = p.read_text(encoding="utf-8")
+region_start = t.find("const paymentBusy")
+region_end = t.find("async function testPayment")
+r = t[region_start:region_end]
+r = re.sub(
+    r"message\.success\(`[^`]*\$\{order\.status\}`\)",
+    "message.success(`\u8ba2\u5355\u72b6\u6001\uff1a${order.status}`)",
+    r,
+    count=1,
+)
+r = re.sub(
+    r"message\.error\(error instanceof Error \? error\.message : '[^']*'\)",
+    "message.error(error instanceof Error ? error.message : '\u67e5\u5355\u5931\u8d25')",
+    r,
+    count=1,
+)
+r = re.sub(
+    r"message\.success\(`[^`]*\$\{order\.status\}`\)",
+    "message.success(`\u9000\u6b3e\u7ed3\u679c\uff1a${order.status}`)",
+    r,
+    count=1,
+)
+r = re.sub(
+    r"message\.error\(error instanceof Error \? error\.message : '[^']*'\)",
+    "message.error(error instanceof Error ? error.message : '\u9000\u6b3e\u5931\u8d25')",
+    r,
+    count=1,
+)
+p.write_text(t[:region_start] + r + t[region_end:], encoding="utf-8")
+print("ok")

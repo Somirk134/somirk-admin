@@ -33,24 +33,16 @@ import {
 } from 'naive-ui'
 import { CloseOutline, ImageOutline } from '@vicons/ionicons5'
 import PageShell from '@/components/PageShell.vue'
-import FileConfigView from '@/views/system/FileConfigView.vue'
 import { configGroupApi } from '@/api/integration'
 import { createDefaultConfigs, MOCK_CONFIG_GROUP_TABS, type SettingsConfigs } from '@/utils/config-defaults'
+import { generateAesKeyBase64 } from '@/utils/api-crypto'
 import { useSiteStore } from '@/stores/site'
 
-const EMBEDDED_TABS = new Set(['fileProfiles'])
-
-/** 固定页签顺序：与 mock / 设计稿一致，文件配置插在短信后 */
-const SETTINGS_TABS: Array<{ groupCode: string; groupName: string }> = (() => {
-  const tabs = MOCK_CONFIG_GROUP_TABS.map(tab => ({
-    groupCode: tab.groupCode as string,
-    groupName: tab.groupName
-  }))
-  const smsIndex = tabs.findIndex(tab => tab.groupCode === 'sms')
-  const insertAt = smsIndex >= 0 ? smsIndex + 1 : tabs.length
-  tabs.splice(insertAt, 0, { groupCode: 'fileProfiles', groupName: '文件配置' })
-  return tabs
-})()
+/** 固定页签顺序：与 mock / 设计稿一致 */
+const SETTINGS_TABS: Array<{ groupCode: string; groupName: string }> = MOCK_CONFIG_GROUP_TABS.map(tab => ({
+  groupCode: tab.groupCode as string,
+  groupName: tab.groupName
+}))
 
 const message = useMessage()
 const route = useRoute()
@@ -78,8 +70,15 @@ const watermarkTypeOptions = [
 
 const smsProviderOptions = [
   { label: '阿里云', value: 'aliyun' },
-  { label: '腾讯云', value: 'tencent' },
-  { label: '七牛云', value: 'qiniu' }
+  { label: '腾讯云', value: 'tencent' }
+]
+
+const storageProviderOptions = [
+  { label: '本地存储', value: 'local' },
+  { label: 'MinIO', value: 'minio' },
+  { label: '阿里云OSS', value: 'aliyun' },
+  { label: '腾讯云COS', value: 'tencent' },
+  { label: 'RustFS', value: 'rustfs' }
 ]
 
 const alipayGatewayOptions = [
@@ -106,8 +105,6 @@ const generatingKeys = ref(false)
 const paymentTesting = ref(false)
 const showPaymentModal = ref(false)
 const paymentResult = ref({ type: '', orderNo: '', qrcode: '', payUrl: '' })
-
-const isGroupTab = computed(() => !EMBEDDED_TABS.has(activeTab.value))
 
 const smsLogsColumns = [
   { title: '手机号', key: 'phone', width: 130 },
@@ -175,37 +172,60 @@ async function loadTab(code: string) {
 
 async function loadGroups() {
   const queryTab = typeof route.query.tab === 'string' ? route.query.tab : ''
-  if (queryTab && settingsTabs.some(tab => tab.groupCode === queryTab)) {
-    activeTab.value = queryTab
+  // 兼容旧链接 ?tab=fileProfiles
+  const normalizedTab = queryTab === 'fileProfiles' ? 'storage' : queryTab
+  if (normalizedTab && settingsTabs.some(tab => tab.groupCode === normalizedTab)) {
+    activeTab.value = normalizedTab
   } else {
     activeTab.value = 'system'
   }
-  if (!EMBEDDED_TABS.has(activeTab.value)) {
-    await loadTab(activeTab.value)
-  }
+  await loadTab(activeTab.value)
 }
 
 async function handleTabChange(code: string) {
   activeTab.value = code
-  if (!EMBEDDED_TABS.has(code)) {
-    await loadTab(code)
-  }
+  await loadTab(code)
   if (code === 'sms') {
     await loadRecentSmsLogs()
   }
 }
 
 async function handleSave() {
-  if (EMBEDDED_TABS.has(activeTab.value)) return
   saving.value = true
   try {
     const key = activeTab.value as keyof SettingsConfigs
-    await configGroupApi.save(activeTab.value, configs[key])
+    if (activeTab.value === 'security' && configs.security.encryptScope === 'global') {
+      configs.security.encryptEnabled = true
+    }
+    if (activeTab.value === 'security' && encryptMode.value !== 'off' && !configs.security.encryptAesKey) {
+      configs.security.encryptAesKey = generateAesKeyBase64()
+    }
+    if (activeTab.value === 'security') {
+      const { primePendingSecurityKeys, clearPendingSecurityKeys } = await import('@/utils/api-crypto')
+      primePendingSecurityKeys(configs.security)
+      try {
+        await configGroupApi.save(activeTab.value, configs[key])
+      } finally {
+        clearPendingSecurityKeys()
+      }
+    } else {
+      await configGroupApi.save(activeTab.value, configs[key])
+    }
     if (activeTab.value === 'system') {
       site.applySystemConfig(configs.system as Record<string, unknown>)
     }
+    if (activeTab.value === 'security') {
+      const { applySavedSecurityCrypto } = await import('@/utils/api-crypto')
+      await applySavedSecurityCrypto(configs.security)
+    }
     if (activeTab.value === 'system' || activeTab.value === 'security') {
       await site.loadFromConfig(true)
+      if (activeTab.value === 'system') {
+        const { resetCryptoSession, loadCryptoConfig, loadPrivateKeyMaterial } = await import('@/utils/api-crypto')
+        resetCryptoSession()
+        await loadCryptoConfig(true)
+        await loadPrivateKeyMaterial(true)
+      }
     }
     message.success('保存成功')
   } catch (error) {
@@ -217,22 +237,52 @@ async function handleSave() {
 
 async function handleRefresh() {
   try {
+    const { applySavedSecurityCrypto, loadCryptoConfig, loadPrivateKeyMaterial, resetCryptoSession } =
+      await import('@/utils/api-crypto')
+    if (activeTab.value === 'security') {
+      await applySavedSecurityCrypto(configs.security)
+    } else {
+      resetCryptoSession()
+      await loadCryptoConfig(true)
+      await loadPrivateKeyMaterial(true)
+    }
     await configGroupApi.refresh()
     await site.loadFromConfig(true)
-    if (!EMBEDDED_TABS.has(activeTab.value)) {
-      await loadTab(activeTab.value)
-    }
+    resetCryptoSession()
+    await loadCryptoConfig(true)
+    await loadPrivateKeyMaterial(true)
+    await loadTab(activeTab.value)
     message.success('缓存刷新成功')
   } catch (error) {
     message.error(error instanceof Error ? error.message : '刷新失败')
   }
 }
 
-function handleEncryptChange(enabled: boolean) {
-  if (enabled && !configs.security.encryptPublicKey) {
-    message.warning('请生成RSA密钥对后再保存配置')
+function handleEncryptModeChange(mode: 'off' | 'partial' | 'global') {
+  if (mode === 'off') {
+    configs.security.encryptEnabled = false
+    configs.security.encryptScope = 'partial'
+    return
+  }
+  configs.security.encryptEnabled = true
+  configs.security.encryptScope = mode
+  if (!configs.security.encryptPublicKey) {
+    message.warning('请生成 RSA 密钥对后再保存配置')
   }
 }
+
+const encryptMode = computed({
+  get(): 'off' | 'partial' | 'global' {
+    if (configs.security.encryptScope === 'global') return 'global'
+    if (configs.security.encryptEnabled) return 'partial'
+    return 'off'
+  },
+  set(mode: 'off' | 'partial' | 'global') {
+    handleEncryptModeChange(mode)
+  }
+})
+
+const encryptKeysRequired = computed(() => encryptMode.value !== 'off')
 
 async function handleGenerateKeys() {
   generatingKeys.value = true
@@ -240,6 +290,7 @@ async function handleGenerateKeys() {
     const keys = await configGroupApi.generateKeys()
     configs.security.encryptPublicKey = keys.publicKey
     configs.security.encryptPrivateKey = keys.privateKey
+    configs.security.encryptAesKey = keys.aesKey
     message.success('密钥生成成功，请点击保存配置')
   } finally {
     generatingKeys.value = false
@@ -284,6 +335,34 @@ async function handleTestSms() {
 function handleShowAllSmsLogs() {
   showSmsLogsModal.value = true
   loadRecentSmsLogs()
+}
+
+const paymentBusy = ref(false)
+
+async function queryPaymentOrder() {
+  if (!paymentResult.value.orderNo) return
+  paymentBusy.value = true
+  try {
+    const order = await configGroupApi.queryPayment(paymentResult.value.orderNo)
+    message.success(`订单状态：${order.status}`)
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '查单失败')
+  } finally {
+    paymentBusy.value = false
+  }
+}
+
+async function refundPaymentOrder() {
+  if (!paymentResult.value.orderNo) return
+  paymentBusy.value = true
+  try {
+    const order = await configGroupApi.refundPayment(paymentResult.value.orderNo)
+    message.success(`退款结果：${order.status}`)
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '退款失败')
+  } finally {
+    paymentBusy.value = false
+  }
 }
 
 async function testPayment(type: 'wechat' | 'alipay') {
@@ -341,7 +420,7 @@ onMounted(() => {
 <template>
   <PageShell title="系统配置" subtitle="站点、登录注册、存储、短信、邮件、支付与安全策略统一配置。">
     <NCard class="config-card" bordered size="small">
-      <div v-if="isGroupTab" class="config-header">
+      <div class="config-header">
         <NSpace>
           <NButton type="primary" :loading="saving" @click="handleSave">保存配置</NButton>
           <NButton @click="handleRefresh">刷新缓存</NButton>
@@ -349,10 +428,7 @@ onMounted(() => {
       </div>
       <NTabs v-model:value="activeTab" type="line" animated @update:value="handleTabChange">
         <NTabPane v-for="group in settingsTabs" :key="group.groupCode" :name="group.groupCode" :tab="group.groupName">
-          <div v-if="group.groupCode === 'fileProfiles'" class="config-content">
-            <FileConfigView embedded />
-          </div>
-          <div v-else v-show="!loadingTab" class="config-content">
+          <div class="config-content">
             <template v-if="group.groupCode === 'system'">
               <NForm :model="configs.system" label-placement="left" label-width="120">
                 <NFormItem label="站点名称">
@@ -383,6 +459,21 @@ onMounted(() => {
                 </NFormItem>
                 <NFormItem label="ICP备案号">
                   <NInput v-model:value="configs.system.icp" placeholder="请输入ICP备案号" />
+                </NFormItem>
+                <NFormItem label="Gitee 仓库">
+                  <NInput v-model:value="configs.system.repositoryUrl" placeholder="https://gitee.com/..." />
+                </NFormItem>
+                <NFormItem label="联系微信">
+                  <NInput v-model:value="configs.system.contactWechat" placeholder="请输入微信号或手机号" />
+                </NFormItem>
+                <NFormItem label="作者昵称">
+                  <NInput v-model:value="configs.system.authorName" placeholder="首页关于作者展示" />
+                </NFormItem>
+                <NFormItem label="作者简介">
+                  <NInput v-model:value="configs.system.authorBio" type="textarea" :rows="2" placeholder="首页关于作者简介" />
+                </NFormItem>
+                <NFormItem label="作者头像">
+                  <NInput v-model:value="configs.system.authorAvatarUrl" placeholder="/author-avatar.png" />
                 </NFormItem>
                 <NDivider />
                 <NFormItem label="启用水印">
@@ -575,10 +666,62 @@ onMounted(() => {
               </div>
             </template>
 
-            <template v-else-if="group.groupCode === 'smsTemplate'">
-              <NAlert type="info" :bordered="false">
-                短信模板配置已移至「短信配置」页面，请在短信配置中设置模板ID。
-              </NAlert>
+            <template v-else-if="group.groupCode === 'storage'">
+              <NForm :model="configs.storage" label-placement="left" label-width="150">
+                <NFormItem label="存储方式">
+                  <NSelect v-model:value="configs.storage.provider" :options="storageProviderOptions" style="width: 200px" />
+                </NFormItem>
+                <NFormItem label="最大文件大小(MB)">
+                  <NInputNumber v-model:value="configs.storage.maxSize" :min="1" :max="1024" />
+                </NFormItem>
+                <NFormItem label="允许的文件类型">
+                  <NInput
+                    v-model:value="configs.storage.allowTypes"
+                    placeholder="如: jpg,jpeg,png,gif,webp,bmp,ico,svg,pdf,doc,docx,xls,xlsx"
+                  />
+                </NFormItem>
+                <template v-if="configs.storage.provider === 'local'">
+                  <NDivider>本地存储配置</NDivider>
+                  <NFormItem label="存储路径">
+                    <NInput v-model:value="configs.storage.localPath" placeholder="如: ./uploads" />
+                  </NFormItem>
+                  <NAlert type="info" :bordered="false" style="margin-top: 8px">
+                    本地存储的访问地址与服务端一致，无需单独配置
+                  </NAlert>
+                </template>
+                <template v-else-if="configs.storage.provider === 'minio'">
+                  <NDivider>MinIO配置</NDivider>
+                  <NFormItem label="服务端点"><NInput v-model:value="configs.storage.minioEndpoint" placeholder="如: http://localhost:9000" /></NFormItem>
+                  <NFormItem label="AccessKey"><NInput v-model:value="configs.storage.minioAccessKey" placeholder="请输入AccessKey" /></NFormItem>
+                  <NFormItem label="SecretKey"><NInput v-model:value="configs.storage.minioSecretKey" type="password" show-password-on="click" placeholder="请输入SecretKey" /></NFormItem>
+                  <NFormItem label="存储桶名称"><NInput v-model:value="configs.storage.minioBucket" placeholder="请输入存储桶名称" /></NFormItem>
+                  <NFormItem label="访问域名"><NInput v-model:value="configs.storage.domain" placeholder="如: https://cdn.example.com" /></NFormItem>
+                </template>
+                <template v-else-if="configs.storage.provider === 'aliyun'">
+                  <NDivider>阿里云OSS配置</NDivider>
+                  <NFormItem label="Endpoint"><NInput v-model:value="configs.storage.aliyunEndpoint" placeholder="如: https://oss-cn-hangzhou.aliyuncs.com" /></NFormItem>
+                  <NFormItem label="AccessKeyId"><NInput v-model:value="configs.storage.aliyunAccessKey" placeholder="请输入AccessKeyId" /></NFormItem>
+                  <NFormItem label="AccessKeySecret"><NInput v-model:value="configs.storage.aliyunSecretKey" type="password" show-password-on="click" placeholder="请输入AccessKeySecret" /></NFormItem>
+                  <NFormItem label="存储桶名称"><NInput v-model:value="configs.storage.aliyunBucket" placeholder="请输入Bucket名称" /></NFormItem>
+                  <NFormItem label="访问域名"><NInput v-model:value="configs.storage.domain" placeholder="如: https://cdn.example.com" /></NFormItem>
+                </template>
+                <template v-else-if="configs.storage.provider === 'tencent'">
+                  <NDivider>腾讯云COS配置</NDivider>
+                  <NFormItem label="SecretId"><NInput v-model:value="configs.storage.tencentSecretId" placeholder="请输入SecretId" /></NFormItem>
+                  <NFormItem label="SecretKey"><NInput v-model:value="configs.storage.tencentSecretKey" type="password" show-password-on="click" placeholder="请输入SecretKey" /></NFormItem>
+                  <NFormItem label="存储桶名称"><NInput v-model:value="configs.storage.tencentBucket" placeholder="请输入Bucket名称" /></NFormItem>
+                  <NFormItem label="地域"><NInput v-model:value="configs.storage.tencentRegion" placeholder="如: ap-guangzhou" /></NFormItem>
+                  <NFormItem label="访问域名"><NInput v-model:value="configs.storage.domain" placeholder="如: https://cdn.example.com" /></NFormItem>
+                </template>
+                <template v-else-if="configs.storage.provider === 'rustfs'">
+                  <NDivider>RustFS配置</NDivider>
+                  <NFormItem label="服务端点"><NInput v-model:value="configs.storage.rustfsEndpoint" placeholder="如: http://localhost:9000" /></NFormItem>
+                  <NFormItem label="AccessKey"><NInput v-model:value="configs.storage.rustfsAccessKey" placeholder="请输入AccessKey" /></NFormItem>
+                  <NFormItem label="SecretKey"><NInput v-model:value="configs.storage.rustfsSecretKey" type="password" show-password-on="click" placeholder="请输入SecretKey" /></NFormItem>
+                  <NFormItem label="存储桶名称"><NInput v-model:value="configs.storage.rustfsBucket" placeholder="请输入存储桶名称" /></NFormItem>
+                  <NFormItem label="访问域名"><NInput v-model:value="configs.storage.domain" placeholder="如: https://cdn.example.com" /></NFormItem>
+                </template>
+              </NForm>
             </template>
 
             <template v-else-if="group.groupCode === 'push'">
@@ -694,6 +837,10 @@ onMounted(() => {
                   <div v-if="paymentResult.payUrl && paymentResult.type === 'alipay'" class="payment-link">
                     <NButton type="primary" tag="a" :href="paymentResult.payUrl" target="_blank">点击跳转支付</NButton>
                   </div>
+                  <NSpace style="margin-top: 16px" justify="center">
+                    <NButton :loading="paymentBusy" @click="queryPaymentOrder">查询订单</NButton>
+                    <NButton type="warning" :loading="paymentBusy" @click="refundPaymentOrder">申请退款</NButton>
+                  </NSpace>
                 </div>
               </NModal>
             </template>
@@ -701,23 +848,21 @@ onMounted(() => {
             <template v-else-if="group.groupCode === 'security'">
               <NForm :model="configs.security" label-placement="left" label-width="150">
                 <NFormItem label="接口加密">
-                  <NSwitch v-model:value="configs.security.encryptEnabled" @update:value="handleEncryptChange" />
+                  <NRadioGroup v-model:value="encryptMode">
+                    <NSpace vertical>
+                      <NRadio value="off">关闭</NRadio>
+                      <NRadio value="partial">
+                        <span>部分加密</span>
+                        <span class="form-hint">（仅加密带 @EncryptResponse 注解的接口）</span>
+                      </NRadio>
+                      <NRadio value="global">
+                        <span>全局加密</span>
+                        <span class="form-hint">（所有业务接口返回都加密）</span>
+                      </NRadio>
+                    </NSpace>
+                  </NRadioGroup>
                 </NFormItem>
-                <template v-if="configs.security.encryptEnabled">
-                  <NFormItem label="加密范围">
-                    <NRadioGroup v-model:value="configs.security.encryptScope">
-                      <NSpace>
-                        <NRadio value="partial">
-                          <span>部分加密</span>
-                          <span class="form-hint">（仅加密带 @EncryptResponse 注解的接口）</span>
-                        </NRadio>
-                        <NRadio value="global">
-                          <span>全局加密</span>
-                          <span class="form-hint">（所有接口返回都加密）</span>
-                        </NRadio>
-                      </NSpace>
-                    </NRadioGroup>
-                  </NFormItem>
+                <template v-if="encryptKeysRequired">
                   <NFormItem label="RSA公钥">
                     <NInput v-model:value="configs.security.encryptPublicKey" type="textarea" :rows="3" readonly placeholder="点击下方按钮生成密钥" />
                   </NFormItem>
@@ -738,8 +883,8 @@ onMounted(() => {
                 </NFormItem>
                 <NDivider>Token 配置（Sa-Token）</NDivider>
                 <NFormItem label="Token 名称">
-                  <NInput v-model:value="configs.security.tokenName" placeholder="请求Header中的参数名" style="width: 250px" disabled />
-                  <span class="form-hint">同时也是 Cookie 名称、Header 提交的参数名称（不可修改）</span>
+                  <NInput v-model:value="configs.security.tokenName" placeholder="请求Header中的参数名" style="width: 250px" />
+                  <span class="form-hint">同时也是 Cookie 名称、Header 提交的参数名称</span>
                 </NFormItem>
                 <NFormItem label="Token 有效期">
                   <NInputNumber v-model:value="configs.security.tokenTimeout" :min="-1" :max="2592000" style="width: 180px" />
@@ -799,18 +944,8 @@ onMounted(() => {
   min-height: calc(100vh - 160px);
 }
 
-.config-card :deep(.n-tabs-nav-scroll-wrapper) {
-  overflow-x: auto;
-}
-
 .config-header {
   margin-bottom: 16px;
-}
-
-.form-hint {
-  margin-left: 12px;
-  color: #9ca3af;
-  font-size: 13px;
 }
 
 .config-content {

@@ -11,6 +11,7 @@ function parseQuery(url: string) {
   return {
     page: Number(query.get('page') ?? 1),
     pageSize: Number(query.get('pageSize') ?? 10),
+    name: query.get('name') ?? '',
     title: query.get('title') ?? '',
     operName: query.get('operName') ?? '',
     username: query.get('username') ?? '',
@@ -35,7 +36,12 @@ function parseQuery(url: string) {
 
 function parseBody(init?: RequestInit) {
   if (!init?.body) return undefined
-  return JSON.parse(String(init.body))
+  if (typeof FormData !== 'undefined' && init.body instanceof FormData) return undefined
+  try {
+    return JSON.parse(String(init.body))
+  } catch {
+    return undefined
+  }
 }
 
 function computeApiStatistics(records: typeof import('../seed').seedApiAccessRecords) {
@@ -252,6 +258,69 @@ export function handleMonitorExtra(method: string, url: string, init?: RequestIn
     }
   }
 
+  if (!Array.isArray(db.managedServers)) db.managedServers = []
+
+  if (path === '/api/v1/monitor/server-manager/page' && method === 'GET') {
+    let rows = [...db.managedServers]
+    if (query.name) rows = rows.filter(item => item.name.includes(query.name))
+    if (query.status !== null && query.status !== '') rows = rows.filter(item => item.status === Number(query.status))
+    rows = rows.map(({ password, privateKey, passphrase, ...rest }) => rest)
+    return paginate(rows, query.page, query.pageSize)
+  }
+  if (path === '/api/v1/monitor/server-manager' && method === 'POST') {
+    const id = nextId('srv')
+    db.managedServers.push({
+      id,
+      name: String(body?.name ?? ''),
+      host: String(body?.host ?? ''),
+      port: Number(body?.port ?? 22),
+      username: String(body?.username ?? 'root'),
+      authType: Number(body?.authType ?? 1),
+      password: body?.password ? String(body.password) : undefined,
+      privateKey: body?.privateKey ? String(body.privateKey) : undefined,
+      passphrase: body?.passphrase ? String(body.passphrase) : undefined,
+      description: body?.description ? String(body.description) : '',
+      status: Number(body?.status ?? 1),
+      sort: Number(body?.sort ?? 0),
+      lastConnectTime: null,
+      createdAt: new Date().toISOString().slice(0, 19).replace('T', ' ')
+    })
+    return id
+  }
+  const serverMatch = path.match(/^\/api\/v1\/monitor\/server-manager\/([^/]+)$/)
+  if (serverMatch && method === 'PUT') {
+    const row = db.managedServers.find(item => item.id === serverMatch[1])
+    if (!row) throw new Error('服务器不存在')
+    Object.assign(row, {
+      name: String(body?.name ?? row.name),
+      host: String(body?.host ?? row.host),
+      port: Number(body?.port ?? row.port),
+      username: String(body?.username ?? row.username),
+      authType: Number(body?.authType ?? row.authType),
+      description: body?.description != null ? String(body.description) : row.description,
+      status: Number(body?.status ?? row.status),
+      sort: Number(body?.sort ?? row.sort)
+    })
+    if (body?.password) row.password = String(body.password)
+    if (body?.privateKey) row.privateKey = String(body.privateKey)
+    if (body?.passphrase) row.passphrase = String(body.passphrase)
+    return null
+  }
+  if (serverMatch && method === 'DELETE') {
+    db.managedServers = db.managedServers.filter(item => item.id !== serverMatch[1])
+    return null
+  }
+  if (path.startsWith('/api/v1/monitor/server-manager/test/') && method === 'POST') {
+    const id = path.split('/').pop()
+    const row = db.managedServers.find(item => item.id === id)
+    if (!row) throw new Error('服务器不存在')
+    row.lastConnectTime = new Date().toISOString().slice(0, 19).replace('T', ' ')
+    return true
+  }
+  if (path === '/api/v1/monitor/server-manager/test' && method === 'POST') {
+    return Boolean(body?.host && body?.username)
+  }
+
   if (path === '/api/v1/monitor/api-access/page' && method === 'GET') {
     let records = [...db.apiAccessRecords]
     if (query.apiPath) records = records.filter(item => item.apiPath.includes(query.apiPath))
@@ -376,10 +445,25 @@ export function handleFileExtras(method: string, url: string, init?: RequestInit
     return null
   }
   if (path === '/api/v1/files/upload' && method === 'POST') {
-    const name = String(body?.name ?? '未命名文件')
-    const size = Number(body?.size ?? 0)
-    const mimeType = String(body?.mimeType ?? 'application/octet-stream')
-    const groupId = body?.groupId ? String(body.groupId) : undefined
+    let name = '未命名文件'
+    let size = 0
+    let mimeType = 'application/octet-stream'
+    let groupId: string | undefined
+    if (typeof FormData !== 'undefined' && init?.body instanceof FormData) {
+      const file = init.body.get('file')
+      if (file instanceof File) {
+        name = file.name
+        size = file.size
+        mimeType = file.type || mimeType
+      }
+      const gid = init.body.get('groupId')
+      if (typeof gid === 'string' && gid) groupId = gid
+    } else {
+      name = String(body?.name ?? name)
+      size = Number(body?.size ?? 0)
+      mimeType = String(body?.mimeType ?? mimeType)
+      groupId = body?.groupId ? String(body.groupId) : undefined
+    }
     const id = nextId('f')
     const url = mimeType.startsWith('image/') ? `https://picsum.photos/seed/${id}/320` : (mimeType.startsWith('video/') ? '#' : '#')
     db.files.unshift({

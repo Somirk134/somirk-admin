@@ -43,7 +43,14 @@ public class NavigationMockAlignRunner implements ApplicationRunner {
             p("0190f6c4-6200-7000-8000-000000000425", "monitor:job:run", "执行定时任务", "ACTION"),
             p("0190f6c4-6200-7000-8000-000000000426", "monitor:cache:view", "缓存监控", "API"),
             p("0190f6c4-6200-7000-8000-000000000427", "monitor:server:view", "服务监控", "API"),
-            p("0190f6c4-6200-7000-8000-000000000428", "monitor:api:view", "API访问统计", "API")
+            p("0190f6c4-6200-7000-8000-000000000428", "monitor:api:view", "API访问统计", "API"),
+            p("0190f6c4-6200-7000-8000-000000000441", "monitor:server-manager:list", "服务器管理列表", "API"),
+            p("0190f6c4-6200-7000-8000-000000000442", "monitor:server-manager:add", "新增服务器", "ACTION"),
+            p("0190f6c4-6200-7000-8000-000000000443", "monitor:server-manager:edit", "编辑服务器", "ACTION"),
+            p("0190f6c4-6200-7000-8000-000000000444", "monitor:server-manager:delete", "删除服务器", "ACTION"),
+            p("0190f6c4-6200-7000-8000-000000000445", "monitor:server-manager:test", "测试服务器连接", "ACTION"),
+            p("0190f6c4-6200-7000-8000-000000000446", "monitor:server-manager:connect", "SSH终端连接", "ACTION"),
+            p("0190f6c4-6200-7000-8000-000000000447", "monitor:druid:list", "SQL监控", "API")
     );
 
     private final JdbcTemplate jdbcTemplate;
@@ -102,6 +109,8 @@ public class NavigationMockAlignRunner implements ApplicationRunner {
     }
 
     private void syncNavigation() {
+        ensureMonitorExtraMenus();
+
         Integer monitor = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM sys_navigation WHERE id = 'nav-monitor'", Integer.class);
         Integer file = jdbcTemplate.queryForObject(
@@ -137,6 +146,8 @@ public class NavigationMockAlignRunner implements ApplicationRunner {
         insert("nav-cache", "nav-monitor", "缓存监控", "/monitor/cache", "LayersOutline", "monitor:cache:view", "ROUTE", 33);
         insert("nav-server", "nav-monitor", "服务监控", "/monitor/server", "HardwareChipOutline", "monitor:server:view", "ROUTE", 34);
         insert("nav-api", "nav-monitor", "API访问统计", "/monitor/api-access", "AnalyticsOutline", "monitor:api:view", "ROUTE", 35);
+        insert("nav-server-manager", "nav-monitor", "服务器管理", "/monitor/server-manager", "ServerOutline", "monitor:server-manager:list", "ROUTE", 36);
+        insert("nav-druid", "nav-monitor", "SQL监控", "/monitor/druid", "PieChartOutline", "monitor:druid:list", "ROUTE", 37);
 
         insert("nav-file", null, "文件管理", null, "FolderOpenOutline", null, "DIR", 40);
         insert("nav-file-list", "nav-file", "文件列表", "/file/list", "DocumentsOutline", "system:file:list", "ROUTE", 41);
@@ -147,6 +158,52 @@ public class NavigationMockAlignRunner implements ApplicationRunner {
 
         insert("nav-dev", null, "开发工具", null, "HammerOutline", null, "DIR", 90);
         insert("nav-codegen", "nav-dev", "代码生成", "/tool/gen", "CodeSlashOutline", "dev:codegen:view", "ROUTE", 91);
+    }
+
+    /** 已有导航树时，补齐并修正服务器管理 / SQL 监控（含图标）。 */
+    private void ensureMonitorExtraMenus() {
+        upsertNav(
+                "nav-server-manager",
+                "nav-monitor",
+                "服务器管理",
+                "/monitor/server-manager",
+                "ServerOutline",
+                "monitor:server-manager:list",
+                "ROUTE",
+                36);
+        upsertNav(
+                "nav-druid",
+                "nav-monitor",
+                "SQL监控",
+                "/monitor/druid",
+                "PieChartOutline",
+                "monitor:druid:list",
+                "ROUTE",
+                37);
+    }
+
+    private void upsertNav(
+            String id,
+            String parentId,
+            String name,
+            String path,
+            String icon,
+            String permission,
+            String type,
+            int sort) {
+        Integer exists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM sys_navigation WHERE id = ?", Integer.class, id);
+        if (exists != null && exists > 0) {
+            jdbcTemplate.update(
+                    """
+                    UPDATE sys_navigation
+                    SET parent_id = ?, name = ?, path = ?, icon = ?, permission = ?, type = ?, sort = ?, visible = 1
+                    WHERE id = ?
+                    """,
+                    parentId, name, path, icon, permission, type, sort, id);
+            return;
+        }
+        insert(id, parentId, name, path, icon, permission, type, sort);
     }
 
     private void insert(

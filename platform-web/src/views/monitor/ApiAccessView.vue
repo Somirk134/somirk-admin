@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, h, onMounted, onUnmounted, reactive, ref } from 'vue'
 import {
   NButton,
   NCard,
@@ -14,10 +14,12 @@ import {
   NPagination,
   NSelect,
   NSpace,
+  NTooltip,
   type DataTableColumns
 } from 'naive-ui'
 import { RefreshOutline, SearchOutline } from '@vicons/ionicons5'
 import { monitorApi, type ApiAccessLog, type ApiAccessStatistics } from '@/api/monitor'
+import { shortId } from '@/utils/id'
 
 const stats = reactive<ApiAccessStatistics>({
   totalCount: 0,
@@ -59,15 +61,36 @@ const successOptions = [
 ]
 
 const columns: DataTableColumns<ApiAccessLog> = [
-  { title: 'ID', key: 'id', width: 70 },
+  {
+    title: 'ID',
+    key: 'id',
+    width: 88,
+    render: row =>
+      h(NTooltip, null, {
+        trigger: () => h('span', { class: 'mono-id' }, shortId(row.id)),
+        default: () => row.id
+      })
+  },
   { title: 'API 路径', key: 'apiPath', ellipsis: { tooltip: true }, minWidth: 200 },
   { title: '方法', key: 'method', width: 80 },
   { title: '状态码', key: 'statusCode', width: 90 },
   { title: '成功', key: 'success', width: 70, render: row => (row.success === 1 ? '是' : '否') },
   { title: '耗时(ms)', key: 'costTime', width: 90 },
-  { title: 'IP', key: 'ip', width: 120 },
-  { title: '用户ID', key: 'userId', width: 90 },
-  { title: '请求时间', key: 'startTime', width: 180 }
+  { title: 'IP', key: 'ip', width: 140, ellipsis: { tooltip: true } },
+  {
+    title: '用户ID',
+    key: 'userId',
+    width: 100,
+    ellipsis: { tooltip: true },
+    render: row =>
+      row.userId
+        ? h(NTooltip, null, {
+            trigger: () => h('span', { class: 'mono-id' }, shortId(row.userId)),
+            default: () => String(row.userId)
+          })
+        : '-'
+  },
+  { title: '请求时间', key: 'startTime', width: 170, ellipsis: { tooltip: true } }
 ]
 
 const startDate = computed(() => {

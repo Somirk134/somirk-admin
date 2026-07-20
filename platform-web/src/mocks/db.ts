@@ -86,6 +86,22 @@ export interface MockDb {
   cacheKeys: typeof seedCacheKeys
   cacheValues: typeof seedCacheValues
   serverInfo: typeof seedServerInfo
+  managedServers: Array<{
+    id: string
+    name: string
+    host: string
+    port: number
+    username: string
+    authType: number
+    password?: string
+    privateKey?: string
+    passphrase?: string
+    description?: string
+    status: number
+    sort: number
+    lastConnectTime?: string | null
+    createdAt?: string
+  }>
   apiAccessRecords: typeof seedApiAccessRecords
   fileGroups: typeof seedFileGroups
   codegenTables: typeof seedCodegenTables
@@ -129,6 +145,7 @@ export function createDb(): MockDb {
     cacheKeys: clone(seedCacheKeys),
     cacheValues: clone(seedCacheValues),
     serverInfo: clone(seedServerInfo),
+    managedServers: [],
     apiAccessRecords: clone(seedApiAccessRecords),
     fileGroups: clone(seedFileGroups),
     codegenTables: clone(seedCodegenTables),
@@ -176,5 +193,51 @@ export function dashboardStats() {
     roleCount: db.roles.length,
     menuCount: countMenus(db.navigation),
     permissionCount: ALL_PERMISSIONS.length
+  }
+}
+
+export function dashboardOverview() {
+  return {
+    stats: dashboardStats(),
+    system: {
+      siteName: 'Somirk Admin',
+      siteDescription: '个人开发者后台脚手架，集成 RBAC、系统配置、文件存储、监控日志等常用能力。',
+      frontendVersion: '0.2.0',
+      backendVersion: '0.2.0',
+      frontendFramework: 'Vue 3 + Naive UI',
+      backendFramework: 'Spring Boot 3',
+      javaVersion: '21',
+      springBootVersion: '3.5.0',
+      repositoryUrl: 'https://gitee.com/lancemorii-git/somirk-admin.git',
+      contactWechat: '15035267995',
+      copyright: '© Somirk',
+      authorName: 'Somirk',
+      authorBio: '开源作者全栈开发，专注于后台管理系统的开发与优化。',
+      authorAvatarUrl: '/author-avatar.png',
+      databaseLabel: 'MySQL 8.0',
+      cacheLabel: 'Redis'
+    },
+    changelog: [
+      {
+        version: 'v0.2.0',
+        date: '2026-07-20',
+        type: 'success',
+        changes: [
+          '全局接口加密与共享 AES 密钥',
+          '滑块验证码登录与安全配置优化',
+          '文件存储配置接入上传链路'
+        ]
+      },
+      {
+        version: 'v0.1.0',
+        date: '2026-07-01',
+        type: 'info',
+        changes: [
+          'Somirk Admin 脚手架首发',
+          '系统管理、配置分组与监控模块',
+          'Vue 3 + Spring Boot 前后端分离'
+        ]
+      }
+    ]
   }
 }

@@ -17,8 +17,10 @@ export const configGroupApi = {
   testEmail: (email: string) => api<void>('/api/v1/config-groups/test-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }),
   testSms: (phone: string) => api<void>('/api/v1/config-groups/test-sms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) }),
   recentSmsLogs: () => api<Array<{ id: string; phone: string; content: string; status: number; createTime: string }>>('/api/v1/config-groups/sms-logs/recent'),
-  generateKeys: () => api<{ publicKey: string; privateKey: string }>('/api/v1/config-groups/generate-keys', { method: 'POST' }),
-  testPayment: (type: string) => api<{ orderNo: string; qrcode: string; payUrl: string }>('/api/v1/config-groups/test-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type }) })
+  generateKeys: () => api<{ publicKey: string; privateKey: string; aesKey: string }>('/api/v1/config-groups/generate-keys', { method: 'POST' }),
+  testPayment: (type: string) => api<{ orderNo: string; qrcode: string; payUrl: string }>('/api/v1/config-groups/test-payment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type }) }),
+  queryPayment: (orderNo: string) => api<{ orderNo: string; channel: string; amountFen: number; subject: string; status: string; providerTradeNo: string }>(`/api/v1/payments/${encodeURIComponent(orderNo)}`),
+  refundPayment: (orderNo: string) => api<{ orderNo: string; channel: string; amountFen: number; subject: string; status: string; providerTradeNo: string }>(`/api/v1/payments/${encodeURIComponent(orderNo)}/refund`, { method: 'POST' })
 }
 
 export interface FileConfigItem {
@@ -82,11 +84,15 @@ export const fileApi = {
     const qs = search.toString()
     return api<{ records: FileItem[]; total: number }>(`/api/v1/files/page${qs ? `?${qs}` : ''}`)
   },
-  upload: (file: File, groupId?: string | null) => api<{ id: string; url: string }>('/api/v1/files/upload', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: file.name, size: file.size, mimeType: file.type, groupId: groupId ?? undefined })
-  }),
+  upload: (file: File, groupId?: string | null) => {
+    const form = new FormData()
+    form.append('file', file)
+    if (groupId) form.append('groupId', groupId)
+    return api<{ id: string; url: string }>('/api/v1/files/upload', {
+      method: 'POST',
+      body: form
+    })
+  },
   rename: (id: string, name: string) => api<void>(`/api/v1/files/${id}/rename`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },

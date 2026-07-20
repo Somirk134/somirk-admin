@@ -1,5 +1,6 @@
 package com.somirk.platform.core.dashboard;
 
+import com.somirk.platform.core.dashboard.model.DashboardOverviewView;
 import com.somirk.platform.core.dashboard.model.DashboardStatsView;
 import com.somirk.platform.shared.api.ApiResponse;
 import com.somirk.platform.shared.api.TraceId;
@@ -21,5 +22,11 @@ public class DashboardController {
     @PreAuthorize("isAuthenticated()")
     ApiResponse<DashboardStatsView> stats() {
         return ApiResponse.ok(dashboardService.stats(), TraceId.current());
+    }
+
+    @GetMapping("/overview")
+    @PreAuthorize("isAuthenticated()")
+    ApiResponse<DashboardOverviewView> overview() {
+        return ApiResponse.ok(dashboardService.overview(), TraceId.current());
     }
 }
