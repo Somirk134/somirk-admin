@@ -12,6 +12,7 @@ import {
   NSelect,
   NSpace,
   NTag,
+  NTooltip,
   useDialog,
   useMessage,
   type DataTableColumns
@@ -20,6 +21,7 @@ import { RefreshOutline, SearchOutline, TrashOutline } from '@vicons/ionicons5'
 import PageShell from '@/components/PageShell.vue'
 import { monitorApi, type LoginLogItem } from '@/api/monitor'
 import { usePermissionStore } from '@/stores/permission'
+import { shortId } from '@/utils/id'
 
 const message = useMessage()
 const dialog = useDialog()
@@ -36,7 +38,16 @@ const tableData = ref<LoginLogItem[]>([])
 const pagination = reactive({ page: 1, pageSize: 10, itemCount: 0 })
 
 const columns: DataTableColumns<LoginLogItem> = [
-  { title: 'ID', key: 'id', width: 90 },
+  {
+    title: 'ID',
+    key: 'id',
+    width: 88,
+    render: row =>
+      h(NTooltip, null, {
+        trigger: () => h('span', { class: 'mono-id' }, shortId(row.id)),
+        default: () => row.id
+      })
+  },
   { title: '用户名', key: 'username', width: 120 },
   { title: 'IP地址', key: 'operIp', width: 130 },
   { title: '登录地点', key: 'loginLocation', width: 120 },

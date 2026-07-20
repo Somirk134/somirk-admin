@@ -1,6 +1,7 @@
 package com.somirk.platform.core.security;
 
 import com.somirk.platform.shared.api.TraceId;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.validation.FieldError;
@@ -34,6 +35,18 @@ public class ApiExceptionHandler {
                 .orElse("请求参数无效");
         var detail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message);
         detail.setTitle("请求参数无效");
+        detail.setProperty("traceId", TraceId.current());
+        return detail;
+    }
+
+    @ExceptionHandler(DataAccessException.class)
+    ProblemDetail dataAccessFailed(DataAccessException exception) {
+        var root = exception.getMostSpecificCause();
+        var message = root.getMessage() == null || root.getMessage().isBlank()
+                ? "数据库操作失败"
+                : root.getMessage();
+        var detail = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, message);
+        detail.setTitle("数据保存失败");
         detail.setProperty("traceId", TraceId.current());
         return detail;
     }

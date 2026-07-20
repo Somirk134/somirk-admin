@@ -45,6 +45,12 @@ body.dark-theme .form-hint {
   overflow: hidden;
 }
 
+.mono-id {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
 /* 表格操作列：允许换行并保持左对齐 */
 .table-actions {
   display: flex;

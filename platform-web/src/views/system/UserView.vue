@@ -19,6 +19,7 @@ import {
   NSpace,
   NSwitch,
   NTag,
+  NTooltip,
   useDialog,
   useMessage,
   type DataTableColumns,
@@ -30,6 +31,7 @@ import { AddOutline, ChevronDownOutline, RefreshOutline, SearchOutline, TrashOut
 import PageShell from '@/components/PageShell.vue'
 import { systemApi, type SystemRole, type SystemUser, type UserStatus } from '@/api/system'
 import { usePermissionStore } from '@/stores/permission'
+import { shortId } from '@/utils/id'
 
 const message = useMessage()
 const dialog = useDialog()
@@ -88,6 +90,11 @@ function roleLabel(roleIds: string[]) {
     .map(id => roles.value.find(role => role.id === id)?.name)
     .filter(Boolean)
   return names.length ? names.join('、') : '-'
+}
+
+/** mock 用 u-1；真实 UUID 显示末段后 6 位，悬停看完整 id */
+function shortUserId(id: string) {
+  return shortId(id)
 }
 
 const filteredUsers = computed(() => {
@@ -159,7 +166,16 @@ function renderActions(row: SystemUser) {
 
 const columns: DataTableColumns<SystemUser> = [
   { type: 'selection' },
-  { title: 'ID', key: 'id', width: 72, render: row => row.id.replace('u-', '') },
+  {
+    title: 'ID',
+    key: 'id',
+    width: 88,
+    render: row =>
+      h(NTooltip, null, {
+        trigger: () => h('span', { class: 'mono-id' }, shortUserId(row.id)),
+        default: () => row.id
+      })
+  },
   { title: '用户名', key: 'username', width: 120 },
   { title: '昵称', key: 'displayName', width: 120 },
   { title: '邮箱', key: 'email', minWidth: 160, ellipsis: { tooltip: true }, render: row => row.email || '-' },
@@ -253,21 +269,25 @@ function openEdit(row: SystemUser) {
 }
 
 async function save() {
-  await formRef.value?.validate()
-  const payload = {
-    ...form.value,
-    deptId: null,
-    deptName: ''
+  try {
+    await formRef.value?.validate()
+    const payload = {
+      ...form.value,
+      deptId: null,
+      deptName: ''
+    }
+    if (editingId.value) {
+      await systemApi.updateUser(editingId.value, payload)
+      message.success('用户已更新')
+    } else {
+      await systemApi.createUser(payload)
+      message.success('用户已创建')
+    }
+    showModal.value = false
+    await load()
+  } catch (error) {
+    if (error instanceof Error && error.message) message.error(error.message)
   }
-  if (editingId.value) {
-    await systemApi.updateUser(editingId.value, payload)
-    message.success('用户已更新')
-  } else {
-    await systemApi.createUser(payload)
-    message.success('用户已创建')
-  }
-  showModal.value = false
-  await load()
 }
 
 function handleApprove(row: SystemUser) {

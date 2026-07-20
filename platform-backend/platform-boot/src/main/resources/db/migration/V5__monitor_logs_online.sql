@@ -49,20 +49,20 @@ SET @sql = IF(
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 -- 权限：日志删除 + 在线用户
-INSERT INTO sys_permission (id, code, name, type)
+INSERT IGNORE INTO sys_permission (id, code, name, type)
 VALUES ('0190f6c4-6200-7000-8000-000000000362', 'system:operlog:delete', '删除操作日志', 'ACTION'),
        ('0190f6c4-6200-7000-8000-000000000372', 'system:loginlog:delete', '删除登录日志', 'ACTION'),
        ('0190f6c4-6200-7000-8000-000000000387', 'monitor:online:list', '在线用户列表', 'API'),
        ('0190f6c4-6200-7000-8000-000000000388', 'monitor:online:kick', '强制下线', 'ACTION');
 
-INSERT INTO sys_role_permission (role_id, permission_id)
+INSERT IGNORE INTO sys_role_permission (role_id, permission_id)
 VALUES ('0190f6c4-6200-7000-8000-000000000401', '0190f6c4-6200-7000-8000-000000000362'),
        ('0190f6c4-6200-7000-8000-000000000401', '0190f6c4-6200-7000-8000-000000000372'),
        ('0190f6c4-6200-7000-8000-000000000401', '0190f6c4-6200-7000-8000-000000000387'),
        ('0190f6c4-6200-7000-8000-000000000401', '0190f6c4-6200-7000-8000-000000000388');
 
 -- 示例操作日志（监控中心 OperLogItem 契约）
-INSERT INTO sys_oper_log (id, user_id, username, module, business_type, action, request_method, request_uri,
+INSERT IGNORE INTO sys_oper_log (id, user_id, username, module, business_type, action, request_method, request_uri,
                           java_method, ip, status, error_msg, duration_ms, oper_param, json_result, created_at)
 VALUES ('0190f6c4-6200-7000-8000-000000000701', '0190f6c4-6200-7000-8000-000000000101', 'admin', '用户管理', 4,
         'GET list', 'GET', '/api/v1/system/users',
@@ -86,7 +86,7 @@ VALUES ('0190f6c4-6200-7000-8000-000000000701', '0190f6c4-6200-7000-8000-0000000
         '权限不足', 6, '{"siteName":"Somirk Studio"}', '{"code":0}', '2026-07-20 09:10:44.000');
 
 -- 示例登录日志（监控中心 LoginLogItem 契约）
-INSERT INTO sys_login_log (id, username, ip, status, message, login_location, browser, os, created_at)
+INSERT IGNORE INTO sys_login_log (id, username, ip, status, message, login_location, browser, os, created_at)
 VALUES ('0190f6c4-6200-7000-8000-000000000711', 'admin', '127.0.0.1', 'SUCCESS', '登录成功', '本地', 'Chrome 138',
         'Windows 11', '2026-07-20 09:00:00.000'),
        ('0190f6c4-6200-7000-8000-000000000712', 'demo', '192.168.1.8', 'SUCCESS', '登录成功', '云南昆明', 'Edge 138',

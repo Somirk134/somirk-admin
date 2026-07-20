@@ -18,6 +18,7 @@ import {
   NSelect,
   NSpace,
   NTag,
+  NTooltip,
   useDialog,
   useMessage,
   type DataTableColumns,
@@ -28,6 +29,7 @@ import { AddOutline, RefreshOutline, SearchOutline } from '@vicons/ionicons5'
 import { noticeApi, type NoticeChannelOption, type NoticeSendLog, type SysNotice } from '@/api/message'
 import { systemApi } from '@/api/system'
 import { usePermissionStore } from '@/stores/permission'
+import { shortId } from '@/utils/id'
 
 const message = useMessage()
 const dialog = useDialog()
@@ -39,8 +41,30 @@ const statusOptions = [{ label: '草稿', value: 0 }, { label: '已发布', valu
 
 const channelOptions = ref<NoticeChannelOption[]>([])
 const webhookExpanded = ref(false)
-const baseChannelOptions = computed(() => channelOptions.value.filter(ch => ['station', 'email'].includes(ch.code)))
-const webhookChannelOptions = computed(() => channelOptions.value.filter(ch => ['dingtalk', 'feishu', 'wechat_work'].includes(ch.code)))
+
+/** 与 mock 一致：始终展示站内信/邮件 + Webhook 子渠道；enabled 来自配置 */
+const DEFAULT_CHANNELS: NoticeChannelOption[] = [
+  { code: 'station', name: '站内信', enabled: true },
+  { code: 'email', name: '邮件', enabled: false },
+  { code: 'dingtalk', name: '钉钉', enabled: false },
+  { code: 'feishu', name: '飞书', enabled: false },
+  { code: 'wechat_work', name: '企业微信', enabled: false }
+]
+
+const mergedChannels = computed(() => {
+  const byCode = new Map(channelOptions.value.map(item => [item.code, item]))
+  return DEFAULT_CHANNELS.map(def => {
+    const remote = byCode.get(def.code)
+    return remote
+      ? { ...def, name: remote.name || def.name, enabled: remote.enabled }
+      : def
+  })
+})
+
+const baseChannelOptions = computed(() => mergedChannels.value.filter(ch => ['station', 'email'].includes(ch.code)))
+const webhookChannelOptions = computed(() =>
+  mergedChannels.value.filter(ch => ['dingtalk', 'feishu', 'wechat_work'].includes(ch.code))
+)
 
 const tableData = ref<SysNotice[]>([])
 const loading = ref(false)
@@ -49,7 +73,16 @@ const pagination = reactive({ page: 1, pageSize: 10, itemCount: 0 })
 const userOptions = ref<Array<{ label: string; value: string }>>([])
 
 const columns: DataTableColumns<SysNotice> = [
-  { title: 'ID', key: 'id', width: 80 },
+  {
+    title: 'ID',
+    key: 'id',
+    width: 88,
+    render: row =>
+      h(NTooltip, null, {
+        trigger: () => h('span', { class: 'mono-id' }, shortId(row.id)),
+        default: () => row.id ?? '-'
+      })
+  },
   { title: '标题', key: 'title', ellipsis: { tooltip: true } },
   {
     title: '类型',
@@ -189,8 +222,9 @@ async function loadData() {
 async function loadChannels() {
   try {
     channelOptions.value = await noticeApi.channels()
-  } catch {
+  } catch (error) {
     channelOptions.value = []
+    message.warning(error instanceof Error ? error.message : '推送渠道配置加载失败，已使用默认选项')
   }
 }
 
@@ -427,8 +461,13 @@ onMounted(() => {
               <NSpace>
                 <NCheckboxGroup v-model:value="formData.channels">
                   <NSpace>
-                    <NCheckbox v-for="ch in baseChannelOptions" :key="ch.code" :value="ch.code" :disabled="!ch.enabled">
-                      {{ ch.name }}{{ !ch.enabled ? '(未配置)' : '' }}
+                    <NCheckbox
+                      v-for="ch in baseChannelOptions"
+                      :key="ch.code"
+                      :value="ch.code"
+                      :disabled="ch.code !== 'station' && !ch.enabled"
+                    >
+                      {{ ch.name }}{{ ch.code !== 'station' && !ch.enabled ? '(未配置)' : '' }}
                     </NCheckbox>
                   </NSpace>
                 </NCheckboxGroup>
@@ -439,11 +478,17 @@ onMounted(() => {
               <div v-if="webhookExpanded" class="webhook-sub-options">
                 <NCheckboxGroup v-model:value="formData.channels">
                   <NSpace>
-                    <NCheckbox v-for="ch in webhookChannelOptions" :key="ch.code" :value="ch.code" :disabled="!ch.enabled">
+                    <NCheckbox
+                      v-for="ch in webhookChannelOptions"
+                      :key="ch.code"
+                      :value="ch.code"
+                      :disabled="!ch.enabled"
+                    >
                       {{ ch.name }}{{ !ch.enabled ? '(未配置)' : '' }}
                     </NCheckbox>
                   </NSpace>
                 </NCheckboxGroup>
+                <p class="field-hint">可在「系统配置」中启用邮件与 Webhook 推送。</p>
               </div>
             </NSpace>
           </div>

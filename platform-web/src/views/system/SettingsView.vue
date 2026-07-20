@@ -35,18 +35,30 @@ import { CloseOutline, ImageOutline } from '@vicons/ionicons5'
 import PageShell from '@/components/PageShell.vue'
 import FileConfigView from '@/views/system/FileConfigView.vue'
 import { configGroupApi } from '@/api/integration'
-import { createDefaultConfigs, type SettingsConfigs } from '@/utils/config-defaults'
+import { createDefaultConfigs, MOCK_CONFIG_GROUP_TABS, type SettingsConfigs } from '@/utils/config-defaults'
 import { useSiteStore } from '@/stores/site'
 
 const EMBEDDED_TABS = new Set(['fileProfiles'])
-const EXCLUDED_GROUPS = new Set(['wechatMiniProgram', 'wechatMp', 'storage'])
+
+/** 固定页签顺序：与 mock / 设计稿一致，文件配置插在短信后 */
+const SETTINGS_TABS: Array<{ groupCode: string; groupName: string }> = (() => {
+  const tabs = MOCK_CONFIG_GROUP_TABS.map(tab => ({
+    groupCode: tab.groupCode as string,
+    groupName: tab.groupName
+  }))
+  const smsIndex = tabs.findIndex(tab => tab.groupCode === 'sms')
+  const insertAt = smsIndex >= 0 ? smsIndex + 1 : tabs.length
+  tabs.splice(insertAt, 0, { groupCode: 'fileProfiles', groupName: '文件配置' })
+  return tabs
+})()
 
 const message = useMessage()
 const route = useRoute()
 const site = useSiteStore()
 
-const groups = ref<Array<{ groupCode: string; groupName: string }>>([])
+const settingsTabs = SETTINGS_TABS
 const activeTab = ref('system')
+const loadingTab = ref(false)
 const activePushTab = ref('dingtalk')
 const saving = ref(false)
 const configs = reactive(createDefaultConfigs())
@@ -146,23 +158,27 @@ function deepMergeReactive(target: Record<string, unknown>, source: Record<strin
 async function loadTab(code: string) {
   const defaults = createDefaultConfigs()
   const key = code as keyof SettingsConfigs
-  if (key in defaults) {
-    Object.assign(configs[key], structuredClone(defaults[key]))
-  }
-  const group = await configGroupApi.get(code)
-  if (group.configValue) {
-    deepMergeReactive(configs[key] as Record<string, unknown>, JSON.parse(group.configValue))
+  if (!(key in defaults)) return
+  Object.assign(configs[key], structuredClone(defaults[key]))
+  loadingTab.value = true
+  try {
+    const group = await configGroupApi.get(code)
+    if (group.configValue) {
+      deepMergeReactive(configs[key] as Record<string, unknown>, JSON.parse(group.configValue))
+    }
+  } catch (error) {
+    message.warning(error instanceof Error ? error.message : `加载「${code}」配置失败，已使用默认值`)
+  } finally {
+    loadingTab.value = false
   }
 }
 
 async function loadGroups() {
-  const all = await configGroupApi.list()
-  groups.value = all.filter(group => !EXCLUDED_GROUPS.has(group.groupCode))
   const queryTab = typeof route.query.tab === 'string' ? route.query.tab : ''
-  if (queryTab && (EMBEDDED_TABS.has(queryTab) || groups.value.some(group => group.groupCode === queryTab))) {
+  if (queryTab && settingsTabs.some(tab => tab.groupCode === queryTab)) {
     activeTab.value = queryTab
-  } else if (groups.value.length) {
-    activeTab.value = groups.value[0].groupCode
+  } else {
+    activeTab.value = 'system'
   }
   if (!EMBEDDED_TABS.has(activeTab.value)) {
     await loadTab(activeTab.value)
@@ -170,6 +186,7 @@ async function loadGroups() {
 }
 
 async function handleTabChange(code: string) {
+  activeTab.value = code
   if (!EMBEDDED_TABS.has(code)) {
     await loadTab(code)
   }
@@ -179,6 +196,7 @@ async function handleTabChange(code: string) {
 }
 
 async function handleSave() {
+  if (EMBEDDED_TABS.has(activeTab.value)) return
   saving.value = true
   try {
     const key = activeTab.value as keyof SettingsConfigs
@@ -187,18 +205,24 @@ async function handleSave() {
       site.applySystemConfig(configs.system as Record<string, unknown>)
     }
     message.success('保存成功')
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '保存失败')
   } finally {
     saving.value = false
   }
 }
 
 async function handleRefresh() {
-  await configGroupApi.refresh()
-  await site.loadFromConfig()
-  if (!EMBEDDED_TABS.has(activeTab.value)) {
-    await loadTab(activeTab.value)
+  try {
+    await configGroupApi.refresh()
+    await site.loadFromConfig()
+    if (!EMBEDDED_TABS.has(activeTab.value)) {
+      await loadTab(activeTab.value)
+    }
+    message.success('缓存刷新成功')
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '刷新失败')
   }
-  message.success('缓存刷新成功')
 }
 
 function handleEncryptChange(enabled: boolean) {
@@ -304,8 +328,11 @@ onMounted(() => {
         </NSpace>
       </div>
       <NTabs v-model:value="activeTab" type="line" animated @update:value="handleTabChange">
-        <NTabPane v-for="group in groups" :key="group.groupCode" :name="group.groupCode" :tab="group.groupName">
-          <div class="config-content">
+        <NTabPane v-for="group in settingsTabs" :key="group.groupCode" :name="group.groupCode" :tab="group.groupName">
+          <div v-if="group.groupCode === 'fileProfiles'" class="config-content">
+            <FileConfigView embedded />
+          </div>
+          <div v-else v-show="!loadingTab" class="config-content">
             <template v-if="group.groupCode === 'system'">
               <NForm :model="configs.system" label-placement="left" label-width="120">
                 <NFormItem label="站点名称">
@@ -738,9 +765,6 @@ onMounted(() => {
             </template>
           </div>
         </NTabPane>
-        <NTabPane name="fileProfiles" tab="文件存储">
-          <FileConfigView embedded />
-        </NTabPane>
       </NTabs>
     </NCard>
 
@@ -761,6 +785,12 @@ onMounted(() => {
 
 .config-header {
   margin-bottom: 16px;
+}
+
+.form-hint {
+  margin-left: 12px;
+  color: #9ca3af;
+  font-size: 13px;
 }
 
 .config-content {

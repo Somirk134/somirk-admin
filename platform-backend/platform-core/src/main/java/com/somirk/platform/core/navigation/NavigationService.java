@@ -21,7 +21,7 @@ public class NavigationService {
     public List<NavigationItem> getNavigationTree(Collection<String> permissions) {
         var aggregated = aggregator.aggregate();
         var filtered = permissionFilter.filter(aggregated, permissions);
-        return NavigationTreeBuilder.buildTree(filtered);
+        return permissionFilter.pruneEmptyDirectories(NavigationTreeBuilder.buildTree(filtered));
     }
 
     public List<NavigationItem> getNavigationRoutes(Collection<String> permissions) {

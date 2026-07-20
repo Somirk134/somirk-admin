@@ -6,6 +6,8 @@ import com.somirk.platform.core.system.support.ClientIpSupport;
 import com.somirk.platform.shared.api.TraceId;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
@@ -16,6 +18,8 @@ import java.nio.charset.StandardCharsets;
 
 @Component
 public class PlatformLoginFailureHandler implements AuthenticationFailureHandler {
+    private static final Logger log = LoggerFactory.getLogger(PlatformLoginFailureHandler.class);
+
     private final LogRecordService logRecordService;
 
     public PlatformLoginFailureHandler(LogRecordService logRecordService) {
@@ -30,14 +34,17 @@ public class PlatformLoginFailureHandler implements AuthenticationFailureHandler
         var message = resolveMessage(exception);
         var ip = ClientIpSupport.resolve(request);
         var userAgent = request.getHeader("User-Agent");
-        logRecordService.recordLogin(
-                username,
-                ip,
-                false,
-                message,
-                MonitorSupport.resolveLoginLocation(ip),
-                MonitorSupport.parseBrowser(userAgent),
-                MonitorSupport.parseOs(userAgent));
+        var browser = MonitorSupport.parseBrowser(userAgent);
+        var os = MonitorSupport.parseOs(userAgent);
+        var loginLocation = MonitorSupport.resolveLoginLocation(ip);
+
+        log.warn("登录失败 user={} ip={} reason={} traceId={}", username, ip, message, TraceId.current());
+
+        try {
+            logRecordService.recordLogin(username, ip, false, message, loginLocation, browser, os);
+        } catch (Exception ex) {
+            log.error("登录失败审计入库失败 user={} ip={}", username, ip, ex);
+        }
         writeJson(response, HttpServletResponse.SC_UNAUTHORIZED, message);
     }
 

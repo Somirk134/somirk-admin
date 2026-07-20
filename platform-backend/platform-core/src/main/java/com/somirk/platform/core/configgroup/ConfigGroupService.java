@@ -22,13 +22,29 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class ConfigGroupService {
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    /** 与前端 mock 页签顺序一致 */
+    private static final List<String> MOCK_ORDER = List.of(
+            "system", "register", "login", "password", "email", "emailTemplate", "sms",
+            "storage", "push", "thirdParty", "payment", "security");
+    private static final Map<String, Integer> ORDER_INDEX = buildOrderIndex(MOCK_ORDER);
+
+    private static Map<String, Integer> buildOrderIndex(List<String> order) {
+        var map = new HashMap<String, Integer>();
+        for (int i = 0; i < order.size(); i++) {
+            map.put(order.get(i), i);
+        }
+        return map;
+    }
 
     private final SysConfigGroupMapper configGroupMapper;
     private final SysSmsLogMapper smsLogMapper;
@@ -47,7 +63,8 @@ public class ConfigGroupService {
     }
 
     public List<ConfigGroupMetaView> list() {
-        return configGroupMapper.selectListByQuery(QueryWrapper.create().orderBy("group_code", true)).stream()
+        return configGroupMapper.selectAll().stream()
+                .sorted(Comparator.comparingInt(row -> ORDER_INDEX.getOrDefault(row.getGroupCode(), 999)))
                 .map(row -> new ConfigGroupMetaView(row.getGroupCode(), row.getGroupName()))
                 .toList();
     }

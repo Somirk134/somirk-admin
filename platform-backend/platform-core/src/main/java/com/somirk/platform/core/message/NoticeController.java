@@ -54,6 +54,12 @@ public class NoticeController {
         return ApiResponse.ok(noticeService.channels(), TraceId.current());
     }
 
+    @GetMapping("/{id}/send-logs")
+    @PreAuthorize("@permission.check('message:notice:list')")
+    ApiResponse<List<NoticeSendLogView>> sendLogs(@PathVariable UUID id) {
+        return ApiResponse.ok(noticeService.sendLogs(id), TraceId.current());
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("@permission.check('message:notice:list')")
     ApiResponse<SysNoticeView> detail(@PathVariable UUID id) {
@@ -98,12 +104,6 @@ public class NoticeController {
     ApiResponse<Void> resend(@PathVariable UUID id) {
         noticeService.resend(id);
         return ApiResponse.ok(null, TraceId.current());
-    }
-
-    @GetMapping("/{id}/send-logs")
-    @PreAuthorize("@permission.check('message:notice:list')")
-    ApiResponse<List<NoticeSendLogView>> sendLogs(@PathVariable UUID id) {
-        return ApiResponse.ok(noticeService.sendLogs(id), TraceId.current());
     }
 
     @PostMapping("/{id}/retry")

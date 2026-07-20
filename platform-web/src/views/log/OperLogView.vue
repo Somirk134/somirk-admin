@@ -17,6 +17,7 @@ import {
   NSpace,
   NTag,
   NText,
+  NTooltip,
   useDialog,
   useMessage,
   type DataTableColumns
@@ -25,6 +26,7 @@ import { RefreshOutline, SearchOutline, TrashOutline } from '@vicons/ionicons5'
 import PageShell from '@/components/PageShell.vue'
 import { monitorApi, type OperLogItem } from '@/api/monitor'
 import { usePermissionStore } from '@/stores/permission'
+import { shortId } from '@/utils/id'
 
 const message = useMessage()
 const dialog = useDialog()
@@ -46,7 +48,16 @@ const detailVisible = ref(false)
 const detailData = ref<OperLogItem | null>(null)
 
 const columns: DataTableColumns<OperLogItem> = [
-  { title: 'ID', key: 'id', width: 90 },
+  {
+    title: 'ID',
+    key: 'id',
+    width: 88,
+    render: row =>
+      h(NTooltip, null, {
+        trigger: () => h('span', { class: 'mono-id' }, shortId(row.id)),
+        default: () => row.id
+      })
+  },
   { title: '模块名称', key: 'title', width: 120 },
   { title: '业务类型', key: 'businessType', width: 90, render: row => businessTypeMap[row.businessType] ?? '其他' },
   { title: '请求方式', key: 'requestMethod', width: 90 },

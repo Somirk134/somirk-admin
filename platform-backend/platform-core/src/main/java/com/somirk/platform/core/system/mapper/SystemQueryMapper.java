@@ -6,7 +6,6 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 @Mapper
 public interface SystemQueryMapper {
@@ -25,7 +24,7 @@ public interface SystemQueryMapper {
             FROM sys_user_role ur
             WHERE ur.user_id = #{userId}
             """)
-    List<String> selectRoleIdsByUserId(@Param("userId") UUID userId);
+    List<String> selectRoleIdsByUserId(@Param("userId") String userId);
 
     @Select("""
             SELECT r.id, r.code, r.name, r.built_in AS builtIn, r.data_scope AS dataScope,
@@ -45,5 +44,5 @@ public interface SystemQueryMapper {
             WHERE rp.role_id = #{roleId}
             ORDER BY p.code
             """)
-    List<String> selectPermissionCodesByRoleId(@Param("roleId") UUID roleId);
+    List<String> selectPermissionCodesByRoleId(@Param("roleId") String roleId);
 }

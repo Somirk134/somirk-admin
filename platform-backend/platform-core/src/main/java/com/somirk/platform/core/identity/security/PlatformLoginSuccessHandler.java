@@ -8,6 +8,8 @@ import com.somirk.platform.shared.api.TraceId;
 import com.somirk.platform.shared.session.SessionAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
@@ -19,6 +21,8 @@ import java.time.Instant;
 
 @Component
 public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler {
+    private static final Logger log = LoggerFactory.getLogger(PlatformLoginSuccessHandler.class);
+
     private final LogRecordService logRecordService;
 
     public PlatformLoginSuccessHandler(LogRecordService logRecordService) {
@@ -36,7 +40,7 @@ public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler
         var browser = MonitorSupport.parseBrowser(userAgent);
         var os = MonitorSupport.parseOs(userAgent);
         var loginLocation = MonitorSupport.resolveLoginLocation(ip);
-        var loginTime = MonitorSupport.formatMonitorDateTime(java.time.Instant.now());
+        var loginTime = MonitorSupport.formatMonitorDateTime(Instant.now());
         session.setAttribute(SessionAttributes.USER_ID, principal.getUserId().toString());
         session.setAttribute(SessionAttributes.LOGIN_NAME, principal.getUsername());
         session.setAttribute(SessionAttributes.DEPT_NAME, "-");
@@ -45,7 +49,15 @@ public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler
         session.setAttribute(SessionAttributes.BROWSER, browser);
         session.setAttribute(SessionAttributes.OS, os);
         session.setAttribute(SessionAttributes.LOGIN_TIME, loginTime);
-        logRecordService.recordLogin(principal.getUsername(), ip, true, "登录成功", loginLocation, browser, os);
+
+        log.info("登录成功 user={} ip={} location={} browser={} os={} traceId={}",
+                principal.getUsername(), ip, loginLocation, browser, os, TraceId.current());
+
+        try {
+            logRecordService.recordLogin(principal.getUsername(), ip, true, "登录成功", loginLocation, browser, os);
+        } catch (Exception ex) {
+            log.error("登录审计入库失败 user={} ip={}", principal.getUsername(), ip, ex);
+        }
         writeJson(response, principal);
     }
 

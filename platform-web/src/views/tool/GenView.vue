@@ -29,6 +29,8 @@ import {
   type DataTableColumns
 } from 'naive-ui'
 import {
+  ChevronBackOutline,
+  ChevronForwardOutline,
   CloudDownloadOutline,
   CodeSlashOutline,
   CopyOutline,
@@ -118,6 +120,7 @@ const editForm = ref<GenTable | null>(null)
 const showPreviewModal = ref(false)
 const previewFiles = ref<CodegenFile[]>([])
 const previewTab = ref('')
+const previewTabsEl = ref<HTMLElement | null>(null)
 
 const showGenerateModal = ref(false)
 const generateTarget = ref<GenTable | null>(null)
@@ -313,6 +316,12 @@ const activePreviewHtml = computed(() => {
   if (!file || !isMarkdownFile(file.name, file.language)) return ''
   return renderMarkdown(file.content)
 })
+
+function scrollPreviewTabs(direction: -1 | 1) {
+  const el = previewTabsEl.value
+  if (!el) return
+  el.scrollBy({ left: direction * Math.max(160, el.clientWidth * 0.6), behavior: 'smooth' })
+}
 
 function isPreviewMarkdown(file: CodegenFile) {
   return isMarkdownFile(file.name, file.language)
@@ -753,23 +762,41 @@ onMounted(loadData)
           </NButton>
         </NSpace>
       </div>
-      <NTabs v-model:value="previewTab" type="card" class="preview-tabs">
-        <NTabPane v-for="file in previewFiles" :key="file.name" :name="file.name" :tab="file.name">
-          <div class="preview-path">{{ file.path }}</div>
-          <div
-            v-if="isPreviewMarkdown(file)"
-            class="markdown-preview"
-            v-html="file.name === previewTab ? activePreviewHtml : renderMarkdown(file.content)"
-          />
-          <NCode
-            v-else
-            :code="file.content"
-            :language="file.language || languageFromFileName(file.name)"
-            word-wrap
-            show-line-numbers
-          />
-        </NTabPane>
-      </NTabs>
+      <div class="preview-file-bar">
+        <NButton quaternary circle size="small" title="向左" @click="scrollPreviewTabs(-1)">
+          <template #icon><NIcon><ChevronBackOutline /></NIcon></template>
+        </NButton>
+        <div ref="previewTabsEl" class="preview-file-scroll">
+          <button
+            v-for="file in previewFiles"
+            :key="file.name"
+            type="button"
+            class="preview-file-chip"
+            :class="{ active: previewTab === file.name }"
+            @click="previewTab = file.name"
+          >
+            {{ file.name }}
+          </button>
+        </div>
+        <NButton quaternary circle size="small" title="向右" @click="scrollPreviewTabs(1)">
+          <template #icon><NIcon><ChevronForwardOutline /></NIcon></template>
+        </NButton>
+      </div>
+      <div v-if="activePreviewFile" class="preview-pane">
+        <div class="preview-path">{{ activePreviewFile.path }}</div>
+        <div
+          v-if="isPreviewMarkdown(activePreviewFile)"
+          class="markdown-preview"
+          v-html="activePreviewHtml"
+        />
+        <NCode
+          v-else
+          :code="activePreviewFile.content"
+          :language="activePreviewFile.language || languageFromFileName(activePreviewFile.name)"
+          word-wrap
+          show-line-numbers
+        />
+      </div>
     </NModal>
 
     <NModal v-model:show="showGenerateModal" preset="card" title="生成代码" style="width: 520px">
@@ -833,13 +860,64 @@ onMounted(loadData)
   margin-bottom: 12px;
 }
 
+.preview-file-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.preview-file-scroll {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  padding: 4px 2px;
+  scrollbar-width: thin;
+}
+
+.preview-file-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.preview-file-scroll::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 999px;
+}
+
+.preview-file-chip {
+  flex: 0 0 auto;
+  max-width: 220px;
+  padding: 6px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #4b5563;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.preview-file-chip:hover {
+  border-color: #9ca3af;
+}
+
+.preview-file-chip.active {
+  border-color: #111827;
+  background: #111827;
+  color: #fff;
+}
+
 .preview-path {
   margin-bottom: 8px;
   font-size: 12px;
   color: #6b7280;
 }
 
-.preview-tabs :deep(.n-code) {
+.preview-pane :deep(.n-code) {
   max-height: 62vh;
   overflow: auto;
 }

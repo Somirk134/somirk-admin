@@ -97,7 +97,7 @@ const columns: DataTableColumns<SystemRole> = [
   {
     title: '操作',
     key: 'actions',
-    width: 150,
+    width: 180,
     fixed: 'right',
     render: row => h(NSpace, null, {
       default: () => [
@@ -183,17 +183,21 @@ function openEdit(row: SystemRole) {
 }
 
 async function save() {
-  const permissionCodes = collectPermissions(assignableMenuTree.value, checkedMenuKeys.value)
-  const payload = { ...form.value, permissionCodes }
-  if (editingId.value) {
-    await systemApi.updateRole(editingId.value, payload)
-    message.success('角色已更新')
-  } else {
-    await systemApi.createRole(payload)
-    message.success('角色已创建')
+  try {
+    const permissionCodes = collectPermissions(assignableMenuTree.value, checkedMenuKeys.value)
+    const payload = { ...form.value, permissionCodes }
+    if (editingId.value) {
+      await systemApi.updateRole(editingId.value, payload)
+      message.success('角色已更新')
+    } else {
+      await systemApi.createRole(payload)
+      message.success('角色已创建')
+    }
+    showModal.value = false
+    await load()
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '保存失败')
   }
-  showModal.value = false
-  await load()
 }
 
 async function remove(id: string) {
@@ -203,9 +207,13 @@ async function remove(id: string) {
     positiveText: '确定',
     negativeText: '取消',
     onPositiveClick: async () => {
-      await systemApi.deleteRole(id)
-      message.success('角色已删除')
-      await load()
+      try {
+        await systemApi.deleteRole(id)
+        message.success('角色已删除')
+        await load()
+      } catch (error) {
+        message.error(error instanceof Error ? error.message : '删除失败')
+      }
     }
   })
 }

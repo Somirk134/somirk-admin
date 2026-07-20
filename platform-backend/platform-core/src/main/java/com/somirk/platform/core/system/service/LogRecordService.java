@@ -56,6 +56,7 @@ public class LogRecordService {
         row.setStatus(success ? "SUCCESS" : "FAIL");
         row.setErrorMsg(errorMsg);
         row.setDurationMs(durationMs);
+        row.setCreatedAt(Instant.now());
         operLogMapper.insert(row);
     }
 
@@ -80,6 +81,7 @@ public class LogRecordService {
         row.setOs(os);
         row.setStatus(success ? "SUCCESS" : "FAIL");
         row.setMessage(message);
+        row.setCreatedAt(Instant.now());
         loginLogMapper.insert(row);
     }
 

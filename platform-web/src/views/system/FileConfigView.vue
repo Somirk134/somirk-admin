@@ -26,7 +26,14 @@ const columns: DataTableColumns<FileConfigItem> = [
     h(NButton, { size: 'small', onClick: () => test(row.id) }, { default: () => '测试' })
   ].filter(Boolean) }) }
 ]
-async function load() { rows.value = await fileConfigApi.list() }
+async function load() {
+  try {
+    rows.value = await fileConfigApi.list()
+  } catch (error) {
+    rows.value = []
+    message.error(error instanceof Error ? error.message : '加载文件存储配置失败')
+  }
+}
 function openCreate() { editingId.value = null; form.value = { name: '', storageType: 'local', endpoint: '', bucket: '', accessKey: '', secretKey: '', region: '', domain: '', remark: '' }; showModal.value = true }
 async function save() {
   if (editingId.value) await fileConfigApi.update(editingId.value, form.value)

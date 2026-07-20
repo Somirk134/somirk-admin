@@ -111,3 +111,18 @@ export function createDefaultConfigs() {
 }
 
 export type SettingsConfigs = ReturnType<typeof createDefaultConfigs>
+
+/** 与 mock seed defaultConfigGroups 一致（不含 storage，UI 用独立「文件存储」页签） */
+export const MOCK_CONFIG_GROUP_TABS: Array<{ groupCode: keyof SettingsConfigs; groupName: string }> = [
+  { groupCode: 'system', groupName: '系统配置' },
+  { groupCode: 'register', groupName: '注册配置' },
+  { groupCode: 'login', groupName: '登录配置' },
+  { groupCode: 'password', groupName: '密码配置' },
+  { groupCode: 'email', groupName: '邮件配置' },
+  { groupCode: 'emailTemplate', groupName: '邮件模板' },
+  { groupCode: 'sms', groupName: '短信配置' },
+  { groupCode: 'push', groupName: '推送配置' },
+  { groupCode: 'thirdParty', groupName: '第三方配置' },
+  { groupCode: 'payment', groupName: '支付配置' },
+  { groupCode: 'security', groupName: '安全配置' }
+]

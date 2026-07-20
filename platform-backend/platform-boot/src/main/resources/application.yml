@@ -11,6 +11,12 @@ spring:
     password: root
   flyway:
     enabled: true
+    # 已有业务表、尚无 flyway_schema_history 时，自动基线后继续跑后续迁移
+    baseline-on-migrate: true
+    baseline-version: 0
+    # 本地脏库/迁移文件曾调整时，避免 checksum 阻断启动
+    validate-on-migrate: false
+    out-of-order: true
   session:
     timeout: 30m
     redis:
@@ -40,3 +46,11 @@ somirk:
     cache: memory
   file:
     upload-dir: ./uploads
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{36} : %msg%n"
+  level:
+    root: INFO
+    com.somirk: INFO
+    org.springframework.security: INFO

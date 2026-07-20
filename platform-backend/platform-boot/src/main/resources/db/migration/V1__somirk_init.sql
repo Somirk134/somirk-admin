@@ -1,4 +1,4 @@
-CREATE TABLE sys_dept
+CREATE TABLE IF NOT EXISTS sys_dept
 (
     id         CHAR(36)     NOT NULL PRIMARY KEY,
     parent_id  CHAR(36) NULL,
@@ -9,7 +9,7 @@ CREATE TABLE sys_dept
     CONSTRAINT fk_dept_parent FOREIGN KEY (parent_id) REFERENCES sys_dept (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_user
+CREATE TABLE IF NOT EXISTS sys_user
 (
     id            CHAR(36)     NOT NULL PRIMARY KEY,
     username      VARCHAR(64)  NOT NULL,
@@ -26,7 +26,7 @@ CREATE TABLE sys_user
     CONSTRAINT fk_user_dept FOREIGN KEY (dept_id) REFERENCES sys_dept (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_role
+CREATE TABLE IF NOT EXISTS sys_role
 (
     id         CHAR(36)     NOT NULL PRIMARY KEY,
     code       VARCHAR(64)  NOT NULL,
@@ -36,7 +36,7 @@ CREATE TABLE sys_role
     UNIQUE KEY uk_role_code (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_permission
+CREATE TABLE IF NOT EXISTS sys_permission
 (
     id         CHAR(36)     NOT NULL PRIMARY KEY,
     code       VARCHAR(128) NOT NULL,
@@ -46,7 +46,7 @@ CREATE TABLE sys_permission
     UNIQUE KEY uk_permission_code (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_role_permission
+CREATE TABLE IF NOT EXISTS sys_role_permission
 (
     role_id       CHAR(36) NOT NULL,
     permission_id CHAR(36) NOT NULL,
@@ -55,7 +55,7 @@ CREATE TABLE sys_role_permission
     CONSTRAINT fk_rp_permission FOREIGN KEY (permission_id) REFERENCES sys_permission (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_user_role
+CREATE TABLE IF NOT EXISTS sys_user_role
 (
     user_id CHAR(36) NOT NULL,
     role_id CHAR(36) NOT NULL,
@@ -64,7 +64,7 @@ CREATE TABLE sys_user_role
     CONSTRAINT fk_ur_role FOREIGN KEY (role_id) REFERENCES sys_role (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_navigation
+CREATE TABLE IF NOT EXISTS sys_navigation
 (
     id         VARCHAR(128) NOT NULL PRIMARY KEY,
     parent_id  VARCHAR(128) NULL,
@@ -79,7 +79,7 @@ CREATE TABLE sys_navigation
     CONSTRAINT fk_nav_parent FOREIGN KEY (parent_id) REFERENCES sys_navigation (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_dict_type
+CREATE TABLE IF NOT EXISTS sys_dict_type
 (
     id         CHAR(36)     NOT NULL PRIMARY KEY,
     code       VARCHAR(64)  NOT NULL,
@@ -90,7 +90,7 @@ CREATE TABLE sys_dict_type
     UNIQUE KEY uk_dict_type_code (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_dict_data
+CREATE TABLE IF NOT EXISTS sys_dict_data
 (
     id         CHAR(36)     NOT NULL PRIMARY KEY,
     type_code  VARCHAR(64)  NOT NULL,
@@ -104,7 +104,7 @@ CREATE TABLE sys_dict_data
     CONSTRAINT fk_dict_data_type FOREIGN KEY (type_code) REFERENCES sys_dict_type (code) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_config
+CREATE TABLE IF NOT EXISTS sys_config
 (
     id           CHAR(36)     NOT NULL PRIMARY KEY,
     config_key   VARCHAR(128) NOT NULL,
@@ -115,7 +115,7 @@ CREATE TABLE sys_config
     UNIQUE KEY uk_config_key (config_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_oper_log
+CREATE TABLE IF NOT EXISTS sys_oper_log
 (
     id             CHAR(36)     NOT NULL PRIMARY KEY,
     user_id        CHAR(36) NULL,
@@ -131,7 +131,7 @@ CREATE TABLE sys_oper_log
     created_at     DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_login_log
+CREATE TABLE IF NOT EXISTS sys_login_log
 (
     id         CHAR(36)    NOT NULL PRIMARY KEY,
     username   VARCHAR(64) NOT NULL,
@@ -141,25 +141,55 @@ CREATE TABLE sys_login_log
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE INDEX idx_user_role_user ON sys_user_role (user_id);
-CREATE INDEX idx_navigation_parent ON sys_navigation (parent_id);
-CREATE INDEX idx_navigation_sort ON sys_navigation (sort);
-CREATE INDEX idx_oper_log_created ON sys_oper_log (created_at DESC);
-CREATE INDEX idx_login_log_created ON sys_login_log (created_at DESC);
+-- 索引幂等创建（表已存在时 CREATE INDEX 会因重名失败）
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_user_role' AND INDEX_NAME = 'idx_user_role_user') = 0,
+    'CREATE INDEX idx_user_role_user ON sys_user_role (user_id)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-INSERT INTO sys_dept (id, parent_id, name, sort)
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_navigation' AND INDEX_NAME = 'idx_navigation_parent') = 0,
+    'CREATE INDEX idx_navigation_parent ON sys_navigation (parent_id)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_navigation' AND INDEX_NAME = 'idx_navigation_sort') = 0,
+    'CREATE INDEX idx_navigation_sort ON sys_navigation (sort)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_oper_log' AND INDEX_NAME = 'idx_oper_log_created') = 0,
+    'CREATE INDEX idx_oper_log_created ON sys_oper_log (created_at DESC)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_login_log' AND INDEX_NAME = 'idx_login_log_created') = 0,
+    'CREATE INDEX idx_login_log_created ON sys_login_log (created_at DESC)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+INSERT IGNORE INTO sys_dept (id, parent_id, name, sort)
 VALUES ('0190f6c4-6200-7000-8000-000000000501', NULL, 'Somirk 科技', 1),
        ('0190f6c4-6200-7000-8000-000000000502', '0190f6c4-6200-7000-8000-000000000501', '研发中心', 1);
 
-INSERT INTO sys_user (id, username, password_hash, display_name, email, status, dept_id)
+INSERT IGNORE INTO sys_user (id, username, password_hash, display_name, email, status, dept_id)
 VALUES ('0190f6c4-6200-7000-8000-000000000101', 'admin',
         '{bcrypt}$2b$10$2T0SmI.TXZd7QA44SU0XAOVM4msfhmgeVFWFFSLC88DZmec4jQXPG', '管理员', 'admin@somirk.dev', 'ACTIVE',
         '0190f6c4-6200-7000-8000-000000000501');
 
-INSERT INTO sys_role (id, code, name, built_in)
+INSERT IGNORE INTO sys_role (id, code, name, built_in)
 VALUES ('0190f6c4-6200-7000-8000-000000000401', 'admin', '超级管理员', 1);
 
-INSERT INTO sys_permission (id, code, name, type)
+INSERT IGNORE INTO sys_permission (id, code, name, type)
 VALUES ('0190f6c4-6200-7000-8000-000000000201', 'dashboard:view', '控制台', 'MENU'),
        ('0190f6c4-6200-7000-8000-000000000301', 'system:user:list', '用户列表', 'API'),
        ('0190f6c4-6200-7000-8000-000000000302', 'system:user:add', '新增用户', 'ACTION'),
@@ -188,14 +218,14 @@ VALUES ('0190f6c4-6200-7000-8000-000000000201', 'dashboard:view', '控制台', '
        ('0190f6c4-6200-7000-8000-000000000361', 'system:operlog:list', '操作日志', 'API'),
        ('0190f6c4-6200-7000-8000-000000000371', 'system:loginlog:list', '登录日志', 'API');
 
-INSERT INTO sys_role_permission (role_id, permission_id)
+INSERT IGNORE INTO sys_role_permission (role_id, permission_id)
 SELECT '0190f6c4-6200-7000-8000-000000000401', id
 FROM sys_permission;
 
-INSERT INTO sys_user_role (user_id, role_id)
+INSERT IGNORE INTO sys_user_role (user_id, role_id)
 VALUES ('0190f6c4-6200-7000-8000-000000000101', '0190f6c4-6200-7000-8000-000000000401');
 
-INSERT INTO sys_navigation (id, parent_id, name, path, icon, permission, type, sort, visible)
+INSERT IGNORE INTO sys_navigation (id, parent_id, name, path, icon, permission, type, sort, visible)
 VALUES ('dashboard', NULL, '控制台', '/', 'dashboard', 'dashboard:view', 'ROUTE', 10, 1),
        ('system', NULL, '系统管理', NULL, 'settings', NULL, 'DIR', 100, 1),
        ('system-user', 'system', '用户管理', '/system/user', 'user', 'system:user:list', 'ROUTE', 110, 1),
@@ -208,16 +238,16 @@ VALUES ('dashboard', NULL, '控制台', '/', 'dashboard', 'dashboard:view', 'ROU
        ('system-operlog', 'system', '操作日志', '/system/oper-log', 'document', 'system:operlog:list', 'ROUTE', 170, 1),
        ('system-loginlog', 'system', '登录日志', '/system/login-log', 'login', 'system:loginlog:list', 'ROUTE', 180, 1);
 
-INSERT INTO sys_dict_type (id, code, name, remark)
+INSERT IGNORE INTO sys_dict_type (id, code, name, remark)
 VALUES ('0190f6c4-6200-7000-8000-000000000601', 'sys_user_status', '用户状态', '启用/停用'),
        ('0190f6c4-6200-7000-8000-000000000602', 'sys_normal_disable', '通用状态', '正常/停用');
 
-INSERT INTO sys_dict_data (id, type_code, label, value, sort)
+INSERT IGNORE INTO sys_dict_data (id, type_code, label, value, sort)
 VALUES ('0190f6c4-6200-7000-8000-000000000611', 'sys_user_status', '正常', 'ACTIVE', 1),
        ('0190f6c4-6200-7000-8000-000000000612', 'sys_user_status', '停用', 'DISABLED', 2),
        ('0190f6c4-6200-7000-8000-000000000613', 'sys_normal_disable', '正常', 'ACTIVE', 1),
        ('0190f6c4-6200-7000-8000-000000000614', 'sys_normal_disable', '停用', 'DISABLED', 2);
 
-INSERT INTO sys_config (id, config_key, config_value, name, remark)
+INSERT IGNORE INTO sys_config (id, config_key, config_value, name, remark)
 VALUES ('0190f6c4-6200-7000-8000-000000000621', 'sys.site.name', 'Somirk Admin', '站点名称', '登录页标题'),
        ('0190f6c4-6200-7000-8000-000000000622', 'sys.user.initPassword', 'Somirk@2026', '初始密码', '新建用户默认密码');

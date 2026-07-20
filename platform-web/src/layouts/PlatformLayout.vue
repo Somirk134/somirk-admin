@@ -158,6 +158,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
         :collapsed-width="64"
         :collapsed-icon-size="22"
         :options="menuOptions"
+        default-expand-all
         @update:value="handleMenuUpdate"
       />
     </NLayoutSider>

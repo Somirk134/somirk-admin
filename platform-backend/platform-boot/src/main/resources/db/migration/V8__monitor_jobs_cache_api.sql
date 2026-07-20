@@ -1,6 +1,6 @@
 -- Monitor: 定时任务 / API 访问（缓存与服务监控为运行时采集，无持久表）
 
-CREATE TABLE sys_job
+CREATE TABLE IF NOT EXISTS sys_job
 (
     id              CHAR(36)     NOT NULL PRIMARY KEY,
     job_name        VARCHAR(128) NOT NULL,
@@ -14,7 +14,7 @@ CREATE TABLE sys_job
     created_at      DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_job_log
+CREATE TABLE IF NOT EXISTS sys_job_log
 (
     id             CHAR(36)     NOT NULL PRIMARY KEY,
     job_name       VARCHAR(128) NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE sys_job_log
     stop_time      DATETIME(3)  NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sys_api_access_log
+CREATE TABLE IF NOT EXISTS sys_api_access_log
 (
     id          CHAR(36)     NOT NULL PRIMARY KEY,
     api_path    VARCHAR(512) NOT NULL,
@@ -41,14 +41,43 @@ CREATE TABLE sys_api_access_log
     end_time    DATETIME(3)  NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE INDEX idx_sys_job_name ON sys_job (job_name);
-CREATE INDEX idx_sys_job_group_status ON sys_job (job_group, status);
-CREATE INDEX idx_sys_job_log_name ON sys_job_log (job_name, start_time DESC);
-CREATE INDEX idx_sys_job_log_status ON sys_job_log (status, start_time DESC);
-CREATE INDEX idx_api_access_path ON sys_api_access_log (api_path, start_time DESC);
-CREATE INDEX idx_api_access_time ON sys_api_access_log (start_time DESC);
-
-INSERT INTO sys_permission (id, code, name, type)
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_job' AND INDEX_NAME = 'idx_sys_job_name') = 0,
+    'CREATE INDEX idx_sys_job_name ON sys_job (job_name)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_job' AND INDEX_NAME = 'idx_sys_job_group_status') = 0,
+    'CREATE INDEX idx_sys_job_group_status ON sys_job (job_group, status)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_job_log' AND INDEX_NAME = 'idx_sys_job_log_name') = 0,
+    'CREATE INDEX idx_sys_job_log_name ON sys_job_log (job_name, start_time DESC)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_job_log' AND INDEX_NAME = 'idx_sys_job_log_status') = 0,
+    'CREATE INDEX idx_sys_job_log_status ON sys_job_log (status, start_time DESC)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_api_access_log' AND INDEX_NAME = 'idx_api_access_path') = 0,
+    'CREATE INDEX idx_api_access_path ON sys_api_access_log (api_path, start_time DESC)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_api_access_log' AND INDEX_NAME = 'idx_api_access_time') = 0,
+    'CREATE INDEX idx_api_access_time ON sys_api_access_log (start_time DESC)',
+    'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+INSERT IGNORE INTO sys_permission (id, code, name, type)
 VALUES ('0190f6c4-6200-7000-8000-000000000421', 'monitor:job:list', '定时任务列表', 'API'),
        ('0190f6c4-6200-7000-8000-000000000422', 'monitor:job:add', '新增定时任务', 'ACTION'),
        ('0190f6c4-6200-7000-8000-000000000423', 'monitor:job:edit', '编辑定时任务', 'ACTION'),
@@ -58,7 +87,7 @@ VALUES ('0190f6c4-6200-7000-8000-000000000421', 'monitor:job:list', '定时任�
        ('0190f6c4-6200-7000-8000-000000000427', 'monitor:server:view', '服务监控', 'API'),
        ('0190f6c4-6200-7000-8000-000000000428', 'monitor:api:view', 'API访问统计', 'API');
 
-INSERT INTO sys_role_permission (role_id, permission_id)
+INSERT IGNORE INTO sys_role_permission (role_id, permission_id)
 VALUES ('0190f6c4-6200-7000-8000-000000000401', '0190f6c4-6200-7000-8000-000000000421'),
        ('0190f6c4-6200-7000-8000-000000000401', '0190f6c4-6200-7000-8000-000000000422'),
        ('0190f6c4-6200-7000-8000-000000000401', '0190f6c4-6200-7000-8000-000000000423'),
@@ -68,14 +97,14 @@ VALUES ('0190f6c4-6200-7000-8000-000000000401', '0190f6c4-6200-7000-8000-0000000
        ('0190f6c4-6200-7000-8000-000000000401', '0190f6c4-6200-7000-8000-000000000427'),
        ('0190f6c4-6200-7000-8000-000000000401', '0190f6c4-6200-7000-8000-000000000428');
 
-INSERT INTO sys_navigation (id, parent_id, name, path, icon, permission, type, sort, visible)
+INSERT IGNORE INTO sys_navigation (id, parent_id, name, path, icon, permission, type, sort, visible)
 VALUES ('monitor', NULL, '监控中心', NULL, 'PulseOutline', NULL, 'DIR', 30, 1),
        ('monitor-job', 'monitor', '定时任务', '/monitor/job', 'TimerOutline', 'monitor:job:list', 'ROUTE', 32, 1),
        ('monitor-cache', 'monitor', '缓存监控', '/monitor/cache', 'LayersOutline', 'monitor:cache:view', 'ROUTE', 33, 1),
        ('monitor-server', 'monitor', '服务监控', '/monitor/server', 'HardwareChipOutline', 'monitor:server:view', 'ROUTE', 34, 1),
        ('monitor-api', 'monitor', 'API访问统计', '/monitor/api-access', 'AnalyticsOutline', 'monitor:api:view', 'ROUTE', 35, 1);
 
-INSERT INTO sys_job (id, job_name, job_group, invoke_target, cron_expression, misfire_policy, concurrent, status, remark, created_at)
+INSERT IGNORE INTO sys_job (id, job_name, job_group, invoke_target, cron_expression, misfire_policy, concurrent, status, remark, created_at)
 VALUES ('0190f6c4-6200-7000-8000-000000000801', '清理临时文件', 'DEFAULT', 'cleanupTask.run()', '0 0 2 * * ?', 3, 1, 1,
         '每日凌晨清理临时目录', '2026-07-01 10:00:00.000'),
        ('0190f6c4-6200-7000-8000-000000000802', '同步站点配置', 'DEFAULT', 'siteConfigTask.refresh()', '0 */30 * * * ?', 3, 1, 1,
@@ -83,7 +112,7 @@ VALUES ('0190f6c4-6200-7000-8000-000000000801', '清理临时文件', 'DEFAULT',
        ('0190f6c4-6200-7000-8000-000000000803', '清理操作日志', 'SYSTEM', 'logCleanupTask.cleanOperLog()', '0 0 3 * * ?', 2, 1, 0,
         '保留近 90 天操作日志', '2026-07-05 14:20:00.000');
 
-INSERT INTO sys_job_log (id, job_name, job_group, invoke_target, job_message, status, exception_info, start_time, stop_time)
+INSERT IGNORE INTO sys_job_log (id, job_name, job_group, invoke_target, job_message, status, exception_info, start_time, stop_time)
 VALUES ('0190f6c4-6200-7000-8000-000000000811', '清理临时文件', 'DEFAULT', 'cleanupTask.run()', '执行成功', 0, '',
         '2026-07-20 02:00:01.000', '2026-07-20 02:00:03.000'),
        ('0190f6c4-6200-7000-8000-000000000812', '同步站点配置', 'DEFAULT', 'siteConfigTask.refresh()', '执行成功', 0, '',
@@ -101,7 +130,7 @@ VALUES ('0190f6c4-6200-7000-8000-000000000811', '清理临时文件', 'DEFAULT',
        ('0190f6c4-6200-7000-8000-000000000818', '同步站点配置', 'DEFAULT', 'siteConfigTask.refresh()', '执行成功', 0, '',
         '2026-07-18 12:00:00.000', '2026-07-18 12:00:02.000');
 
-INSERT INTO sys_api_access_log (id, api_path, method, status_code, success, cost_time, ip, user_id, start_time, end_time)
+INSERT IGNORE INTO sys_api_access_log (id, api_path, method, status_code, success, cost_time, ip, user_id, start_time, end_time)
 VALUES ('0190f6c4-6200-7000-8000-000000000901', '/api/v1/system/users', 'GET', 200, 1, 20, '127.0.0.1', 1, '2026-07-14 08:00:00.000', '2026-07-14 08:00:00.020'),
        ('0190f6c4-6200-7000-8000-000000000902', '/api/v1/monitor/online', 'POST', 200, 1, 33, '192.168.1.8', 2, '2026-07-15 09:07:00.000', '2026-07-15 09:07:00.033'),
        ('0190f6c4-6200-7000-8000-000000000903', '/api/v1/files', 'PUT', 200, 1, 46, '127.0.0.1', 3, '2026-07-16 10:14:00.000', '2026-07-16 10:14:00.046'),

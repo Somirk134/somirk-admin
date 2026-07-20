@@ -74,6 +74,9 @@ public class AuthService {
         if (roles.isEmpty()) {
             return;
         }
-        jdbcTemplate.update("INSERT INTO sys_user_role(user_id, role_id) VALUES (?, ?)", userId, roles.get(0));
+        jdbcTemplate.update(
+                "INSERT INTO sys_user_role(user_id, role_id) VALUES (?, ?)",
+                userId.toString(),
+                roles.get(0).toString());
     }
 }

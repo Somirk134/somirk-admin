@@ -1,4 +1,4 @@
-CREATE TABLE gen_table
+CREATE TABLE IF NOT EXISTS gen_table
 (
     id             CHAR(36)     NOT NULL PRIMARY KEY,
     table_name     VARCHAR(128) NOT NULL,
@@ -20,7 +20,7 @@ CREATE TABLE gen_table
     UNIQUE KEY uk_gen_table_name (table_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE gen_column
+CREATE TABLE IF NOT EXISTS gen_column
 (
     id             CHAR(36)     NOT NULL PRIMARY KEY,
     table_id       CHAR(36)     NOT NULL,
@@ -44,7 +44,7 @@ CREATE TABLE gen_column
     KEY idx_gen_column_table (table_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO sys_permission (id, code, name, type)
+INSERT IGNORE INTO sys_permission (id, code, name, type)
 VALUES ('0190f6c4-6200-7000-8000-000000000431', 'dev:codegen:view', '代码生成查看', 'MENU'),
        ('0190f6c4-6200-7000-8000-000000000432', 'dev:codegen:import', '代码生成导入', 'ACTION'),
        ('0190f6c4-6200-7000-8000-000000000433', 'dev:codegen:edit', '代码生成编辑', 'ACTION'),
@@ -52,7 +52,7 @@ VALUES ('0190f6c4-6200-7000-8000-000000000431', 'dev:codegen:view', '代码生�
        ('0190f6c4-6200-7000-8000-000000000435', 'dev:codegen:preview', '代码生成预览', 'ACTION'),
        ('0190f6c4-6200-7000-8000-000000000436', 'dev:codegen:generate', '代码生成执行', 'ACTION');
 
-INSERT INTO sys_role_permission (role_id, permission_id)
+INSERT IGNORE INTO sys_role_permission (role_id, permission_id)
 SELECT '0190f6c4-6200-7000-8000-000000000401', id
 FROM sys_permission
 WHERE code LIKE 'dev:codegen:%';

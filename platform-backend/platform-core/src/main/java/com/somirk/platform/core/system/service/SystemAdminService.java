@@ -71,7 +71,7 @@ public class SystemAdminService {
             var deptId = get(row, "deptId");
             map.put("deptId", deptId == null ? null : asUuid(deptId).toString());
             map.put("deptName", asString(get(row, "deptName")));
-            map.put("roleIds", queryMapper.selectRoleIdsByUserId(userId));
+            map.put("roleIds", queryMapper.selectRoleIdsByUserId(userId.toString()));
             map.put("createdAt", formatDateTime(get(row, "createdAt")));
             return (Map<String, Object>) map;
         }).toList();
@@ -95,7 +95,10 @@ public class SystemAdminService {
         user.setStatus(request.status() == null ? "ACTIVE" : request.status());
         user.setQuit(false);
         userMapper.insert(user);
-        jdbcTemplate.update("UPDATE sys_user SET dept_id = ? WHERE id = ?", request.deptId(), userId);
+        jdbcTemplate.update(
+                "UPDATE sys_user SET dept_id = ? WHERE id = ?",
+                asJdbcId(request.deptId()),
+                asJdbcId(userId));
         assignRoles(userId, request.roleIds());
         return userId;
     }
@@ -116,7 +119,10 @@ public class SystemAdminService {
             user.setPasswordHash(passwordEncoder.encode(request.password()));
         }
         userMapper.update(user);
-        jdbcTemplate.update("UPDATE sys_user SET dept_id = ? WHERE id = ?", request.deptId(), userId);
+        jdbcTemplate.update(
+                "UPDATE sys_user SET dept_id = ? WHERE id = ?",
+                asJdbcId(request.deptId()),
+                asJdbcId(userId));
         assignRoles(userId, request.roleIds());
     }
 
@@ -126,7 +132,7 @@ public class SystemAdminService {
         if ("admin".equals(user.getUsername())) {
             throw new IllegalArgumentException("不能删除超级管理员账号");
         }
-        jdbcTemplate.update("DELETE FROM sys_user_role WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM sys_user_role WHERE user_id = ?", asJdbcId(userId));
         userMapper.deleteById(userId);
     }
 
@@ -176,7 +182,7 @@ public class SystemAdminService {
             map.put("name", asString(get(row, "name")));
             map.put("builtIn", toBoolean(get(row, "builtIn")));
             map.put("memberCount", asInt(get(row, "memberCount"), 0));
-            map.put("permissionCodes", queryMapper.selectPermissionCodesByRoleId(roleId));
+            map.put("permissionCodes", queryMapper.selectPermissionCodesByRoleId(roleId.toString()));
             map.put("dataScope", asString(get(row, "dataScope"), "ALL"));
             map.put("sort", asInt(get(row, "sort"), 0));
             map.put("status", asString(get(row, "status"), "ACTIVE"));
@@ -198,7 +204,7 @@ public class SystemAdminService {
                         INSERT INTO sys_role(id, code, name, built_in, data_scope, sort, status, remark)
                         VALUES (?, ?, ?, FALSE, ?, ?, ?, ?)
                         """,
-                roleId,
+                asJdbcId(roleId),
                 request.code(),
                 request.name(),
                 request.dataScope() == null || request.dataScope().isBlank() ? "ALL" : request.dataScope(),
@@ -223,13 +229,26 @@ public class SystemAdminService {
                 request.sort() == null ? 0 : request.sort(),
                 request.status() == null || request.status().isBlank() ? "ACTIVE" : request.status(),
                 request.remark(),
-                roleId);
+                asJdbcId(roleId));
         saveRolePermissions(roleId, request.permissionCodes());
     }
 
     @Transactional
     public void deleteRole(UUID roleId) {
-        jdbcTemplate.update("DELETE FROM sys_role WHERE id = ? AND built_in = FALSE", roleId);
+        Integer builtIn = jdbcTemplate.queryForObject(
+                "SELECT built_in FROM sys_role WHERE id = ?", Integer.class, asJdbcId(roleId));
+        if (builtIn == null) {
+            throw new IllegalArgumentException("角色不存在");
+        }
+        if (builtIn != 0) {
+            throw new IllegalArgumentException("内置角色不能删除");
+        }
+        jdbcTemplate.update("DELETE FROM sys_role_permission WHERE role_id = ?", asJdbcId(roleId));
+        jdbcTemplate.update("DELETE FROM sys_user_role WHERE role_id = ?", asJdbcId(roleId));
+        int deleted = jdbcTemplate.update("DELETE FROM sys_role WHERE id = ? AND built_in = 0", asJdbcId(roleId));
+        if (deleted == 0) {
+            throw new IllegalArgumentException("角色删除失败");
+        }
     }
 
     public List<NavigationItem> listMenus() {
@@ -313,23 +332,37 @@ public class SystemAdminService {
     }
 
     private void assignRoles(UUID userId, List<UUID> roleIds) {
-        jdbcTemplate.update("DELETE FROM sys_user_role WHERE user_id = ?", userId);
+        jdbcTemplate.update("DELETE FROM sys_user_role WHERE user_id = ?", asJdbcId(userId));
         if (roleIds == null) {
             return;
         }
         for (var roleId : roleIds) {
-            jdbcTemplate.update("INSERT INTO sys_user_role(user_id, role_id) VALUES (?, ?)", userId, roleId);
+            jdbcTemplate.update(
+                    "INSERT INTO sys_user_role(user_id, role_id) VALUES (?, ?)",
+                    asJdbcId(userId),
+                    asJdbcId(roleId));
         }
     }
 
     private void saveRolePermissions(UUID roleId, List<String> permissionCodes) {
-        jdbcTemplate.update("DELETE FROM sys_role_permission WHERE role_id = ?", roleId);
+        jdbcTemplate.update("DELETE FROM sys_role_permission WHERE role_id = ?", asJdbcId(roleId));
+        if (permissionCodes == null) {
+            return;
+        }
         for (var code : permissionCodes) {
+            if (code == null || code.isBlank()) {
+                continue;
+            }
             jdbcTemplate.update("""
                     INSERT INTO sys_role_permission(role_id, permission_id)
                     SELECT ?, id FROM sys_permission WHERE code = ?
-                    """, roleId, code);
+                    """, asJdbcId(roleId), code);
         }
+    }
+
+    /** MySQL CHAR(36) 需要字符串；直接传 UUID 会被当成 Java 序列化二进制写入。 */
+    private static String asJdbcId(UUID id) {
+        return id == null ? null : id.toString();
     }
 
     private Object get(Map<String, Object> row, String key) {

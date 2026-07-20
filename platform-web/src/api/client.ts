@@ -54,6 +54,7 @@ export async function logout() {
 }
 
 export async function login(username: string, password: string) {
+  csrf = null
   const token = await ensureCsrf()
   const body = new URLSearchParams({ username, password })
   const response = await fetch('/api/v1/auth/login', {
@@ -65,6 +66,7 @@ export async function login(username: string, password: string) {
       : { 'Content-Type': 'application/x-www-form-urlencoded' }
   })
   if (!response.ok) {
+    csrf = null
     const problem = await response.json().catch(() => ({ detail: '用户名或密码错误' }))
     throw new Error(problem.detail ?? '用户名或密码错误')
   }
