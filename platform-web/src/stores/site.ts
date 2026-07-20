@@ -1,6 +1,19 @@
 ﻿import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { configGroupApi } from '@/api/integration'
+import { api } from '@/api/client'
+
+export interface SiteBranding {
+  siteName: string
+  siteDescription: string
+  siteLogo: string
+  copyright: string
+  icp: string
+  watermarkEnabled: boolean
+  watermarkType: string
+  watermarkCustomText: string
+  watermarkOpacity: number
+  disableDevtool: boolean
+}
 
 export const useSiteStore = defineStore('site', () => {
   const siteName = ref('Somirk Admin')
@@ -12,35 +25,79 @@ export const useSiteStore = defineStore('site', () => {
   const watermarkType = ref('username')
   const watermarkCustomText = ref('')
   const watermarkOpacity = ref(0.1)
+  const disableDevtool = ref(false)
+  let loaded = false
+  let cleanupDevtool: (() => void) | null = null
 
-  async function loadFromConfig() {
-    try {
-      const group = await configGroupApi.get('system')
-      const value = JSON.parse(group.configValue)
-      siteName.value = value.siteName || siteName.value
-      siteDescription.value = value.siteDescription || siteDescription.value
-      siteLogo.value = value.siteLogo || ''
-      copyright.value = value.copyright || copyright.value
-      icp.value = value.icp || ''
-      watermarkEnabled.value = !!value.watermarkEnabled
-      watermarkType.value = value.watermarkType || 'username'
-      watermarkCustomText.value = value.watermarkCustomText || ''
-      watermarkOpacity.value = value.watermarkOpacity ?? 0.1
-    } catch {
-      // ignore in mock bootstrap
-    }
+  function applyBranding(value: Partial<SiteBranding>) {
+    if (value.siteName) siteName.value = String(value.siteName)
+    if (value.siteDescription != null) siteDescription.value = String(value.siteDescription)
+    if (value.siteLogo != null) siteLogo.value = String(value.siteLogo)
+    if (value.copyright != null) copyright.value = String(value.copyright)
+    if (value.icp != null) icp.value = String(value.icp)
+    if (value.watermarkEnabled != null) watermarkEnabled.value = !!value.watermarkEnabled
+    if (value.watermarkType) watermarkType.value = String(value.watermarkType)
+    if (value.watermarkCustomText != null) watermarkCustomText.value = String(value.watermarkCustomText)
+    if (value.watermarkOpacity != null) watermarkOpacity.value = Number(value.watermarkOpacity)
+    if (value.disableDevtool != null) disableDevtool.value = !!value.disableDevtool
+    syncDocumentTitle()
+    applyDevtoolGuard()
   }
 
   function applySystemConfig(value: Record<string, unknown>) {
-    siteName.value = String(value.siteName || siteName.value)
-    siteDescription.value = String(value.siteDescription || siteDescription.value)
-    siteLogo.value = String(value.siteLogo || '')
-    copyright.value = String(value.copyright || copyright.value)
-    icp.value = String(value.icp || '')
-    watermarkEnabled.value = !!value.watermarkEnabled
-    watermarkType.value = String(value.watermarkType || 'username')
-    watermarkCustomText.value = String(value.watermarkCustomText || '')
-    watermarkOpacity.value = Number(value.watermarkOpacity ?? 0.1)
+    applyBranding({
+      siteName: String(value.siteName || siteName.value),
+      siteDescription: String(value.siteDescription ?? siteDescription.value),
+      siteLogo: String(value.siteLogo ?? ''),
+      copyright: String(value.copyright ?? copyright.value),
+      icp: String(value.icp ?? ''),
+      watermarkEnabled: !!value.watermarkEnabled,
+      watermarkType: String(value.watermarkType || 'username'),
+      watermarkCustomText: String(value.watermarkCustomText ?? ''),
+      watermarkOpacity: Number(value.watermarkOpacity ?? 0.1)
+    })
+  }
+
+  function syncDocumentTitle() {
+    const current = document.title
+    const page = current.includes(' - ') ? current.split(' - ')[0] : ''
+    document.title = page && page !== siteName.value ? `${page} - ${siteName.value}` : siteName.value
+  }
+
+  function applyDevtoolGuard() {
+    cleanupDevtool?.()
+    cleanupDevtool = null
+    if (!disableDevtool.value) return
+
+    const blockContext = (event: Event) => event.preventDefault()
+    const blockKeys = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase()
+      if (
+        event.key === 'F12' ||
+        (event.ctrlKey && event.shiftKey && (key === 'i' || key === 'j' || key === 'c')) ||
+        (event.ctrlKey && key === 'u')
+      ) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    document.addEventListener('contextmenu', blockContext)
+    document.addEventListener('keydown', blockKeys, true)
+    cleanupDevtool = () => {
+      document.removeEventListener('contextmenu', blockContext)
+      document.removeEventListener('keydown', blockKeys, true)
+    }
+  }
+
+  async function loadFromConfig(force = false) {
+    if (loaded && !force) return
+    try {
+      const branding = await api<SiteBranding>('/api/v1/site/branding')
+      applyBranding(branding)
+      loaded = true
+    } catch {
+      // ignore bootstrap failures
+    }
   }
 
   return {
@@ -53,7 +110,10 @@ export const useSiteStore = defineStore('site', () => {
     watermarkType,
     watermarkCustomText,
     watermarkOpacity,
+    disableDevtool,
     loadFromConfig,
-    applySystemConfig
+    applySystemConfig,
+    applyBranding,
+    syncDocumentTitle
   }
 })

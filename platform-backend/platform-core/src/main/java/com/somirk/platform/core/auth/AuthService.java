@@ -1,9 +1,11 @@
 package com.somirk.platform.core.auth;
 
 import com.mybatisflex.core.query.QueryWrapper;
+import com.somirk.platform.core.auth.model.LoginConfig;
 import com.somirk.platform.core.auth.model.RegisterConfig;
 import com.somirk.platform.core.auth.model.RegisterRequest;
 import com.somirk.platform.core.auth.support.AuthConfigSupport;
+import com.somirk.platform.core.auth.support.PasswordPolicySupport;
 import com.somirk.platform.core.identity.entity.SysUser;
 import com.somirk.platform.core.identity.mapper.SysUserMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,16 +19,19 @@ import java.util.UUID;
 @Service
 public class AuthService {
     private final AuthConfigSupport authConfigSupport;
+    private final PasswordPolicySupport passwordPolicySupport;
     private final SysUserMapper userMapper;
     private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
 
     public AuthService(
             AuthConfigSupport authConfigSupport,
+            PasswordPolicySupport passwordPolicySupport,
             SysUserMapper userMapper,
             JdbcTemplate jdbcTemplate,
             PasswordEncoder passwordEncoder) {
         this.authConfigSupport = authConfigSupport;
+        this.passwordPolicySupport = passwordPolicySupport;
         this.userMapper = userMapper;
         this.jdbcTemplate = jdbcTemplate;
         this.passwordEncoder = passwordEncoder;
@@ -43,6 +48,7 @@ public class AuthService {
         if (userMapper.selectOneByQuery(QueryWrapper.create().where("username = ?", username)) != null) {
             throw new IllegalArgumentException("用户名已存在");
         }
+        passwordPolicySupport.validate(request.password());
 
         var userId = UUID.randomUUID();
         var user = new SysUser();
@@ -61,6 +67,10 @@ public class AuthService {
 
     public RegisterConfig registerConfig() {
         return authConfigSupport.registerConfig();
+    }
+
+    public LoginConfig loginConfig() {
+        return authConfigSupport.loginConfig();
     }
 
     private void assignDefaultRole(UUID userId, RegisterConfig config) {

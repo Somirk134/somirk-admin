@@ -1,5 +1,6 @@
 package com.somirk.platform.core.security;
 
+import com.somirk.platform.core.auth.captcha.LoginCaptchaFilter;
 import com.somirk.platform.core.identity.security.PlatformLoginFailureHandler;
 import com.somirk.platform.core.identity.security.PlatformLoginSuccessHandler;
 import com.somirk.platform.shared.api.TraceId;
@@ -18,6 +19,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -37,6 +39,7 @@ public class SecurityConfiguration {
     @Order(2)
     SecurityFilterChain platformSecurity(
             HttpSecurity http,
+            LoginCaptchaFilter loginCaptchaFilter,
             PlatformLoginSuccessHandler loginSuccessHandler,
             PlatformLoginFailureHandler loginFailureHandler) throws Exception {
         // SPA 从 /session/csrf 取 token 放 Header：用 Session 存 CSRF，避免 Cookie 与 Header 不一致
@@ -53,7 +56,10 @@ public class SecurityConfiguration {
                         "/uploads/**",
                         "/api/v1/session/csrf",
                         "/api/v1/auth/register",
-                        "/api/v1/auth/register/config")
+                        "/api/v1/auth/register/config",
+                        "/api/v1/auth/login/config",
+                        "/api/v1/auth/captcha",
+                        "/api/v1/site/branding")
                 .permitAll()
                 .anyRequest().authenticated())
             .csrf(configurer -> configurer
@@ -61,6 +67,7 @@ public class SecurityConfiguration {
                     .csrfTokenRequestHandler(csrfRequestHandler))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
             .addFilterBefore(new TraceIdFilter(), SecurityContextHolderFilter.class)
+            .addFilterBefore(loginCaptchaFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterAfter(new OncePerRequestFilter() {
                 @Override
                 protected void doFilterInternal(

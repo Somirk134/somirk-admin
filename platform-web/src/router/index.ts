@@ -60,10 +60,20 @@ export function resetNavigationRoutes(currentRouter: Router = router) {
 }
 
 router.beforeEach(async to => {
-  if (to.path === '/login' || to.path === '/register') return true
+  if (to.path === '/login' || to.path === '/register') {
+    const { useSiteStore } = await import('@/stores/site')
+    const siteStore = useSiteStore()
+    await siteStore.loadFromConfig()
+    document.title = siteStore.siteName
+    return true
+  }
+
+  const { useSiteStore } = await import('@/stores/site')
+  const siteStore = useSiteStore()
+  await siteStore.loadFromConfig()
 
   const title = to.meta.title as string | undefined
-  document.title = title ? `${title} - Somirk Admin` : 'Somirk Admin'
+  document.title = title ? `${title} - ${siteStore.siteName}` : siteStore.siteName
 
   const { useSessionStore } = await import('@/stores/session')
   const sessionStore = useSessionStore()

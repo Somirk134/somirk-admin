@@ -53,10 +53,16 @@ export async function logout() {
   csrf = null
 }
 
-export async function login(username: string, password: string) {
+export async function login(
+  username: string,
+  password: string,
+  captcha?: { captchaId: string; captcha: string }
+) {
   csrf = null
   const token = await ensureCsrf()
   const body = new URLSearchParams({ username, password })
+  if (captcha?.captchaId) body.set('captchaId', captcha.captchaId)
+  if (captcha?.captcha) body.set('captcha', captcha.captcha)
   const response = await fetch('/api/v1/auth/login', {
     method: 'POST',
     body,

@@ -1,5 +1,6 @@
 package com.somirk.platform.core.identity.security;
 
+import com.somirk.platform.core.auth.lock.LoginLockService;
 import com.somirk.platform.core.monitor.support.MonitorSupport;
 import com.somirk.platform.core.system.service.LogRecordService;
 import com.somirk.platform.core.system.support.ClientIpSupport;
@@ -21,9 +22,11 @@ public class PlatformLoginFailureHandler implements AuthenticationFailureHandler
     private static final Logger log = LoggerFactory.getLogger(PlatformLoginFailureHandler.class);
 
     private final LogRecordService logRecordService;
+    private final LoginLockService loginLockService;
 
-    public PlatformLoginFailureHandler(LogRecordService logRecordService) {
+    public PlatformLoginFailureHandler(LogRecordService logRecordService, LoginLockService loginLockService) {
         this.logRecordService = logRecordService;
+        this.loginLockService = loginLockService;
     }
 
     @Override
@@ -31,6 +34,11 @@ public class PlatformLoginFailureHandler implements AuthenticationFailureHandler
             HttpServletRequest request, HttpServletResponse response, AuthenticationException exception)
             throws IOException {
         var username = request.getParameter("username");
+        try {
+            loginLockService.onFailure(username);
+        } catch (Exception ex) {
+            log.error("登录失败计数更新失败 user={}", username, ex);
+        }
         var message = resolveMessage(exception);
         var ip = ClientIpSupport.resolve(request);
         var userAgent = request.getHeader("User-Agent");
@@ -56,7 +64,7 @@ public class PlatformLoginFailureHandler implements AuthenticationFailureHandler
         return "用户名或密码错误";
     }
 
-    static void writeJson(HttpServletResponse response, int status, String detail) throws IOException {
+    public static void writeJson(HttpServletResponse response, int status, String detail) throws IOException {
         response.setStatus(status);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

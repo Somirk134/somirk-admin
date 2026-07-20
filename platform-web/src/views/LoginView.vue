@@ -16,22 +16,27 @@ import type { FormInst, FormRules } from 'naive-ui'
 import { AppsOutline, GridOutline, LockClosedOutline, PersonOutline } from '@vicons/ionicons5'
 import { authPageThemeOverrides } from '@/theme/auth-page'
 import { login } from '@/api/client'
+import { authApi } from '@/api/auth'
 import { mockLogin } from '@/mocks/auth'
 import { useMock } from '@/mocks/dispatch'
+import { useSiteStore } from '@/stores/site'
 
 /** classic = Mars 经典分栏（居中卡片） | split = Mars 左右分栏（全屏 6:4） */
 type LoginLayout = 'classic' | 'split'
 
 const LOGIN_LAYOUT_KEY = 'somirk-login-layout'
-const CHARSET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-
 const router = useRouter()
 const message = useMessage()
+const site = useSiteStore()
 const formRef = ref<FormInst | null>(null)
 const loading = ref(false)
 const rememberMe = ref(true)
+const showRememberMe = ref(true)
+const captchaEnabled = ref(true)
 const layout = ref<LoginLayout>('classic')
-const captchaCode = ref(createCaptcha())
+const captchaId = ref('')
+const captchaImage = ref('')
+const captchaLoading = ref(false)
 
 const form = ref({
   username: 'admin',
@@ -42,7 +47,14 @@ const form = ref({
 const rules: FormRules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
-  captcha: [{ required: true, message: '请输入验证码', trigger: 'blur' }]
+  captcha: [{
+    validator: (_rule, value: string) => {
+      if (!captchaEnabled.value) return true
+      if (!value) return new Error('请输入验证码')
+      return true
+    },
+    trigger: 'blur'
+  }]
 }
 
 const layouts = [
@@ -50,13 +62,25 @@ const layouts = [
   { key: 'split' as const, name: '左右分栏', icon: AppsOutline }
 ]
 
-onMounted(() => {
+onMounted(async () => {
   const saved = localStorage.getItem(LOGIN_LAYOUT_KEY) as LoginLayout | null
   if (saved === 'split' || saved === 'classic') {
     layout.value = saved
   }
   document.documentElement.style.overflow = 'hidden'
   document.body.style.overflow = 'hidden'
+  await site.loadFromConfig()
+  try {
+    const config = await authApi.loginConfig()
+    captchaEnabled.value = config.captchaEnabled !== false
+    showRememberMe.value = config.rememberMe !== false
+    rememberMe.value = config.rememberMe !== false
+  } catch {
+    // keep defaults
+  }
+  if (captchaEnabled.value) {
+    await refreshCaptcha()
+  }
 })
 
 onUnmounted(() => {
@@ -64,13 +88,19 @@ onUnmounted(() => {
   document.body.style.overflow = ''
 })
 
-function createCaptcha() {
-  return Array.from({ length: 4 }, () => CHARSET[Math.floor(Math.random() * CHARSET.length)]).join('')
-}
-
-function refreshCaptcha() {
-  captchaCode.value = createCaptcha()
+async function refreshCaptcha() {
   form.value.captcha = ''
+  if (!captchaEnabled.value) return
+  captchaLoading.value = true
+  try {
+    const captcha = await authApi.captcha()
+    captchaId.value = captcha.captchaId
+    captchaImage.value = captcha.imageBase64
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '验证码加载失败')
+  } finally {
+    captchaLoading.value = false
+  }
 }
 
 function setLayout(mode: LoginLayout) {
@@ -89,25 +119,25 @@ async function submit() {
     return
   }
 
-  if (form.value.captcha.toUpperCase() !== captchaCode.value) {
-    message.error('验证码错误')
-    refreshCaptcha()
-    return
-  }
-
   loading.value = true
   try {
     if (useMock()) {
       await new Promise(resolve => setTimeout(resolve, 400))
       mockLogin(form.value.username, form.value.password)
     } else {
-      await login(form.value.username, form.value.password)
+      await login(
+        form.value.username,
+        form.value.password,
+        captchaEnabled.value
+          ? { captchaId: captchaId.value, captcha: form.value.captcha }
+          : undefined
+      )
     }
     message.success('登录成功')
     await router.push('/')
   } catch (error) {
     message.error(error instanceof Error ? error.message : '登录失败')
-    refreshCaptcha()
+    await refreshCaptcha()
   } finally {
     loading.value = false
   }
@@ -139,12 +169,12 @@ async function submit() {
     <div class="login-container" :class="{ 'is-split': layout === 'split' }">
       <aside class="login-banner">
         <div class="banner-content">
-          <div class="banner-logo">
-            <div class="logo-icon">S</div>
-            <span class="logo-text">Somirk Admin</span>
+            <div class="banner-logo">
+            <div class="logo-icon">{{ (site.siteName || 'S').slice(0, 1).toUpperCase() }}</div>
+            <span class="logo-text">{{ site.siteName }}</span>
           </div>
           <h1 class="banner-title">开箱即用的后台脚手架</h1>
-          <p class="banner-desc">Vue 3 + Naive UI，fork 即用，按需裁剪</p>
+          <p class="banner-desc">{{ site.siteDescription || 'Vue 3 + Naive UI，fork 即用，按需裁剪' }}</p>
           <div class="banner-features">
             <div class="feature-item"><span class="feature-dot" />RBAC 与动态菜单</div>
             <div class="feature-item"><span class="feature-dot" />系统模块开箱即用</div>
@@ -192,7 +222,7 @@ async function submit() {
                 </NInput>
               </NFormItem>
 
-              <NFormItem path="captcha" label="验证码">
+              <NFormItem v-if="captchaEnabled" path="captcha" label="验证码">
                 <div class="captcha-row">
                   <NInput
                     v-model:value="form.captcha"
@@ -200,15 +230,16 @@ async function submit() {
                     :maxlength="6"
                     @keyup.enter="submit"
                   />
-                  <button type="button" class="captcha-img" title="点击刷新" @click="refreshCaptcha">
-                    {{ captchaCode }}
+                  <button type="button" class="captcha-img" title="点击刷新" :disabled="captchaLoading" @click="refreshCaptcha">
+                    <img v-if="captchaImage" :src="captchaImage" alt="验证码" />
+                    <span v-else>{{ captchaLoading ? '加载中' : '刷新' }}</span>
                   </button>
                 </div>
               </NFormItem>
 
               <NFormItem :show-label="false">
                 <div class="login-options">
-                  <NCheckbox v-model:checked="rememberMe">记住我</NCheckbox>
+                  <NCheckbox v-if="showRememberMe" v-model:checked="rememberMe">记住我</NCheckbox>
                   <a class="register-link" href="javascript:void(0)" @click.prevent="goRegister">没有账号？立即注册</a>
                 </div>
               </NFormItem>
@@ -222,7 +253,8 @@ async function submit() {
     </div>
 
     <footer class="login-footer">
-      <span>© {{ new Date().getFullYear() }} Somirk Admin · 开源脚手架</span>
+      <span>{{ site.copyright || `© ${new Date().getFullYear()} Somirk Admin` }}</span>
+      <span v-if="site.icp" style="margin-left: 12px">{{ site.icp }}</span>
     </footer>
     </div>
   </NConfigProvider>
@@ -502,6 +534,14 @@ async function submit() {
 
 .captcha-row :deep(.n-input) {
   flex: 1;
+}
+
+.captcha-img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
 .captcha-img {

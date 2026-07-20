@@ -204,6 +204,9 @@ async function handleSave() {
     if (activeTab.value === 'system') {
       site.applySystemConfig(configs.system as Record<string, unknown>)
     }
+    if (activeTab.value === 'system' || activeTab.value === 'security') {
+      await site.loadFromConfig(true)
+    }
     message.success('保存成功')
   } catch (error) {
     message.error(error instanceof Error ? error.message : '保存失败')
@@ -215,7 +218,7 @@ async function handleSave() {
 async function handleRefresh() {
   try {
     await configGroupApi.refresh()
-    await site.loadFromConfig()
+    await site.loadFromConfig(true)
     if (!EMBEDDED_TABS.has(activeTab.value)) {
       await loadTab(activeTab.value)
     }
@@ -303,11 +306,28 @@ function handleLogoUpload(options: UploadCustomRequestOptions) {
   const { file, onFinish, onError } = options
   try {
     const uploadFile = file.file as File
-    configs.system.siteLogo = URL.createObjectURL(uploadFile)
-    message.success('Logo上传成功（Mock）')
-    onFinish()
+    if (!uploadFile) {
+      onError()
+      return
+    }
+    if (uploadFile.size > 2 * 1024 * 1024) {
+      message.warning('Logo 请小于 2MB')
+      onError()
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      configs.system.siteLogo = String(reader.result || '')
+      message.success('Logo 已选择，请点击保存配置')
+      onFinish()
+    }
+    reader.onerror = () => {
+      message.error('Logo 读取失败')
+      onError()
+    }
+    reader.readAsDataURL(uploadFile)
   } catch {
-    message.error('Logo上传失败')
+    message.error('Logo 上传失败')
     onError()
   }
 }

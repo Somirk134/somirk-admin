@@ -1,33 +1,50 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useThemeStore } from '@/stores/theme'
+import { useSiteStore } from '@/stores/site'
 
-defineProps<{
+const props = defineProps<{
   collapsed?: boolean
   inverted?: boolean
 }>()
 
 const theme = useThemeStore()
+const site = useSiteStore()
+
+const titleParts = computed(() => {
+  const name = (site.siteName || 'Somirk Admin').trim()
+  const parts = name.split(/\s+/)
+  if (parts.length >= 2) {
+    return { primary: parts[0], secondary: parts.slice(1).join(' ') }
+  }
+  return { primary: name, secondary: site.siteDescription || 'Admin' }
+})
+
+const markLetter = computed(() => titleParts.value.primary.slice(0, 1).toUpperCase() || 'S')
 </script>
 
 <template>
-  <div class="somirk-logo" :class="{ collapsed, inverted }">
+  <div class="somirk-logo" :class="{ collapsed: props.collapsed, inverted: props.inverted }">
     <div
+      v-if="site.siteLogo"
+      class="somirk-mark somirk-mark-image"
+      :style="props.inverted ? undefined : undefined"
+    >
+      <img :src="site.siteLogo" alt="logo" />
+    </div>
+    <div
+      v-else
       class="somirk-mark"
       :style="{
-        background: inverted ? '#fff' : `linear-gradient(135deg, ${theme.primaryColor} 0%, #111827 100%)`,
-        color: inverted ? theme.primaryColor : '#fff'
+        background: props.inverted ? '#fff' : `linear-gradient(135deg, ${theme.primaryColor} 0%, #111827 100%)`,
+        color: props.inverted ? theme.primaryColor : '#fff'
       }"
     >
-      <svg viewBox="0 0 32 32" aria-hidden="true">
-        <path
-          d="M8 22V10l6 6 6-6v12h-3.2V14.8L14 18.8l-3.8-4V22H8z"
-          fill="currentColor"
-        />
-      </svg>
+      <span class="somirk-mark-letter">{{ markLetter }}</span>
     </div>
-    <div v-if="!collapsed" class="somirk-wordmark">
-      <strong>Somirk</strong>
-      <span>Studio</span>
+    <div v-if="!props.collapsed" class="somirk-wordmark">
+      <strong>{{ titleParts.primary }}</strong>
+      <span>{{ titleParts.secondary }}</span>
     </div>
   </div>
 </template>
@@ -53,11 +70,24 @@ const theme = useThemeStore()
   justify-content: center;
   flex-shrink: 0;
   box-shadow: 0 8px 20px rgba(17, 24, 39, 0.18);
+  overflow: hidden;
 }
 
-.somirk-mark svg {
-  width: 20px;
-  height: 20px;
+.somirk-mark-image {
+  background: #fff;
+  padding: 2px;
+}
+
+.somirk-mark-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.somirk-mark-letter {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .somirk-wordmark {
@@ -72,14 +102,19 @@ const theme = useThemeStore()
   font-weight: 800;
   letter-spacing: 0.02em;
   color: #111827;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .somirk-wordmark span {
   font-size: 11px;
   font-weight: 600;
   color: #6b7280;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .somirk-logo.inverted .somirk-wordmark strong {

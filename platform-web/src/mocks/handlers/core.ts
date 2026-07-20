@@ -30,13 +30,29 @@ export function handleSession(method: string, path: string, body?: unknown) {
     return { headerName: 'X-XSRF-TOKEN', token: 'mock-csrf-token' }
   }
   if (path === '/api/v1/auth/register' && method === 'POST') {
-    const payload = body as { username?: string }
+    const payload = body as { username?: string; password?: string }
     const username = payload.username?.trim()
     if (!username) throw new Error('请输入用户名')
     const db = getDb()
-    if (db.users.some(user => user.username === username)) throw new Error('用户名已存在')
     const registerGroup = db.configGroups.find(group => group.groupCode === 'register')
-    const registerConfig = registerGroup ? JSON.parse(registerGroup.configValue) as { needAudit?: boolean; defaultRole?: string } : {}
+    const registerConfig = registerGroup ? JSON.parse(registerGroup.configValue) as { enabled?: boolean; needAudit?: boolean; defaultRole?: string } : {}
+    if (registerConfig.enabled === false) throw new Error('系统暂未开放注册')
+    if (db.users.some(user => user.username === username)) throw new Error('用户名已存在')
+    const passwordGroup = db.configGroups.find(group => group.groupCode === 'password')
+    const passwordConfig = passwordGroup ? JSON.parse(passwordGroup.configValue) as {
+      minLength?: number
+      maxLength?: number
+      requireNumber?: boolean
+    } : {}
+    const password = payload.password || ''
+    const minLength = passwordConfig.minLength ?? 6
+    const maxLength = passwordConfig.maxLength ?? 20
+    if (password.length < minLength || password.length > maxLength) {
+      throw new Error(`密码长度需为 ${minLength}-${maxLength} 位`)
+    }
+    if (passwordConfig.requireNumber !== false && !/\d/.test(password)) {
+      throw new Error('密码必须包含数字')
+    }
     const role = db.roles.find(item => item.code === (registerConfig.defaultRole ?? 'user'))
     const needAudit = registerConfig.needAudit === true
     db.users.push({
@@ -54,6 +70,62 @@ export function handleSession(method: string, path: string, body?: unknown) {
       createdAt: new Date().toISOString().slice(0, 19).replace('T', ' ')
     })
     return needAudit ? 'needAudit' : 'ok'
+  }
+  if (path === '/api/v1/auth/register/config' && method === 'GET') {
+    const db = getDb()
+    const registerGroup = db.configGroups.find(group => group.groupCode === 'register')
+    const registerConfig = registerGroup ? JSON.parse(registerGroup.configValue) as { enabled?: boolean; needAudit?: boolean; defaultRole?: string } : {}
+    return {
+      enabled: registerConfig.enabled !== false,
+      needAudit: registerConfig.needAudit === true,
+      defaultRole: registerConfig.defaultRole ?? 'user'
+    }
+  }
+  if (path === '/api/v1/auth/captcha' && method === 'GET') {
+    const id = nextId('cap')
+    const code = String(Math.floor(1000 + Math.random() * 9000))
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40"><rect width="100%" height="100%" fill="#111"/><text x="50" y="26" fill="#fff" font-size="18" text-anchor="middle">${code}</text></svg>`
+    return {
+      captchaId: id,
+      imageBase64: 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)))
+    }
+  }
+  if (path === '/api/v1/auth/login/config' && method === 'GET') {
+    const db = getDb()
+    const loginGroup = db.configGroups.find(group => group.groupCode === 'login')
+    const loginConfig = loginGroup ? JSON.parse(loginGroup.configValue) as {
+      captchaEnabled?: boolean
+      captchaType?: string
+      maxRetryCount?: number
+      lockTime?: number
+      rememberMe?: boolean
+    } : {}
+    return {
+      captchaEnabled: loginConfig.captchaEnabled !== false,
+      captchaType: loginConfig.captchaType ?? 'image',
+      maxRetryCount: loginConfig.maxRetryCount ?? 5,
+      lockTime: loginConfig.lockTime ?? 30,
+      rememberMe: loginConfig.rememberMe !== false
+    }
+  }
+  if (path === '/api/v1/site/branding' && method === 'GET') {
+    const db = getDb()
+    const systemGroup = db.configGroups.find(group => group.groupCode === 'system')
+    const securityGroup = db.configGroups.find(group => group.groupCode === 'security')
+    const system = systemGroup ? JSON.parse(systemGroup.configValue) as Record<string, unknown> : {}
+    const security = securityGroup ? JSON.parse(securityGroup.configValue) as Record<string, unknown> : {}
+    return {
+      siteName: system.siteName || 'Somirk Admin',
+      siteDescription: system.siteDescription || '个人开发者后台脚手架',
+      siteLogo: system.siteLogo || '',
+      copyright: system.copyright || '© Somirk',
+      icp: system.icp || '',
+      watermarkEnabled: !!system.watermarkEnabled,
+      watermarkType: system.watermarkType || 'username',
+      watermarkCustomText: system.watermarkCustomText || '',
+      watermarkOpacity: system.watermarkOpacity ?? 0.1,
+      disableDevtool: !!security.disableDevtool
+    }
   }
   if (path === '/api/v1/session' && method === 'GET') {
     requireAuth()

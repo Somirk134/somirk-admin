@@ -1,5 +1,7 @@
 package com.somirk.platform.core.auth;
 
+import com.somirk.platform.core.auth.captcha.CaptchaService;
+import com.somirk.platform.core.auth.captcha.CaptchaView;
 import com.somirk.platform.core.auth.model.RegisterRequest;
 import com.somirk.platform.shared.api.ApiResponse;
 import com.somirk.platform.shared.api.TraceId;
@@ -16,9 +18,11 @@ import java.util.Map;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     private final AuthService authService;
+    private final CaptchaService captchaService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, CaptchaService captchaService) {
         this.authService = authService;
+        this.captchaService = captchaService;
     }
 
     @GetMapping("/register/config")
@@ -28,6 +32,23 @@ public class AuthController {
                 "enabled", config.enabled(),
                 "needAudit", config.needAudit(),
                 "defaultRole", config.defaultRole()
+        ), TraceId.current());
+    }
+
+    @GetMapping("/captcha")
+    ApiResponse<CaptchaView> captcha() {
+        return ApiResponse.ok(captchaService.create(), TraceId.current());
+    }
+
+    @GetMapping("/login/config")
+    ApiResponse<Map<String, Object>> loginConfig() {
+        var config = authService.loginConfig();
+        return ApiResponse.ok(Map.of(
+                "captchaEnabled", config.captchaEnabled(),
+                "captchaType", config.captchaType(),
+                "maxRetryCount", config.maxRetryCount(),
+                "lockTime", config.lockTime(),
+                "rememberMe", config.rememberMe()
         ), TraceId.current());
     }
 

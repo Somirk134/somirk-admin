@@ -1,5 +1,6 @@
 package com.somirk.platform.core.identity.security;
 
+import com.somirk.platform.core.auth.lock.LoginLockService;
 import com.somirk.platform.core.identity.model.PlatformUserDetails;
 import com.somirk.platform.core.monitor.support.MonitorSupport;
 import com.somirk.platform.core.system.service.LogRecordService;
@@ -24,9 +25,11 @@ public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler
     private static final Logger log = LoggerFactory.getLogger(PlatformLoginSuccessHandler.class);
 
     private final LogRecordService logRecordService;
+    private final LoginLockService loginLockService;
 
-    public PlatformLoginSuccessHandler(LogRecordService logRecordService) {
+    public PlatformLoginSuccessHandler(LogRecordService logRecordService, LoginLockService loginLockService) {
         this.logRecordService = logRecordService;
+        this.loginLockService = loginLockService;
     }
 
     @Override
@@ -34,6 +37,11 @@ public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler
             HttpServletRequest request, HttpServletResponse response, Authentication authentication)
             throws IOException {
         var principal = (PlatformUserDetails) authentication.getPrincipal();
+        try {
+            loginLockService.onSuccess(principal.getUsername());
+        } catch (Exception ex) {
+            log.error("登录成功计数清除失败 user={}", principal.getUsername(), ex);
+        }
         var session = request.getSession(true);
         var ip = ClientIpSupport.resolve(request);
         var userAgent = request.getHeader("User-Agent");

@@ -5,6 +5,7 @@ import {
   NButton,
   NCheckbox,
   NConfigProvider,
+  NEmpty,
   NForm,
   NFormItem,
   NIcon,
@@ -15,6 +16,7 @@ import type { FormInst, FormRules } from 'naive-ui'
 import { LockClosedOutline, PersonOutline } from '@vicons/ionicons5'
 import { authApi } from '@/api/auth'
 import { authPageThemeOverrides } from '@/theme/auth-page'
+import { useSiteStore } from '@/stores/site'
 
 const registerThemeOverrides = {
   ...authPageThemeOverrides,
@@ -31,9 +33,11 @@ const CHARSET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 const router = useRouter()
 const message = useMessage()
+const site = useSiteStore()
 const formRef = ref<FormInst | null>(null)
 const loading = ref(false)
 const agreeTerms = ref(false)
+const registerEnabled = ref(true)
 const captchaCode = ref(createCaptcha())
 
 const form = ref({
@@ -75,6 +79,10 @@ function refreshCaptcha() {
 }
 
 async function submit() {
+  if (!registerEnabled.value) {
+    message.warning('系统暂未开放注册')
+    return
+  }
   if (!agreeTerms.value) {
     message.warning('请先同意用户协议和隐私政策')
     return
@@ -116,9 +124,16 @@ function goLogin() {
   router.push('/login')
 }
 
-onMounted(() => {
+onMounted(async () => {
   document.documentElement.style.overflow = 'hidden'
   document.body.style.overflow = 'hidden'
+  await site.loadFromConfig()
+  try {
+    const config = await authApi.registerConfig()
+    registerEnabled.value = config.enabled !== false
+  } catch {
+    registerEnabled.value = true
+  }
 })
 
 onUnmounted(() => {
@@ -134,8 +149,8 @@ onUnmounted(() => {
         <aside class="register-banner">
           <div class="banner-content">
             <div class="banner-logo">
-              <div class="logo-icon">S</div>
-              <span class="logo-text">Somirk Admin</span>
+              <div class="logo-icon">{{ (site.siteName || 'S').slice(0, 1).toUpperCase() }}</div>
+              <span class="logo-text">{{ site.siteName }}</span>
             </div>
             <h1 class="banner-title">加入我们</h1>
             <p class="banner-desc">创建账号，开始搭建你的后台项目</p>
@@ -152,6 +167,14 @@ onUnmounted(() => {
 
         <main class="register-form-wrapper">
           <div class="register-form">
+            <template v-if="!registerEnabled">
+              <NEmpty description="系统暂未开放注册">
+                <template #extra>
+                  <NButton type="primary" @click="goLogin">返回登录</NButton>
+                </template>
+              </NEmpty>
+            </template>
+            <template v-else>
             <h2 class="form-title">用户注册</h2>
             <p class="form-subtitle">填写信息完成注册，用户名即显示名称</p>
 
@@ -225,12 +248,13 @@ onUnmounted(() => {
               <span>已有账号？</span>
               <a class="login-link" href="javascript:void(0)" @click.prevent="goLogin">立即登录</a>
             </div>
+            </template>
           </div>
         </main>
       </div>
 
       <footer class="page-footer">
-        <span>© {{ new Date().getFullYear() }} Somirk Admin · 开源脚手架</span>
+        <span>{{ site.copyright || `© ${new Date().getFullYear()} Somirk Admin` }}</span>
       </footer>
     </div>
   </NConfigProvider>

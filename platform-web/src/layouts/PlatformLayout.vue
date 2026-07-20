@@ -24,9 +24,11 @@ import { resetNavigationRoutes } from '@/router'
 import type { NavigationItem } from '@/types/navigation'
 import CommandPalette from '@/components/CommandPalette.vue'
 import SomirkLogo from '@/components/SomirkLogo.vue'
+import SiteWatermark from '@/components/SiteWatermark.vue'
 import TabBar from '@/components/TabBar.vue'
 import ThemeSettings from '@/components/ThemeSettings.vue'
 import { useTabsStore } from '@/stores/tabs'
+import { useSiteStore } from '@/stores/site'
 import { resolveNavIcon } from '@/utils/icons'
 
 const router = useRouter()
@@ -36,6 +38,7 @@ const navigation = useNavigationStore()
 const permission = usePermissionStore()
 const theme = useThemeStore()
 const tabsStore = useTabsStore()
+const site = useSiteStore()
 const paletteOpen = ref(false)
 const collapsed = ref(localStorage.getItem('somirk-sider-collapsed') === 'true')
 const isFullscreen = ref(false)
@@ -126,12 +129,16 @@ const onKeydown = (event: KeyboardEvent) => {
   }
 }
 
-onMounted(() => addEventListener('keydown', onKeydown))
+onMounted(() => {
+  addEventListener('keydown', onKeydown)
+  void site.loadFromConfig()
+})
 onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
   <NLayout has-sider class="layout" style="height: 100vh">
+    <SiteWatermark />
     <NLayoutSider
       bordered
       collapse-mode="width"

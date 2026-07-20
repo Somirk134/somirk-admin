@@ -12,6 +12,9 @@ import com.somirk.platform.core.message.model.NoticeSaveRequest;
 import com.somirk.platform.core.message.model.NoticeSendLogView;
 import com.somirk.platform.core.message.model.PageRecordsView;
 import com.somirk.platform.core.message.model.SysNoticeView;
+import com.somirk.platform.core.configgroup.runtime.ConfigJsonReader;
+import com.somirk.platform.core.integration.email.EmailDispatchService;
+import com.somirk.platform.core.integration.push.PushWebhookService;
 import com.somirk.platform.core.message.support.MessageTimeSupport;
 import com.somirk.platform.core.message.support.NoticeChannelSupport;
 import org.springframework.stereotype.Service;
@@ -26,16 +29,25 @@ public class NoticeService {
     private final SysNoticeSendLogMapper sendLogMapper;
     private final SysUserMapper userMapper;
     private final NoticeChannelSupport channelSupport;
+    private final PushWebhookService pushWebhookService;
+    private final EmailDispatchService emailDispatchService;
+    private final ConfigJsonReader configReader;
 
     public NoticeService(
             SysNoticeMapper noticeMapper,
             SysNoticeSendLogMapper sendLogMapper,
             SysUserMapper userMapper,
-            NoticeChannelSupport channelSupport) {
+            NoticeChannelSupport channelSupport,
+            PushWebhookService pushWebhookService,
+            EmailDispatchService emailDispatchService,
+            ConfigJsonReader configReader) {
         this.noticeMapper = noticeMapper;
         this.sendLogMapper = sendLogMapper;
         this.userMapper = userMapper;
         this.channelSupport = channelSupport;
+        this.pushWebhookService = pushWebhookService;
+        this.emailDispatchService = emailDispatchService;
+        this.configReader = configReader;
     }
 
     public PageRecordsView<SysNoticeView> page(int page, int pageSize, String title, Integer noticeType, Integer status) {
@@ -67,7 +79,7 @@ public class NoticeService {
         row.setCreatedAt(MessageTimeSupport.now());
         noticeMapper.insert(row);
         if (row.getStatus() == 1) {
-            createSendLogs(row.getId(), channelSupport.readJsonArray(row.getChannels()));
+            createSendLogs(row, channelSupport.readJsonArray(row.getChannels()));
         }
     }
 
@@ -89,7 +101,7 @@ public class NoticeService {
         var row = requireNotice(id);
         row.setStatus(1);
         noticeMapper.update(row);
-        createSendLogs(id, channelSupport.readJsonArray(row.getChannels()));
+        createSendLogs(row, channelSupport.readJsonArray(row.getChannels()));
     }
 
     @Transactional
@@ -98,7 +110,7 @@ public class NoticeService {
         if (row.getStatus() != 1) {
             throw new IllegalArgumentException("仅已发布通知可再次推送");
         }
-        createSendLogs(id, channelSupport.readJsonArray(row.getChannels()));
+        createSendLogs(row, channelSupport.readJsonArray(row.getChannels()));
     }
 
     public List<NoticeChannelOptionView> channels() {
@@ -124,10 +136,12 @@ public class NoticeService {
         if (log == null) {
             return;
         }
+        var notice = requireNotice(noticeId);
         boolean enabled = channelSupport.isChannelEnabled(channel);
-        log.setStatus(enabled ? 1 : 2);
-        log.setSuccessCount(enabled ? log.getTargetCount() : 0);
-        log.setErrorMsg(enabled ? "" : "渠道未配置");
+        var dispatch = dispatchChannel(notice, channel, enabled, log.getTargetCount());
+        log.setStatus(dispatch.status());
+        log.setSuccessCount(dispatch.successCount());
+        log.setErrorMsg(dispatch.errorMsg());
         log.setSendTime(MessageTimeSupport.now());
         sendLogMapper.update(log);
     }
@@ -143,7 +157,7 @@ public class NoticeService {
         row.setStatus(request.status() == null ? 0 : request.status());
     }
 
-    private void createSendLogs(UUID noticeId, List<String> channels) {
+    private void createSendLogs(SysNotice notice, List<String> channels) {
         if (channels == null || channels.isEmpty()) {
             channels = List.of("station");
         }
@@ -151,17 +165,57 @@ public class NoticeService {
         var now = MessageTimeSupport.now();
         for (String channel : channels) {
             boolean enabled = channelSupport.isChannelEnabled(channel);
+            var dispatch = dispatchChannel(notice, channel, enabled, targetCount);
             var log = new SysNoticeSendLog();
             log.setId(UUID.randomUUID());
-            log.setNoticeId(noticeId);
+            log.setNoticeId(notice.getId());
             log.setChannel(channel);
-            log.setStatus(enabled ? 1 : 2);
+            log.setStatus(dispatch.status());
             log.setTargetCount(targetCount);
-            log.setSuccessCount(enabled ? targetCount : 0);
-            log.setErrorMsg(enabled ? "" : "渠道未配置");
+            log.setSuccessCount(dispatch.successCount());
+            log.setErrorMsg(dispatch.errorMsg());
             log.setSendTime(now);
             sendLogMapper.insert(log);
         }
+    }
+
+    private ChannelDispatchResult dispatchChannel(
+            SysNotice notice, String channel, boolean enabled, int targetCount) {
+        if (!enabled) {
+            return new ChannelDispatchResult(2, 0, "渠道未配置");
+        }
+        if ("station".equals(channel)) {
+            return new ChannelDispatchResult(1, targetCount, "");
+        }
+        try {
+            if ("email".equals(channel)) {
+                String recipient = emailRecipient();
+                if (recipient.isBlank()) {
+                    return new ChannelDispatchResult(2, 0, "未配置可用的邮件收件地址");
+                }
+                emailDispatchService.send(recipient, notice.getTitle(), notice.getContent());
+                return new ChannelDispatchResult(1, targetCount, "");
+            }
+            if ("dingtalk".equals(channel) || "feishu".equals(channel) || "wechat_work".equals(channel)) {
+                pushWebhookService.send(channel, notice.getTitle(), notice.getContent());
+                return new ChannelDispatchResult(1, targetCount, "");
+            }
+            return new ChannelDispatchResult(2, 0, "不支持的推送渠道");
+        } catch (Exception e) {
+            return new ChannelDispatchResult(2, 0, e.getMessage() == null ? "发送失败" : e.getMessage());
+        }
+    }
+
+    private String emailRecipient() {
+        var emailConfig = configReader.read("email");
+        if (emailConfig == null) {
+            return "";
+        }
+        String username = emailConfig.path("username").asString("");
+        return username == null ? "" : username.trim();
+    }
+
+    private record ChannelDispatchResult(int status, int successCount, String errorMsg) {
     }
 
     private int countActiveUsers() {

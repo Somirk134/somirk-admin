@@ -3,6 +3,7 @@ package com.somirk.platform.core.auth;
 import com.somirk.platform.core.auth.model.RegisterConfig;
 import com.somirk.platform.core.auth.model.RegisterRequest;
 import com.somirk.platform.core.auth.support.AuthConfigSupport;
+import com.somirk.platform.core.auth.support.PasswordPolicySupport;
 import com.somirk.platform.core.identity.entity.SysUser;
 import com.somirk.platform.core.identity.mapper.SysUserMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,6 +30,8 @@ import static org.mockito.Mockito.when;
 class AuthServiceTest {
     @Mock
     private AuthConfigSupport authConfigSupport;
+    @Mock
+    private PasswordPolicySupport passwordPolicySupport;
     @Mock
     private SysUserMapper userMapper;
     @Mock
@@ -39,13 +43,14 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(authConfigSupport, userMapper, jdbcTemplate, passwordEncoder);
+        authService = new AuthService(authConfigSupport, passwordPolicySupport, userMapper, jdbcTemplate, passwordEncoder);
     }
 
     @Test
     void registerCreatesPendingUserWhenAuditRequired() {
         when(authConfigSupport.registerConfig()).thenReturn(new RegisterConfig(true, true, "user"));
         when(userMapper.selectOneByQuery(any())).thenReturn(null);
+        doNothing().when(passwordPolicySupport).validate(anyString());
         when(passwordEncoder.encode("secret1")).thenReturn("{bcrypt}hash");
         when(jdbcTemplate.query(anyString(), any(org.springframework.jdbc.core.RowMapper.class), eq("user")))
                 .thenReturn(java.util.List.of(UUID.randomUUID()));

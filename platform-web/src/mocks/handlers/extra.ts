@@ -31,7 +31,14 @@ export function handleConfigGroup(method: string, path: string, init?: RequestIn
     return null
   }
   if (path === '/api/v1/config-groups/refresh' && method === 'POST') return null
-  if (path === '/api/v1/config-groups/test-email' && method === 'POST') return null
+  if (path === '/api/v1/config-groups/test-email' && method === 'POST') {
+    const emailGroup = db.configGroups.find(g => g.groupCode === 'email')
+    if (!emailGroup) throw new Error('请先配置并保存邮件参数')
+    const emailConfig = JSON.parse(emailGroup.configValue) as { enabled?: boolean; host?: string }
+    if (!emailConfig.enabled) throw new Error('请先启用邮件配置后再测试')
+    if (!emailConfig.host) throw new Error('请先填写 SMTP 服务器地址')
+    return null
+  }
   if (path === '/api/v1/config-groups/test-sms' && method === 'POST') {
     const phone = (body as { phone?: string })?.phone ?? ''
     db.smsLogs.unshift({ id: nextId('sms'), phone, content: String(Math.floor(100000 + Math.random() * 900000)), status: 1, createTime: new Date().toISOString().slice(0, 19).replace('T', ' '), provider: 'mock', resultMsg: '发送成功' })

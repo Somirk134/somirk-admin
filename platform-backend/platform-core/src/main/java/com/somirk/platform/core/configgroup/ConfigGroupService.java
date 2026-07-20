@@ -7,6 +7,10 @@ import com.somirk.platform.core.configgroup.entity.SysConfigGroup;
 import com.somirk.platform.core.configgroup.entity.SysSmsLog;
 import com.somirk.platform.core.configgroup.mapper.SysConfigGroupMapper;
 import com.somirk.platform.core.configgroup.mapper.SysSmsLogMapper;
+import com.somirk.platform.core.configgroup.runtime.ConfigCacheService;
+import com.somirk.platform.core.integration.email.EmailDispatchService;
+import com.somirk.platform.core.integration.payment.PaymentDispatchService;
+import com.somirk.platform.core.integration.sms.SmsDispatchService;
 import com.somirk.platform.core.configgroup.model.ConfigGroupDetailView;
 import com.somirk.platform.core.configgroup.model.ConfigGroupMetaView;
 import com.somirk.platform.core.configgroup.model.KeyPairView;
@@ -50,16 +54,28 @@ public class ConfigGroupService {
     private final SysSmsLogMapper smsLogMapper;
     private final SysConfigMapper configMapper;
     private final ObjectMapper objectMapper;
+    private final ConfigCacheService configCacheService;
+    private final EmailDispatchService emailDispatchService;
+    private final SmsDispatchService smsDispatchService;
+    private final PaymentDispatchService paymentDispatchService;
 
     public ConfigGroupService(
             SysConfigGroupMapper configGroupMapper,
             SysSmsLogMapper smsLogMapper,
             SysConfigMapper configMapper,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            ConfigCacheService configCacheService,
+            EmailDispatchService emailDispatchService,
+            SmsDispatchService smsDispatchService,
+            PaymentDispatchService paymentDispatchService) {
         this.configGroupMapper = configGroupMapper;
         this.smsLogMapper = smsLogMapper;
         this.configMapper = configMapper;
         this.objectMapper = objectMapper;
+        this.configCacheService = configCacheService;
+        this.emailDispatchService = emailDispatchService;
+        this.smsDispatchService = smsDispatchService;
+        this.paymentDispatchService = paymentDispatchService;
     }
 
     public List<ConfigGroupMetaView> list() {
@@ -71,7 +87,12 @@ public class ConfigGroupService {
 
     public ConfigGroupDetailView get(String code) {
         var row = requireGroup(code);
-        return new ConfigGroupDetailView(row.getGroupCode(), row.getGroupName(), row.getConfigValue());
+        String configValue = configCacheService.getCached(code)
+                .orElseGet(() -> {
+                    String fresh = configCacheService.loadFresh(code);
+                    return fresh != null ? fresh : row.getConfigValue();
+                });
+        return new ConfigGroupDetailView(row.getGroupCode(), row.getGroupName(), configValue);
     }
 
     @Transactional
@@ -85,16 +106,28 @@ public class ConfigGroupService {
         row.setUpdatedAt(Instant.now());
         configGroupMapper.update(row);
         syncAuthConfig(code, row.getConfigValue());
+        configCacheService.put(code, row.getConfigValue());
+        configCacheService.publishRefresh(code);
     }
 
     public void refresh() {
-        // 当前配置直接读库，预留缓存刷新入口
+        configCacheService.evictAll();
+        configCacheService.publishRefresh("*");
+        configGroupMapper.selectAll().forEach(group -> {
+            if (group.getConfigValue() != null) {
+                configCacheService.put(group.getGroupCode(), group.getConfigValue());
+            }
+        });
     }
 
     public void testEmail(String email) {
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException("邮箱不能为空");
         }
+        emailDispatchService.send(
+                email,
+                "Somirk邮件测试",
+                "这是一封配置测试邮件，如果您收到此邮件，说明 SMTP 配置正确。");
     }
 
     @Transactional
@@ -102,15 +135,32 @@ public class ConfigGroupService {
         if (phone == null || phone.isBlank()) {
             throw new IllegalArgumentException("手机号不能为空");
         }
+        String code = String.valueOf(ThreadLocalRandom.current().nextInt(100000, 1000000));
         var log = new SysSmsLog();
         log.setId(java.util.UUID.randomUUID());
         log.setPhone(phone);
-        log.setContent(String.valueOf(ThreadLocalRandom.current().nextInt(100000, 1000000)));
-        log.setStatus(1);
+        log.setContent(code);
         log.setCreateTime(Instant.now());
-        log.setProvider("local");
-        log.setResultMsg("发送成功");
+
+        RuntimeException failure = null;
+        try {
+            var result = smsDispatchService.sendVerifyCode(phone, code);
+            log.setStatus(result.success() ? 1 : 2);
+            log.setProvider(result.provider());
+            log.setResultMsg(result.message());
+            if (!result.success()) {
+                failure = new IllegalStateException(result.message());
+            }
+        } catch (RuntimeException e) {
+            log.setStatus(2);
+            log.setProvider("unknown");
+            log.setResultMsg(e.getMessage());
+            failure = e;
+        }
         smsLogMapper.insert(log);
+        if (failure != null) {
+            throw failure;
+        }
     }
 
     public List<SmsLogView> recentSmsLogs() {
@@ -140,10 +190,8 @@ public class ConfigGroupService {
     }
 
     public PaymentTestView testPayment(String type) {
-        return new PaymentTestView(
-                "PAY" + System.currentTimeMillis(),
-                "",
-                "https://example.com/pay?type=" + (type == null ? "" : type));
+        var result = paymentDispatchService.test(type);
+        return new PaymentTestView(result.orderNo(), result.qrcode(), result.payUrl());
     }
 
     private SysConfigGroup requireGroup(String code) {
