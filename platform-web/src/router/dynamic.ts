@@ -6,11 +6,8 @@ const knownViews: Record<string, () => Promise<unknown>> = {
   '/system/user': () => import('@/views/system/UserView.vue'),
   '/system/role': () => import('@/views/system/RoleView.vue'),
   '/system/menu': () => import('@/views/system/MenuView.vue'),
-  '/system/dept': () => import('@/views/system/DeptView.vue'),
   '/system/dict': () => import('@/views/system/DictView.vue'),
-  '/system/post': () => import('@/views/system/PostView.vue'),
   '/system/settings': () => import('@/views/system/SettingsView.vue'),
-  '/system/file-config': () => import('@/views/system/FileConfigView.vue'),
   '/log/operlog': () => import('@/views/log/OperLogView.vue'),
   '/log/loginlog': () => import('@/views/log/LoginLogView.vue'),
   '/monitor/online': () => import('@/views/monitor/OnlineView.vue'),
@@ -24,11 +21,6 @@ const knownViews: Record<string, () => Promise<unknown>> = {
   '/tool/gen': () => import('@/views/tool/GenView.vue')
 }
 
-export function resolveView(path: string | null) {
-  if (path && knownViews[path]) return knownViews[path]
-  return () => import('@/views/DynamicPlaceholderView.vue')
-}
-
 export function toRoutePath(path: string | null) {
   if (!path || path === '/') return ''
   return path.replace(/^\//, '')
@@ -39,7 +31,7 @@ function pathToRouteName(fullPath: string) {
   return fullPath.slice(1).replace(/\//g, '-')
 }
 
-/** 启动时静态注册，避免动态路由尚未注入时访问 /tool/gen 等路径报错 */
+/** 启动时静态注册，避免动态路由尚未注入时访问页面报错 */
 export function buildStaticViewRoutes(): RouteRecordRaw[] {
   return Object.entries(knownViews).map(([fullPath, component]) => ({
     path: toRoutePath(fullPath),
@@ -74,41 +66,6 @@ export function legacyConfigRedirects(): RouteRecordRaw[] {
     { path: 'system/dept', redirect: '/system/user' },
     { path: 'system/post', redirect: '/system/user' }
   ]
-}
-
-export function buildChildRoutes(items: NavigationItem[]): RouteRecordRaw[] {
-  const routes: RouteRecordRaw[] = []
-  const visit = (nodes: NavigationItem[]) => {
-    for (const item of nodes) {
-      if (item.type === 'ROUTE' && item.path) {
-        routes.push({
-          path: toRoutePath(item.path),
-          name: item.id,
-          component: resolveView(item.path),
-          meta: {
-            title: item.name,
-            permission: item.permission,
-            source: item.source,
-            icon: item.icon,
-            fullPath: item.path
-          }
-        })
-      }
-      if (item.children.length > 0) visit(item.children)
-    }
-  }
-  visit(items)
-  return dedupeRoutes(routes)
-}
-
-function dedupeRoutes(routes: RouteRecordRaw[]) {
-  const seen = new Set<string>()
-  return routes.filter(route => {
-    const key = String(route.path)
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
 }
 
 export function flattenNavigation(items: NavigationItem[]): NavigationItem[] {

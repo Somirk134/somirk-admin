@@ -17,6 +17,7 @@ const router = createRouter({
       name: SHELL_ROUTE_NAME,
       component: PlatformLayout,
       children: [
+        ...buildStaticViewRoutes(),
         {
           path: 'profile',
           name: 'profile',
