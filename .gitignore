@@ -7,6 +7,14 @@
 **/.env.local
 **/*.tsbuildinfo
 deploy/data/
+
+# 临时调试文件（勿提交）
+tmp-*
+_*.py
+_*.txt
+*.jar
+platform-backend/csrf.json
+
 platform-web/src/**/*.vue.js
 platform-web/src/**/*.js
 !platform-web/src/**/*.config.js
