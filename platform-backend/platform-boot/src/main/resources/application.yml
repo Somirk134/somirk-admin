@@ -7,8 +7,8 @@ spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/somirk?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: :root
-    password: :root
+    username: root
+    password: root
   flyway:
     enabled: true
   session:
@@ -38,3 +38,5 @@ management:
 somirk:
   authorization:
     cache: memory
+  file:
+    upload-dir: ./uploads

@@ -18,7 +18,7 @@ public class DbPermissionRepository implements PermissionRepository {
 
     @Override
     public List<PermissionGrant> findGrantsByUser(UUID userId) {
-        return permissionMapper.findGrantsByUser(userId).stream()
+        return permissionMapper.findGrantsByUser(userId.toString()).stream()
                 .map(row -> new PermissionGrant(row.code(), PermissionType.valueOf(row.type())))
                 .toList();
     }

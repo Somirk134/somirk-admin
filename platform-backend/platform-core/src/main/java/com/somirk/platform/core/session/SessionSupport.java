@@ -15,8 +15,8 @@ public final class SessionSupport {
     public static UUID requireUserId(HttpServletRequest request, Authentication authentication) {
         var session = request.getSession(false);
         if (session != null) {
-            var sessionUserId = session.getAttribute(SessionAttributes.USER_ID);
-            if (sessionUserId instanceof UUID userId) {
+            var userId = coerceUuid(session.getAttribute(SessionAttributes.USER_ID));
+            if (userId != null) {
                 return userId;
             }
         }
@@ -28,6 +28,16 @@ public final class SessionSupport {
     }
 
     public static void bindUser(HttpSession session, UUID userId) {
-        session.setAttribute(SessionAttributes.USER_ID, userId);
+        session.setAttribute(SessionAttributes.USER_ID, userId.toString());
+    }
+
+    private static UUID coerceUuid(Object value) {
+        if (value instanceof UUID uuid) {
+            return uuid;
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            return UUID.fromString(text);
+        }
+        return null;
     }
 }

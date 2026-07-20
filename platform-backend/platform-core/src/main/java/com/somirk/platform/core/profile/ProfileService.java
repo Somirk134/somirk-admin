@@ -2,15 +2,14 @@ package com.somirk.platform.core.profile;
 
 import com.somirk.platform.core.identity.entity.SysUser;
 import com.somirk.platform.core.identity.mapper.SysUserMapper;
-import com.somirk.platform.core.identity.model.UserProfile;
 import com.somirk.platform.core.profile.model.PasswordChangeRequest;
 import com.somirk.platform.core.profile.model.ProfileUpdateRequest;
+import com.somirk.platform.core.profile.model.ProfileView;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -23,13 +22,12 @@ public class ProfileService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    public Map<String, Object> getProfile(UUID userId) {
-        var user = requireUser(userId);
-        return toMap(user);
+    public ProfileView getProfile(UUID userId) {
+        return toView(requireUser(userId));
     }
 
     @Transactional
-    public Map<String, Object> updateProfile(UUID userId, ProfileUpdateRequest request) {
+    public ProfileView updateProfile(UUID userId, ProfileUpdateRequest request) {
         var user = requireUser(userId);
         if (request.displayName() != null && !request.displayName().isBlank()) {
             user.setDisplayName(request.displayName().trim());
@@ -45,7 +43,7 @@ public class ProfileService {
         }
         user.setUpdatedAt(Instant.now());
         userMapper.update(user);
-        return toMap(user);
+        return toView(user);
     }
 
     @Transactional
@@ -73,23 +71,13 @@ public class ProfileService {
         return user;
     }
 
-    private Map<String, Object> toMap(SysUser user) {
-        return Map.of(
-                "id", user.getId(),
-                "username", user.getUsername(),
-                "displayName", user.getDisplayName(),
-                "email", user.getEmail() == null ? "" : user.getEmail(),
-                "phone", user.getPhone() == null ? "" : user.getPhone(),
-                "avatar", user.getAvatar() == null ? "" : user.getAvatar());
-    }
-
-    public UserProfile toUserProfile(SysUser user) {
-        return new UserProfile(
-                user.getId(),
+    private ProfileView toView(SysUser user) {
+        return new ProfileView(
+                user.getId().toString(),
                 user.getUsername(),
-                user.getDisplayName(),
-                user.getEmail(),
-                user.getPhone(),
-                user.getAvatar());
+                user.getDisplayName() == null ? "" : user.getDisplayName(),
+                user.getEmail() == null ? "" : user.getEmail(),
+                user.getPhone() == null ? "" : user.getPhone(),
+                user.getAvatar() == null ? "" : user.getAvatar());
     }
 }

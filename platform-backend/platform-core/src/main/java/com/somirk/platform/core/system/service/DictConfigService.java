@@ -13,7 +13,9 @@ import com.somirk.platform.core.system.model.DictTypeSaveRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -31,8 +33,11 @@ public class DictConfigService {
         this.configMapper = configMapper;
     }
 
-    public List<SysDictType> listDictTypes() {
-        return dictTypeMapper.selectListByQuery(QueryWrapper.create().orderBy("code", true));
+    public List<Map<String, Object>> listDictTypes() {
+        return dictTypeMapper.selectListByQuery(QueryWrapper.create().orderBy("code", true))
+                .stream()
+                .map(this::toDictTypeMap)
+                .toList();
     }
 
     public UUID createDictType(DictTypeSaveRequest request) {
@@ -84,9 +89,12 @@ public class DictConfigService {
         dictTypeMapper.deleteById(id);
     }
 
-    public List<SysDictData> listDictData(String typeCode) {
+    public List<Map<String, Object>> listDictData(String typeCode) {
         return dictDataMapper.selectListByQuery(
-                QueryWrapper.create().where("type_code = ?", typeCode).orderBy("sort", true).orderBy("label", true));
+                        QueryWrapper.create().where("type_code = ?", typeCode).orderBy("sort", true).orderBy("label", true))
+                .stream()
+                .map(this::toDictDataMap)
+                .toList();
     }
 
     public UUID createDictData(DictDataSaveRequest request) {
@@ -162,5 +170,27 @@ public class DictConfigService {
 
     public void deleteConfig(UUID id) {
         configMapper.deleteById(id);
+    }
+
+    private Map<String, Object> toDictTypeMap(SysDictType row) {
+        var map = new LinkedHashMap<String, Object>();
+        map.put("id", row.getId().toString());
+        map.put("code", row.getCode());
+        map.put("name", row.getName());
+        map.put("status", row.getStatus());
+        map.put("remark", row.getRemark());
+        return map;
+    }
+
+    private Map<String, Object> toDictDataMap(SysDictData row) {
+        var map = new LinkedHashMap<String, Object>();
+        map.put("id", row.getId().toString());
+        map.put("typeCode", row.getTypeCode());
+        map.put("label", row.getLabel());
+        map.put("value", row.getValue());
+        map.put("sort", row.getSort());
+        map.put("status", row.getStatus());
+        map.put("remark", row.getRemark());
+        return map;
     }
 }

@@ -1,0 +1,170 @@
+package com.somirk.platform.core.configgroup;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import com.mybatisflex.core.query.QueryWrapper;
+import com.somirk.platform.core.configgroup.entity.SysConfigGroup;
+import com.somirk.platform.core.configgroup.entity.SysSmsLog;
+import com.somirk.platform.core.configgroup.mapper.SysConfigGroupMapper;
+import com.somirk.platform.core.configgroup.mapper.SysSmsLogMapper;
+import com.somirk.platform.core.configgroup.model.ConfigGroupDetailView;
+import com.somirk.platform.core.configgroup.model.ConfigGroupMetaView;
+import com.somirk.platform.core.configgroup.model.KeyPairView;
+import com.somirk.platform.core.configgroup.model.PaymentTestView;
+import com.somirk.platform.core.configgroup.model.SmsLogView;
+import com.somirk.platform.core.system.entity.SysConfig;
+import com.somirk.platform.core.system.mapper.SysConfigMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.security.KeyPairGenerator;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Base64;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+
+@Service
+public class ConfigGroupService {
+    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    private final SysConfigGroupMapper configGroupMapper;
+    private final SysSmsLogMapper smsLogMapper;
+    private final SysConfigMapper configMapper;
+    private final ObjectMapper objectMapper;
+
+    public ConfigGroupService(
+            SysConfigGroupMapper configGroupMapper,
+            SysSmsLogMapper smsLogMapper,
+            SysConfigMapper configMapper,
+            ObjectMapper objectMapper) {
+        this.configGroupMapper = configGroupMapper;
+        this.smsLogMapper = smsLogMapper;
+        this.configMapper = configMapper;
+        this.objectMapper = objectMapper;
+    }
+
+    public List<ConfigGroupMetaView> list() {
+        return configGroupMapper.selectListByQuery(QueryWrapper.create().orderBy("group_code", true)).stream()
+                .map(row -> new ConfigGroupMetaView(row.getGroupCode(), row.getGroupName()))
+                .toList();
+    }
+
+    public ConfigGroupDetailView get(String code) {
+        var row = requireGroup(code);
+        return new ConfigGroupDetailView(row.getGroupCode(), row.getGroupName(), row.getConfigValue());
+    }
+
+    @Transactional
+    public void save(String code, JsonNode body) {
+        var row = requireGroup(code);
+        try {
+            row.setConfigValue(objectMapper.writeValueAsString(body));
+        } catch (Exception e) {
+            throw new IllegalArgumentException("配置内容无效");
+        }
+        row.setUpdatedAt(Instant.now());
+        configGroupMapper.update(row);
+        syncAuthConfig(code, row.getConfigValue());
+    }
+
+    public void refresh() {
+        // 当前配置直接读库，预留缓存刷新入口
+    }
+
+    public void testEmail(String email) {
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("邮箱不能为空");
+        }
+    }
+
+    @Transactional
+    public void testSms(String phone) {
+        if (phone == null || phone.isBlank()) {
+            throw new IllegalArgumentException("手机号不能为空");
+        }
+        var log = new SysSmsLog();
+        log.setId(java.util.UUID.randomUUID());
+        log.setPhone(phone);
+        log.setContent(String.valueOf(ThreadLocalRandom.current().nextInt(100000, 1000000)));
+        log.setStatus(1);
+        log.setCreateTime(Instant.now());
+        log.setProvider("local");
+        log.setResultMsg("发送成功");
+        smsLogMapper.insert(log);
+    }
+
+    public List<SmsLogView> recentSmsLogs() {
+        return smsLogMapper.selectListByQuery(
+                        QueryWrapper.create().orderBy("create_time", false).limit(5))
+                .stream()
+                .map(row -> new SmsLogView(
+                        row.getId().toString(),
+                        row.getPhone(),
+                        row.getContent(),
+                        row.getStatus(),
+                        formatTime(row.getCreateTime())))
+                .toList();
+    }
+
+    public KeyPairView generateKeys() {
+        try {
+            var generator = KeyPairGenerator.getInstance("RSA");
+            generator.initialize(2048);
+            var pair = generator.generateKeyPair();
+            return new KeyPairView(
+                    Base64.getEncoder().encodeToString(pair.getPublic().getEncoded()),
+                    Base64.getEncoder().encodeToString(pair.getPrivate().getEncoded()));
+        } catch (Exception e) {
+            throw new IllegalStateException("密钥生成失败");
+        }
+    }
+
+    public PaymentTestView testPayment(String type) {
+        return new PaymentTestView(
+                "PAY" + System.currentTimeMillis(),
+                "",
+                "https://example.com/pay?type=" + (type == null ? "" : type));
+    }
+
+    private SysConfigGroup requireGroup(String code) {
+        var row = configGroupMapper.selectOneById(code);
+        if (row == null) {
+            throw new IllegalArgumentException("配置分组不存在");
+        }
+        return row;
+    }
+
+    private void syncAuthConfig(String groupCode, String configValue) {
+        String configKey = switch (groupCode) {
+            case "register" -> "auth.register";
+            case "login" -> "auth.login";
+            default -> null;
+        };
+        if (configKey == null) {
+            return;
+        }
+        var existing = configMapper.selectOneByQuery(QueryWrapper.create().where("config_key = ?", configKey));
+        if (existing == null) {
+            var row = new SysConfig();
+            row.setId(java.util.UUID.randomUUID());
+            row.setConfigKey(configKey);
+            row.setConfigValue(configValue);
+            row.setName("register".equals(groupCode) ? "注册配置" : "登录配置");
+            row.setRemark("由配置分组同步");
+            configMapper.insert(row);
+        } else {
+            existing.setConfigValue(configValue);
+            configMapper.update(existing);
+        }
+    }
+
+    private static String formatTime(Instant instant) {
+        if (instant == null) {
+            return "";
+        }
+        return TIME_FMT.format(instant.atZone(ZONE));
+    }
+}

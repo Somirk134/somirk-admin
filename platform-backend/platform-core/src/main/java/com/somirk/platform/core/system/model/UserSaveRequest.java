@@ -8,6 +8,8 @@ public record UserSaveRequest(
         String password,
         String displayName,
         String email,
+        String phone,
+        Integer gender,
         String status,
         UUID deptId,
         List<UUID> roleIds) {

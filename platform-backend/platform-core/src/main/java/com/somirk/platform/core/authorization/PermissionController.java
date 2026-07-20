@@ -1,6 +1,6 @@
 package com.somirk.platform.core.authorization;
 
-import com.somirk.platform.core.authorization.model.PermissionGrant;
+import com.somirk.platform.core.authorization.model.PermissionPayloadView;
 import com.somirk.platform.core.authorization.service.PermissionService;
 import com.somirk.platform.core.session.SessionSupport;
 import com.somirk.platform.shared.api.ApiResponse;
@@ -12,9 +12,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-import java.util.Map;
-
 @RestController
 @RequestMapping("/api/v1/permissions")
 public class PermissionController {
@@ -24,21 +21,12 @@ public class PermissionController {
         this.permissionService = permissionService;
     }
 
-    @GetMapping
-    @PreAuthorize("isAuthenticated()")
-    ApiResponse<List<PermissionGrant>> current(Authentication authentication, HttpServletRequest request) {
-        var userId = SessionSupport.requireUserId(request, authentication);
-        return ApiResponse.ok(permissionService.resolveGrants(userId), TraceId.current());
-    }
-
     @GetMapping("/codes")
     @PreAuthorize("isAuthenticated()")
-    ApiResponse<Map<String, Object>> codes(Authentication authentication, HttpServletRequest request) {
+    ApiResponse<PermissionPayloadView> codes(Authentication authentication, HttpServletRequest request) {
         var userId = SessionSupport.requireUserId(request, authentication);
+        var permissions = permissionService.resolveCodes(userId).stream().sorted().toList();
         var grants = permissionService.resolveGrants(userId);
-        return ApiResponse.ok(Map.of(
-                "permissions", grants.stream().map(PermissionGrant::code).toList(),
-                "grants", grants
-        ), TraceId.current());
+        return ApiResponse.ok(new PermissionPayloadView(permissions, grants), TraceId.current());
     }
 }

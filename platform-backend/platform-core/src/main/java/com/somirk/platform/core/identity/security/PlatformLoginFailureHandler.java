@@ -1,5 +1,6 @@
 package com.somirk.platform.core.identity.security;
 
+import com.somirk.platform.core.monitor.support.MonitorSupport;
 import com.somirk.platform.core.system.service.LogRecordService;
 import com.somirk.platform.core.system.support.ClientIpSupport;
 import com.somirk.platform.shared.api.TraceId;
@@ -27,7 +28,16 @@ public class PlatformLoginFailureHandler implements AuthenticationFailureHandler
             throws IOException {
         var username = request.getParameter("username");
         var message = resolveMessage(exception);
-        logRecordService.recordLogin(username, ClientIpSupport.resolve(request), false, message);
+        var ip = ClientIpSupport.resolve(request);
+        var userAgent = request.getHeader("User-Agent");
+        logRecordService.recordLogin(
+                username,
+                ip,
+                false,
+                message,
+                MonitorSupport.resolveLoginLocation(ip),
+                MonitorSupport.parseBrowser(userAgent),
+                MonitorSupport.parseOs(userAgent));
         writeJson(response, HttpServletResponse.SC_UNAUTHORIZED, message);
     }
 

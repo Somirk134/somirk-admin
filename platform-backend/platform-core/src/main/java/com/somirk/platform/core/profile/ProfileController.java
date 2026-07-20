@@ -2,6 +2,7 @@ package com.somirk.platform.core.profile;
 
 import com.somirk.platform.core.profile.model.PasswordChangeRequest;
 import com.somirk.platform.core.profile.model.ProfileUpdateRequest;
+import com.somirk.platform.core.profile.model.ProfileView;
 import com.somirk.platform.core.session.SessionSupport;
 import com.somirk.platform.shared.api.ApiResponse;
 import com.somirk.platform.shared.api.TraceId;
@@ -13,8 +14,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
-
 @RestController
 @RequestMapping("/api/v1/profile")
 public class ProfileController {
@@ -25,13 +24,13 @@ public class ProfileController {
     }
 
     @GetMapping
-    ApiResponse<Map<String, Object>> current(Authentication authentication, HttpServletRequest request) {
+    ApiResponse<ProfileView> current(Authentication authentication, HttpServletRequest request) {
         var userId = SessionSupport.requireUserId(request, authentication);
         return ApiResponse.ok(profileService.getProfile(userId), TraceId.current());
     }
 
     @PutMapping
-    ApiResponse<Map<String, Object>> update(
+    ApiResponse<ProfileView> update(
             Authentication authentication, HttpServletRequest request, @RequestBody ProfileUpdateRequest body) {
         var userId = SessionSupport.requireUserId(request, authentication);
         return ApiResponse.ok(profileService.updateProfile(userId, body), TraceId.current());

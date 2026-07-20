@@ -18,7 +18,7 @@ public class DashboardController {
     }
 
     @GetMapping("/stats")
-    @PreAuthorize("@permission.check('dashboard:view')")
+    @PreAuthorize("isAuthenticated()")
     ApiResponse<DashboardStatsView> stats() {
         return ApiResponse.ok(dashboardService.stats(), TraceId.current());
     }

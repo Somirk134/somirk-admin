@@ -23,6 +23,12 @@ public class DbUserDetailsService implements UserDetailsService {
         if ("PENDING".equals(user.getStatus())) {
             throw new DisabledException("账号待审核，请等待管理员审核通过后再登录");
         }
+        if ("REJECTED".equals(user.getStatus())) {
+            throw new DisabledException("账号审核未通过，请联系管理员");
+        }
+        if (Boolean.TRUE.equals(user.getQuit())) {
+            throw new DisabledException("账号已离职，无法登录");
+        }
         if (!"ACTIVE".equals(user.getStatus())) {
             throw new DisabledException("账号已停用，请联系管理员");
         }

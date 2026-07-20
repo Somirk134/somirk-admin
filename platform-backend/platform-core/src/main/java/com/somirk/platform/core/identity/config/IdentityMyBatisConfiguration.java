@@ -8,7 +8,12 @@ import org.springframework.context.annotation.Configuration;
         "com.somirk.platform.core.identity.mapper",
         "com.somirk.platform.core.navigation.mapper",
         "com.somirk.platform.core.authorization.mapper",
-        "com.somirk.platform.core.system.mapper"
+        "com.somirk.platform.core.system.mapper",
+        "com.somirk.platform.core.codegen.mapper",
+        "com.somirk.platform.core.configgroup.mapper",
+        "com.somirk.platform.core.file.mapper",
+        "com.somirk.platform.core.message.mapper",
+        "com.somirk.platform.core.monitor.mapper"
 })
 public class IdentityMyBatisConfiguration {
 }

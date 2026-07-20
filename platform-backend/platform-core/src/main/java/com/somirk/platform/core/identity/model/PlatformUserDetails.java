@@ -3,11 +3,15 @@ package com.somirk.platform.core.identity.model;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
-public class PlatformUserDetails implements UserDetails {
+public class PlatformUserDetails implements UserDetails, Serializable {
+    @Serial
+    private static final long serialVersionUID = 1L;
     private final UUID userId;
     private final String username;
     private final String passwordHash;

@@ -1,22 +1,31 @@
 package com.somirk.platform.core.identity.entity;
 
+import com.mybatisflex.annotation.Column;
 import com.mybatisflex.annotation.Id;
 import com.mybatisflex.annotation.Table;
+import com.somirk.platform.core.identity.support.UuidTypeHandler;
 
 import java.time.Instant;
 import java.util.UUID;
 
 @Table("sys_user")
 public class SysUser {
+    /**
+     * UUID 不在 Flex 默认列类型中；必须声明 TypeHandler，否则会被当成嵌套对象，SELECT 丢掉 id。
+     */
     @Id
+    @Column(typeHandler = UuidTypeHandler.class)
     private UUID id;
     private String username;
     private String passwordHash;
     private String displayName;
     private String email;
     private String phone;
+    private Integer gender;
     private String avatar;
     private String status;
+    @Column("is_quit")
+    private Boolean quit;
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -68,6 +77,14 @@ public class SysUser {
         this.phone = phone;
     }
 
+    public Integer getGender() {
+        return gender;
+    }
+
+    public void setGender(Integer gender) {
+        this.gender = gender;
+    }
+
     public String getAvatar() {
         return avatar;
     }
@@ -82,6 +99,14 @@ public class SysUser {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public Boolean getQuit() {
+        return quit;
+    }
+
+    public void setQuit(Boolean quit) {
+        this.quit = quit;
     }
 
     public Instant getCreatedAt() {

@@ -12,10 +12,6 @@ import com.somirk.platform.core.system.model.UserSaveRequest;
 import com.somirk.platform.core.system.service.DictConfigService;
 import com.somirk.platform.core.system.service.SystemAdminService;
 import com.somirk.platform.core.system.entity.SysConfig;
-import com.somirk.platform.core.system.entity.SysDictData;
-import com.somirk.platform.core.system.entity.SysDictType;
-import com.somirk.platform.core.system.entity.SysLoginLog;
-import com.somirk.platform.core.system.entity.SysOperLog;
 import com.somirk.platform.core.system.service.LogRecordService;
 import com.somirk.platform.shared.api.ApiResponse;
 import com.somirk.platform.shared.api.TraceId;
@@ -57,8 +53,8 @@ public class SystemAdminController {
 
     @PostMapping("/users")
     @PreAuthorize("@permission.check('system:user:add')")
-    ApiResponse<UUID> createUser(@RequestBody UserSaveRequest request) {
-        return ApiResponse.ok(systemAdminService.createUser(request), TraceId.current());
+    ApiResponse<String> createUser(@RequestBody UserSaveRequest request) {
+        return ApiResponse.ok(systemAdminService.createUser(request).toString(), TraceId.current());
     }
 
     @PutMapping("/users/{id}")
@@ -72,6 +68,34 @@ public class SystemAdminController {
     @PreAuthorize("@permission.check('system:user:delete')")
     ApiResponse<Void> deleteUser(@PathVariable UUID id) {
         systemAdminService.deleteUser(id);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @PostMapping("/users/{id}/approve")
+    @PreAuthorize("@permission.check('system:user:edit')")
+    ApiResponse<Void> approveUser(@PathVariable UUID id) {
+        systemAdminService.approveUser(id);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @PostMapping("/users/{id}/reject")
+    @PreAuthorize("@permission.check('system:user:edit')")
+    ApiResponse<Void> rejectUser(@PathVariable UUID id) {
+        systemAdminService.rejectUser(id);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @PostMapping("/users/{id}/reset-password")
+    @PreAuthorize("@permission.check('system:user:edit')")
+    ApiResponse<Void> resetUserPassword(@PathVariable UUID id) {
+        systemAdminService.resetUserPassword(id);
+        return ApiResponse.ok(null, TraceId.current());
+    }
+
+    @PostMapping("/users/{id}/quit")
+    @PreAuthorize("@permission.check('system:user:edit')")
+    ApiResponse<Void> toggleUserQuit(@PathVariable UUID id) {
+        systemAdminService.toggleUserQuit(id);
         return ApiResponse.ok(null, TraceId.current());
     }
 
@@ -89,8 +113,8 @@ public class SystemAdminController {
 
     @PostMapping("/roles")
     @PreAuthorize("@permission.check('system:role:add')")
-    ApiResponse<UUID> createRole(@RequestBody RoleSaveRequest request) {
-        return ApiResponse.ok(systemAdminService.createRole(request), TraceId.current());
+    ApiResponse<String> createRole(@RequestBody RoleSaveRequest request) {
+        return ApiResponse.ok(systemAdminService.createRole(request).toString(), TraceId.current());
     }
 
     @PutMapping("/roles/{id}")
@@ -155,14 +179,14 @@ public class SystemAdminController {
 
     @GetMapping("/dict/types")
     @PreAuthorize("@permission.check('system:dict:list')")
-    ApiResponse<List<SysDictType>> dictTypes() {
+    ApiResponse<List<Map<String, Object>>> dictTypes() {
         return ApiResponse.ok(dictConfigService.listDictTypes(), TraceId.current());
     }
 
     @PostMapping("/dict/types")
     @PreAuthorize("@permission.check('system:dict:add')")
-    ApiResponse<UUID> createDictType(@RequestBody DictTypeSaveRequest request) {
-        return ApiResponse.ok(dictConfigService.createDictType(request), TraceId.current());
+    ApiResponse<String> createDictType(@RequestBody DictTypeSaveRequest request) {
+        return ApiResponse.ok(dictConfigService.createDictType(request).toString(), TraceId.current());
     }
 
     @PutMapping("/dict/types/{id}")
@@ -181,14 +205,14 @@ public class SystemAdminController {
 
     @GetMapping("/dict/data/{typeCode}")
     @PreAuthorize("isAuthenticated()")
-    ApiResponse<List<SysDictData>> dictData(@PathVariable String typeCode) {
+    ApiResponse<List<Map<String, Object>>> dictData(@PathVariable String typeCode) {
         return ApiResponse.ok(dictConfigService.listDictData(typeCode), TraceId.current());
     }
 
     @PostMapping("/dict/data")
     @PreAuthorize("@permission.check('system:dict:add')")
-    ApiResponse<UUID> createDictData(@RequestBody DictDataSaveRequest request) {
-        return ApiResponse.ok(dictConfigService.createDictData(request), TraceId.current());
+    ApiResponse<String> createDictData(@RequestBody DictDataSaveRequest request) {
+        return ApiResponse.ok(dictConfigService.createDictData(request).toString(), TraceId.current());
     }
 
     @PutMapping("/dict/data/{id}")
@@ -239,13 +263,13 @@ public class SystemAdminController {
 
     @GetMapping("/oper-logs")
     @PreAuthorize("@permission.check('system:operlog:list')")
-    ApiResponse<List<SysOperLog>> operLogs() {
+    ApiResponse<List<Map<String, Object>>> operLogs() {
         return ApiResponse.ok(logRecordService.listOperLogs(), TraceId.current());
     }
 
     @GetMapping("/login-logs")
     @PreAuthorize("@permission.check('system:loginlog:list')")
-    ApiResponse<List<SysLoginLog>> loginLogs() {
+    ApiResponse<List<Map<String, Object>>> loginLogs() {
         return ApiResponse.ok(logRecordService.listLoginLogs(), TraceId.current());
     }
 }

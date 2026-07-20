@@ -19,13 +19,21 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashMap;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class SystemAdminService {
+    private static final String DEFAULT_PASSWORD = "Somirk@2026";
+    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
     private final SystemQueryMapper queryMapper;
     private final SysUserMapper userMapper;
     private final SysDeptMapper deptMapper;
@@ -49,11 +57,23 @@ public class SystemAdminService {
     }
 
     public List<Map<String, Object>> listUsers() {
-        return queryMapper.selectUsers().stream().<Map<String, Object>>map(row -> {
-            var copy = new HashMap<String, Object>(row);
-            var userId = (UUID) row.get("id");
-            copy.put("roleIds", queryMapper.selectRoleIdsByUserId(userId));
-            return copy;
+        return queryMapper.selectUsers().stream().map(row -> {
+            var userId = asUuid(get(row, "id"));
+            var map = new LinkedHashMap<String, Object>();
+            map.put("id", userId.toString());
+            map.put("username", asString(get(row, "username")));
+            map.put("displayName", asString(get(row, "displayName")));
+            map.put("email", asString(get(row, "email")));
+            map.put("phone", nullableString(get(row, "phone")));
+            map.put("gender", asInt(get(row, "gender"), 0));
+            map.put("status", asString(get(row, "status")));
+            map.put("isQuit", toBoolean(get(row, "isQuit")));
+            var deptId = get(row, "deptId");
+            map.put("deptId", deptId == null ? null : asUuid(deptId).toString());
+            map.put("deptName", asString(get(row, "deptName")));
+            map.put("roleIds", queryMapper.selectRoleIdsByUserId(userId));
+            map.put("createdAt", formatDateTime(get(row, "createdAt")));
+            return (Map<String, Object>) map;
         }).toList();
     }
 
@@ -67,10 +87,13 @@ public class SystemAdminService {
         user.setId(userId);
         user.setUsername(request.username());
         user.setPasswordHash(passwordEncoder.encode(
-                request.password() == null || request.password().isBlank() ? "Somirk@2026" : request.password()));
+                request.password() == null || request.password().isBlank() ? DEFAULT_PASSWORD : request.password()));
         user.setDisplayName(request.displayName());
         user.setEmail(request.email());
+        user.setPhone(request.phone());
+        user.setGender(request.gender() == null ? 0 : request.gender());
         user.setStatus(request.status() == null ? "ACTIVE" : request.status());
+        user.setQuit(false);
         userMapper.insert(user);
         jdbcTemplate.update("UPDATE sys_user SET dept_id = ? WHERE id = ?", request.deptId(), userId);
         assignRoles(userId, request.roleIds());
@@ -79,13 +102,16 @@ public class SystemAdminService {
 
     @Transactional
     public void updateUser(UUID userId, UserSaveRequest request) {
-        var user = userMapper.selectOneById(userId);
-        if (user == null) {
-            throw new IllegalArgumentException("用户不存在");
-        }
+        var user = requireUser(userId);
         user.setDisplayName(request.displayName());
         user.setEmail(request.email());
-        user.setStatus(request.status() == null ? user.getStatus() : request.status());
+        user.setPhone(request.phone());
+        if (request.gender() != null) {
+            user.setGender(request.gender());
+        }
+        if (request.status() != null && !"PENDING".equals(user.getStatus()) && !"REJECTED".equals(user.getStatus())) {
+            user.setStatus(request.status());
+        }
         if (request.password() != null && !request.password().isBlank()) {
             user.setPasswordHash(passwordEncoder.encode(request.password()));
         }
@@ -96,15 +122,67 @@ public class SystemAdminService {
 
     @Transactional
     public void deleteUser(UUID userId) {
+        var user = requireUser(userId);
+        if ("admin".equals(user.getUsername())) {
+            throw new IllegalArgumentException("不能删除超级管理员账号");
+        }
         jdbcTemplate.update("DELETE FROM sys_user_role WHERE user_id = ?", userId);
         userMapper.deleteById(userId);
     }
 
+    @Transactional
+    public void approveUser(UUID userId) {
+        var user = requireUser(userId);
+        if (!"PENDING".equals(user.getStatus())) {
+            throw new IllegalArgumentException("仅待审核用户可通过审核");
+        }
+        user.setStatus("ACTIVE");
+        userMapper.update(user);
+    }
+
+    @Transactional
+    public void rejectUser(UUID userId) {
+        var user = requireUser(userId);
+        if (!"PENDING".equals(user.getStatus())) {
+            throw new IllegalArgumentException("仅待审核用户可拒绝审核");
+        }
+        user.setStatus("REJECTED");
+        userMapper.update(user);
+    }
+
+    @Transactional
+    public void resetUserPassword(UUID userId) {
+        var user = requireUser(userId);
+        if ("PENDING".equals(user.getStatus())) {
+            throw new IllegalArgumentException("待审核用户不能重置密码");
+        }
+        user.setPasswordHash(passwordEncoder.encode(DEFAULT_PASSWORD));
+        userMapper.update(user);
+    }
+
+    @Transactional
+    public void toggleUserQuit(UUID userId) {
+        var user = requireUser(userId);
+        user.setQuit(!Boolean.TRUE.equals(user.getQuit()));
+        userMapper.update(user);
+    }
+
     public List<Map<String, Object>> listRoles() {
-        return queryMapper.selectRoles().stream().<Map<String, Object>>map(row -> {
-            var copy = new HashMap<String, Object>(row);
-            copy.put("permissionCodes", queryMapper.selectPermissionCodesByRoleId((UUID) row.get("id")));
-            return copy;
+        return queryMapper.selectRoles().stream().map(row -> {
+            var roleId = asUuid(get(row, "id"));
+            var map = new LinkedHashMap<String, Object>();
+            map.put("id", roleId.toString());
+            map.put("code", asString(get(row, "code")));
+            map.put("name", asString(get(row, "name")));
+            map.put("builtIn", toBoolean(get(row, "builtIn")));
+            map.put("memberCount", asInt(get(row, "memberCount"), 0));
+            map.put("permissionCodes", queryMapper.selectPermissionCodesByRoleId(roleId));
+            map.put("dataScope", asString(get(row, "dataScope"), "ALL"));
+            map.put("sort", asInt(get(row, "sort"), 0));
+            map.put("status", asString(get(row, "status"), "ACTIVE"));
+            map.put("remark", nullableString(get(row, "remark")));
+            map.put("createdAt", formatDateTime(get(row, "createdAt")));
+            return (Map<String, Object>) map;
         }).toList();
     }
 
@@ -116,15 +194,36 @@ public class SystemAdminService {
     public UUID createRole(RoleSaveRequest request) {
         var roleId = UUID.randomUUID();
         jdbcTemplate.update(
-                "INSERT INTO sys_role(id, code, name, built_in) VALUES (?, ?, ?, FALSE)",
-                roleId, request.code(), request.name());
+                """
+                        INSERT INTO sys_role(id, code, name, built_in, data_scope, sort, status, remark)
+                        VALUES (?, ?, ?, FALSE, ?, ?, ?, ?)
+                        """,
+                roleId,
+                request.code(),
+                request.name(),
+                request.dataScope() == null || request.dataScope().isBlank() ? "ALL" : request.dataScope(),
+                request.sort() == null ? 0 : request.sort(),
+                request.status() == null || request.status().isBlank() ? "ACTIVE" : request.status(),
+                request.remark());
         saveRolePermissions(roleId, request.permissionCodes());
         return roleId;
     }
 
     @Transactional
     public void updateRole(UUID roleId, RoleSaveRequest request) {
-        jdbcTemplate.update("UPDATE sys_role SET code = ?, name = ? WHERE id = ?", request.code(), request.name(), roleId);
+        jdbcTemplate.update(
+                """
+                        UPDATE sys_role
+                        SET code = ?, name = ?, data_scope = ?, sort = ?, status = ?, remark = ?
+                        WHERE id = ?
+                        """,
+                request.code(),
+                request.name(),
+                request.dataScope() == null || request.dataScope().isBlank() ? "ALL" : request.dataScope(),
+                request.sort() == null ? 0 : request.sort(),
+                request.status() == null || request.status().isBlank() ? "ACTIVE" : request.status(),
+                request.remark(),
+                roleId);
         saveRolePermissions(roleId, request.permissionCodes());
     }
 
@@ -205,6 +304,14 @@ public class SystemAdminService {
         deptMapper.deleteById(id);
     }
 
+    private SysUser requireUser(UUID userId) {
+        var user = userMapper.selectOneById(userId);
+        if (user == null) {
+            throw new IllegalArgumentException("用户不存在");
+        }
+        return user;
+    }
+
     private void assignRoles(UUID userId, List<UUID> roleIds) {
         jdbcTemplate.update("DELETE FROM sys_user_role WHERE user_id = ?", userId);
         if (roleIds == null) {
@@ -223,5 +330,88 @@ public class SystemAdminService {
                     SELECT ?, id FROM sys_permission WHERE code = ?
                     """, roleId, code);
         }
+    }
+
+    private Object get(Map<String, Object> row, String key) {
+        if (row.containsKey(key)) {
+            return row.get(key);
+        }
+        for (var entry : row.entrySet()) {
+            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(key)) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    private UUID asUuid(Object value) {
+        if (value instanceof UUID uuid) {
+            return uuid;
+        }
+        if (value == null) {
+            throw new IllegalArgumentException("缺少 id");
+        }
+        return UUID.fromString(value.toString());
+    }
+
+    private String asString(Object value) {
+        return asString(value, "");
+    }
+
+    private String asString(Object value, String defaultValue) {
+        if (value == null) {
+            return defaultValue;
+        }
+        return value.toString();
+    }
+
+    private String nullableString(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    private int asInt(Object value, int defaultValue) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value == null) {
+            return defaultValue;
+        }
+        return Integer.parseInt(value.toString());
+    }
+
+    private boolean toBoolean(Object value) {
+        if (value instanceof Boolean bool) {
+            return bool;
+        }
+        if (value instanceof Number number) {
+            return number.intValue() != 0;
+        }
+        if (value instanceof String text) {
+            return "true".equalsIgnoreCase(text) || "1".equals(text);
+        }
+        return false;
+    }
+
+    private String formatDateTime(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Instant instant) {
+            return DATE_TIME.withZone(ZONE).format(instant);
+        }
+        if (value instanceof LocalDateTime localDateTime) {
+            return DATE_TIME.format(localDateTime);
+        }
+        if (value instanceof java.sql.Timestamp timestamp) {
+            return DATE_TIME.format(timestamp.toLocalDateTime());
+        }
+        if (value instanceof java.util.Date date) {
+            return DATE_TIME.withZone(ZONE).format(date.toInstant());
+        }
+        var text = value.toString().trim();
+        if (text.length() >= 19) {
+            return text.substring(0, 19).replace('T', ' ');
+        }
+        return text;
     }
 }
