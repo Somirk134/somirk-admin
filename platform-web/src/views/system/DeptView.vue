@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h, onMounted, ref } from 'vue'
-import { NButton, NDataTable, NForm, NFormItem, NInput, NInputNumber, NModal, NSelect, NSpace, NTag, useMessage } from 'naive-ui'
+import { NButton, NCard, NDataTable, NForm, NFormItem, NInput, NInputNumber, NModal, NSelect, NSpace, NTag, useMessage } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
+import PageShell from '@/components/PageShell.vue'
 import { systemApi, type SystemDept } from '@/api/system'
 import { usePermissionStore } from '@/stores/permission'
 
@@ -68,18 +69,13 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="content-stack">
-    <header class="page-heading">
-      <div>
-        <span class="eyebrow">SYSTEM</span>
-        <h1>部门管理</h1>
-        <p>维护组织架构，供用户归属使用。</p>
-      </div>
+  <PageShell title="部门管理" subtitle="维护组织架构，供用户归属使用。">
+    <template #extra>
       <NButton v-if="permission.can('system:dept:add')" type="primary" @click="openCreate">新增部门</NButton>
-    </header>
-    <section class="surface-card admin-table">
+    </template>
+    <NCard :bordered="false">
       <NDataTable :columns="columns" :data="depts" :bordered="false" />
-    </section>
+    </NCard>
     <NModal v-model:show="showModal" preset="card" :title="editingId ? '编辑部门' : '新增部门'" style="width: 520px">
       <NForm label-placement="left" label-width="80">
         <NFormItem label="上级"><NSelect v-model:value="form.parentId" clearable :options="parentOptions()" /></NFormItem>
@@ -96,5 +92,5 @@ onMounted(load)
         </NSpace>
       </template>
     </NModal>
-  </div>
+  </PageShell>
 </template>

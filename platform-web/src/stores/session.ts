@@ -5,7 +5,7 @@ import type { PermissionGrant } from '@/types/permission'
 
 export interface Session {
   authenticated: boolean
-  user: { id: string; username: string; displayName: string; email?: string }
+  user: { id: string; username: string; displayName: string; email?: string; phone?: string; avatar?: string }
   permissions: string[]
   grants?: PermissionGrant[]
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h, onMounted, ref } from 'vue'
-import { NButton, NDataTable, NForm, NFormItem, NInput, NModal, NSelect, NSpace, NTag, useMessage } from 'naive-ui'
+import { NButton, NCard, NDataTable, NForm, NFormItem, NInput, NModal, NSelect, NSpace, NTag, useMessage } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
+import PageShell from '@/components/PageShell.vue'
 import { systemApi, type SystemRole } from '@/api/system'
 import { usePermissionStore } from '@/stores/permission'
 
@@ -70,18 +71,13 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="content-stack">
-    <header class="page-heading">
-      <div>
-        <span class="eyebrow">SYSTEM</span>
-        <h1>角色管理</h1>
-        <p>配置角色与权限码的绑定关系。</p>
-      </div>
+  <PageShell title="角色管理" subtitle="配置角色与权限码的绑定关系。">
+    <template #extra>
       <NButton v-if="permission.can('system:role:add')" type="primary" @click="openCreate">新增角色</NButton>
-    </header>
-    <section class="surface-card admin-table">
+    </template>
+    <NCard :bordered="false">
       <NDataTable :columns="columns" :data="roles" :bordered="false" />
-    </section>
+    </NCard>
     <NModal v-model:show="showModal" preset="card" :title="editingId ? '编辑角色' : '新增角色'" style="width: 560px">
       <NForm label-placement="left" label-width="80">
         <NFormItem label="编码"><NInput v-model:value="form.code" /></NFormItem>
@@ -95,5 +91,5 @@ onMounted(load)
         </NSpace>
       </template>
     </NModal>
-  </div>
+  </PageShell>
 </template>

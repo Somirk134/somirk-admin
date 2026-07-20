@@ -1,0 +1,103 @@
+import type { GlobalThemeOverrides } from 'naive-ui'
+
+export const THEME_COLORS = [
+  { name: '薄荷绿', color: '#18a058' },
+  { name: '拂晓蓝', color: '#1890ff' },
+  { name: '薄暮', color: '#f5222d' },
+  { name: '火山', color: '#fa541c' },
+  { name: '日暮', color: '#faad14' },
+  { name: '明青', color: '#13c2c2' },
+  { name: '极客蓝', color: '#2f54eb' },
+  { name: '酱紫', color: '#722ed1' }
+]
+
+function lighten(hex: string, amount: number) {
+  const h = hex.replace('#', '')
+  const r = Math.min(255, parseInt(h.slice(0, 2), 16) + amount)
+  const g = Math.min(255, parseInt(h.slice(2, 4), 16) + amount)
+  const b = Math.min(255, parseInt(h.slice(4, 6), 16) + amount)
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`
+}
+
+function darken(hex: string, amount: number) {
+  const h = hex.replace('#', '')
+  const r = Math.max(0, parseInt(h.slice(0, 2), 16) - amount)
+  const g = Math.max(0, parseInt(h.slice(2, 4), 16) - amount)
+  const b = Math.max(0, parseInt(h.slice(4, 6), 16) - amount)
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`
+}
+
+export function adjustColor(hex: string, amount: number) {
+  return amount >= 0 ? lighten(hex, amount) : darken(hex, Math.abs(amount))
+}
+
+function palette(baseColor: string) {
+  return {
+    primary: baseColor,
+    hover: lighten(baseColor, 30),
+    pressed: darken(baseColor, 20),
+    suppl: darken(baseColor, 10),
+    light: lighten(baseColor, 60),
+    lighter: lighten(baseColor, 80)
+  }
+}
+
+export function lightThemeOverrides(primaryColor: string): GlobalThemeOverrides {
+  const colors = palette(primaryColor)
+  return {
+    common: {
+      primaryColor: colors.primary,
+      primaryColorHover: colors.hover,
+      primaryColorPressed: colors.pressed,
+      primaryColorSuppl: colors.suppl,
+      borderRadius: '8px',
+      borderRadiusSmall: '6px',
+      bodyColor: '#f3f4f6',
+      cardColor: '#ffffff',
+      hoverColor: '#f3f4f6'
+    },
+    Button: { borderRadiusMedium: '8px', heightMedium: '36px' },
+    Card: { borderRadius: '12px', paddingMedium: '20px' },
+    DataTable: { borderRadius: '12px', thColor: '#f9fafb', thFontWeight: '600' },
+    Input: { borderRadius: '8px', heightMedium: '36px' },
+    Menu: {
+      itemHeight: '44px',
+      borderRadius: '8px',
+      itemColorActive: '#f3f4f6',
+      itemColorActiveHover: '#e5e7eb',
+      itemTextColorActive: colors.primary,
+      itemIconColorActive: colors.primary
+    },
+    Dialog: { borderRadius: '12px' }
+  }
+}
+
+export function darkThemeOverrides(primaryColor: string): GlobalThemeOverrides {
+  const colors = palette(primaryColor)
+  return {
+    common: {
+      primaryColor: colors.light,
+      primaryColorHover: colors.lighter,
+      primaryColorPressed: colors.primary,
+      primaryColorSuppl: colors.hover,
+      bodyColor: '#101014',
+      cardColor: '#18181c',
+      borderColor: '#3f3f46',
+      hoverColor: '#27272a',
+      borderRadius: '8px'
+    },
+    Button: { borderRadiusMedium: '8px', heightMedium: '36px' },
+    Card: { borderRadius: '12px', color: '#18181c', borderColor: '#3f3f46' },
+    DataTable: { borderRadius: '12px', thColor: '#262629', tdColor: '#18181c' },
+    Input: { borderRadius: '8px', color: '#27272a', border: '1px solid #3f3f46' },
+    Menu: {
+      itemHeight: '44px',
+      borderRadius: '8px',
+      color: '#18181c',
+      itemColorActive: '#27272a',
+      itemTextColorActive: colors.light,
+      itemIconColorActive: colors.light
+    },
+    Dialog: { borderRadius: '12px', color: '#18181c' }
+  }
+}

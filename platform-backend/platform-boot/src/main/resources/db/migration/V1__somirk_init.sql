@@ -1,121 +1,136 @@
--- Somirk Admin 初始化脚本（对齐 mars-admin 单应用后台范围）
+-- Somirk Admin 初始化脚本（MySQL 8）
 -- 重建库：docker compose -f deploy/compose.yml down -v && docker compose -f deploy/compose.yml up -d
 
 CREATE TABLE sys_dept (
-    id UUID PRIMARY KEY,
-    parent_id UUID REFERENCES sys_dept(id) ON DELETE SET NULL,
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    parent_id CHAR(36) NULL,
     name VARCHAR(128) NOT NULL,
     sort INT NOT NULL DEFAULT 0,
     status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    CONSTRAINT fk_dept_parent FOREIGN KEY (parent_id) REFERENCES sys_dept(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE sys_user (
-    id UUID PRIMARY KEY,
-    username VARCHAR(64) NOT NULL UNIQUE,
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    username VARCHAR(64) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     display_name VARCHAR(128) NOT NULL,
-    email VARCHAR(255),
+    email VARCHAR(255) NULL,
+    phone VARCHAR(32) NULL,
+    avatar VARCHAR(512) NULL,
     status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE',
-    dept_id UUID REFERENCES sys_dept(id),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+    dept_id CHAR(36) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    UNIQUE KEY uk_user_username (username),
+    CONSTRAINT fk_user_dept FOREIGN KEY (dept_id) REFERENCES sys_dept(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE sys_role (
-    id UUID PRIMARY KEY,
-    code VARCHAR(64) NOT NULL UNIQUE,
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    code VARCHAR(64) NOT NULL,
     name VARCHAR(128) NOT NULL,
-    built_in BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+    built_in TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    UNIQUE KEY uk_role_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE sys_permission (
-    id UUID PRIMARY KEY,
-    code VARCHAR(128) NOT NULL UNIQUE,
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    code VARCHAR(128) NOT NULL,
     name VARCHAR(128) NOT NULL,
     type VARCHAR(32) NOT NULL DEFAULT 'ACTION',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    UNIQUE KEY uk_permission_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE sys_role_permission (
-    role_id UUID NOT NULL REFERENCES sys_role(id) ON DELETE CASCADE,
-    permission_id UUID NOT NULL REFERENCES sys_permission(id) ON DELETE CASCADE,
-    PRIMARY KEY (role_id, permission_id)
-);
+    role_id CHAR(36) NOT NULL,
+    permission_id CHAR(36) NOT NULL,
+    PRIMARY KEY (role_id, permission_id),
+    CONSTRAINT fk_rp_role FOREIGN KEY (role_id) REFERENCES sys_role(id) ON DELETE CASCADE,
+    CONSTRAINT fk_rp_permission FOREIGN KEY (permission_id) REFERENCES sys_permission(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE sys_user_role (
-    user_id UUID NOT NULL REFERENCES sys_user(id) ON DELETE CASCADE,
-    role_id UUID NOT NULL REFERENCES sys_role(id) ON DELETE CASCADE,
-    PRIMARY KEY (user_id, role_id)
-);
+    user_id CHAR(36) NOT NULL,
+    role_id CHAR(36) NOT NULL,
+    PRIMARY KEY (user_id, role_id),
+    CONSTRAINT fk_ur_user FOREIGN KEY (user_id) REFERENCES sys_user(id) ON DELETE CASCADE,
+    CONSTRAINT fk_ur_role FOREIGN KEY (role_id) REFERENCES sys_role(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE sys_navigation (
-    id VARCHAR(128) PRIMARY KEY,
-    parent_id VARCHAR(128) REFERENCES sys_navigation(id) ON DELETE CASCADE,
+    id VARCHAR(128) NOT NULL PRIMARY KEY,
+    parent_id VARCHAR(128) NULL,
     name VARCHAR(128) NOT NULL,
-    path VARCHAR(512),
-    icon VARCHAR(64),
-    permission VARCHAR(128),
+    path VARCHAR(512) NULL,
+    icon VARCHAR(64) NULL,
+    permission VARCHAR(128) NULL,
     type VARCHAR(32) NOT NULL DEFAULT 'ROUTE',
     sort INT NOT NULL DEFAULT 0,
-    visible BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+    visible TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    CONSTRAINT fk_nav_parent FOREIGN KEY (parent_id) REFERENCES sys_navigation(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE sys_dict_type (
-    id UUID PRIMARY KEY,
-    code VARCHAR(64) NOT NULL UNIQUE,
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    code VARCHAR(64) NOT NULL,
     name VARCHAR(128) NOT NULL,
     status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE',
-    remark VARCHAR(512),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+    remark VARCHAR(512) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    UNIQUE KEY uk_dict_type_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE sys_dict_data (
-    id UUID PRIMARY KEY,
-    type_code VARCHAR(64) NOT NULL REFERENCES sys_dict_type(code) ON DELETE CASCADE,
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    type_code VARCHAR(64) NOT NULL,
     label VARCHAR(128) NOT NULL,
     value VARCHAR(128) NOT NULL,
     sort INT NOT NULL DEFAULT 0,
     status VARCHAR(24) NOT NULL DEFAULT 'ACTIVE',
-    remark VARCHAR(512),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (type_code, value)
-);
+    remark VARCHAR(512) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    UNIQUE KEY uk_dict_data_type_value (type_code, value),
+    CONSTRAINT fk_dict_data_type FOREIGN KEY (type_code) REFERENCES sys_dict_type(code) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE sys_config (
-    id UUID PRIMARY KEY,
-    config_key VARCHAR(128) NOT NULL UNIQUE,
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    config_key VARCHAR(128) NOT NULL,
     config_value TEXT NOT NULL,
     name VARCHAR(128) NOT NULL,
-    remark VARCHAR(512),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+    remark VARCHAR(512) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    UNIQUE KEY uk_config_key (config_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE sys_oper_log (
-    id UUID PRIMARY KEY,
-    user_id UUID,
-    username VARCHAR(64),
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    user_id CHAR(36) NULL,
+    username VARCHAR(64) NULL,
     module VARCHAR(64) NOT NULL,
     action VARCHAR(128) NOT NULL,
     request_method VARCHAR(16) NOT NULL,
     request_uri VARCHAR(512) NOT NULL,
-    ip VARCHAR(64),
+    ip VARCHAR(64) NULL,
     status VARCHAR(16) NOT NULL,
-    error_msg VARCHAR(1024),
+    error_msg VARCHAR(1024) NULL,
     duration_ms BIGINT NOT NULL DEFAULT 0,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE sys_login_log (
-    id UUID PRIMARY KEY,
+    id CHAR(36) NOT NULL PRIMARY KEY,
     username VARCHAR(64) NOT NULL,
-    ip VARCHAR(64),
+    ip VARCHAR(64) NULL,
     status VARCHAR(16) NOT NULL,
-    message VARCHAR(512),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+    message VARCHAR(512) NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE INDEX idx_user_role_user ON sys_user_role(user_id);
 CREATE INDEX idx_navigation_parent ON sys_navigation(parent_id);
@@ -131,7 +146,7 @@ INSERT INTO sys_user (id, username, password_hash, display_name, email, status, 
 ('0190f6c4-6200-7000-8000-000000000101', 'admin', '{bcrypt}$2b$10$2T0SmI.TXZd7QA44SU0XAOVM4msfhmgeVFWFFSLC88DZmec4jQXPG', '管理员', 'admin@somirk.dev', 'ACTIVE', '0190f6c4-6200-7000-8000-000000000501');
 
 INSERT INTO sys_role (id, code, name, built_in) VALUES
-('0190f6c4-6200-7000-8000-000000000401', 'admin', '超级管理员', TRUE);
+('0190f6c4-6200-7000-8000-000000000401', 'admin', '超级管理员', 1);
 
 INSERT INTO sys_permission (id, code, name, type) VALUES
 ('0190f6c4-6200-7000-8000-000000000201', 'dashboard:view', '控制台', 'MENU'),
@@ -169,16 +184,16 @@ INSERT INTO sys_user_role (user_id, role_id) VALUES
 ('0190f6c4-6200-7000-8000-000000000101', '0190f6c4-6200-7000-8000-000000000401');
 
 INSERT INTO sys_navigation (id, parent_id, name, path, icon, permission, type, sort, visible) VALUES
-('dashboard', NULL, '控制台', '/', 'dashboard', 'dashboard:view', 'ROUTE', 10, TRUE),
-('system', NULL, '系统管理', NULL, 'settings', NULL, 'DIR', 100, TRUE),
-('system-user', 'system', '用户管理', '/system/user', 'user', 'system:user:list', 'ROUTE', 110, TRUE),
-('system-role', 'system', '角色管理', '/system/role', 'user-role', 'system:role:list', 'ROUTE', 120, TRUE),
-('system-menu', 'system', '菜单管理', '/system/menu', 'menu', 'system:menu:list', 'ROUTE', 130, TRUE),
-('system-dept', 'system', '部门管理', '/system/dept', 'tree-view', 'system:dept:list', 'ROUTE', 140, TRUE),
-('system-dict', 'system', '字典管理', '/system/dict', 'catalog', 'system:dict:list', 'ROUTE', 150, TRUE),
-('system-config', 'system', '参数配置', '/system/config', 'settings-adjust', 'system:config:list', 'ROUTE', 160, TRUE),
-('system-operlog', 'system', '操作日志', '/system/oper-log', 'document', 'system:operlog:list', 'ROUTE', 170, TRUE),
-('system-loginlog', 'system', '登录日志', '/system/login-log', 'login', 'system:loginlog:list', 'ROUTE', 180, TRUE);
+('dashboard', NULL, '控制台', '/', 'dashboard', 'dashboard:view', 'ROUTE', 10, 1),
+('system', NULL, '系统管理', NULL, 'settings', NULL, 'DIR', 100, 1),
+('system-user', 'system', '用户管理', '/system/user', 'user', 'system:user:list', 'ROUTE', 110, 1),
+('system-role', 'system', '角色管理', '/system/role', 'user-role', 'system:role:list', 'ROUTE', 120, 1),
+('system-menu', 'system', '菜单管理', '/system/menu', 'menu', 'system:menu:list', 'ROUTE', 130, 1),
+('system-dept', 'system', '部门管理', '/system/dept', 'tree-view', 'system:dept:list', 'ROUTE', 140, 1),
+('system-dict', 'system', '字典管理', '/system/dict', 'catalog', 'system:dict:list', 'ROUTE', 150, 1),
+('system-config', 'system', '参数配置', '/system/config', 'settings-adjust', 'system:config:list', 'ROUTE', 160, 1),
+('system-operlog', 'system', '操作日志', '/system/oper-log', 'document', 'system:operlog:list', 'ROUTE', 170, 1),
+('system-loginlog', 'system', '登录日志', '/system/login-log', 'login', 'system:loginlog:list', 'ROUTE', 180, 1);
 
 INSERT INTO sys_dict_type (id, code, name, remark) VALUES
 ('0190f6c4-6200-7000-8000-000000000601', 'sys_user_status', '用户状态', '启用/停用'),

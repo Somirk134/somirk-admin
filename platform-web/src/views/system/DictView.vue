@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref } from 'vue'
-import { NButton, NDataTable, NForm, NFormItem, NGrid, NGridItem, NInput, NInputNumber, NModal, NSelect, NSpace, NTag, useMessage } from 'naive-ui'
+import { NButton, NCard, NDataTable, NForm, NFormItem, NGrid, NGridItem, NInput, NInputNumber, NModal, NSelect, NSpace, NTag, useMessage } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
+import PageShell from '@/components/PageShell.vue'
 import { systemApi, type DictData, type DictType } from '@/api/system'
 import { usePermissionStore } from '@/stores/permission'
 
@@ -145,30 +146,26 @@ onMounted(loadTypes)
 </script>
 
 <template>
-  <div class="content-stack">
-    <header class="page-heading">
-      <div>
-        <span class="eyebrow">SYSTEM</span>
-        <h1>字典管理</h1>
-        <p>维护字典类型与字典数据，供全站下拉选项复用。</p>
-      </div>
+  <PageShell title="字典管理" subtitle="维护字典类型与字典数据，供全站下拉选项复用。">
+    <template #extra>
       <NButton v-if="permission.can('system:dict:add')" type="primary" @click="openCreateType">新增类型</NButton>
-    </header>
-    <NGrid :cols="2" :x-gap="16">
-      <NGridItem>
-        <section class="surface-card admin-table">
-          <h3 class="panel-title">字典类型</h3>
+    </template>
+    <NGrid :cols="2" :x-gap="16" responsive="screen" item-responsive>
+      <NGridItem span="2 m:1">
+        <NCard title="字典类型" :bordered="false">
           <NDataTable :columns="typeColumns" :data="types" :bordered="false" :row-key="row => row.id" />
-        </section>
+        </NCard>
       </NGridItem>
-      <NGridItem>
-        <section class="surface-card admin-table">
-          <div class="panel-heading">
-            <h3 class="panel-title">字典数据{{ selectedType ? ` · ${selectedType.name}` : '' }}</h3>
-            <NButton v-if="selectedType && permission.can('system:dict:add')" size="small" type="primary" @click="openCreateData">新增数据</NButton>
-          </div>
+      <NGridItem span="2 m:1">
+        <NCard :bordered="false">
+          <template #header>
+            <NSpace justify="space-between" align="center" style="width: 100%">
+              <span>字典数据{{ selectedType ? ` · ${selectedType.name}` : '' }}</span>
+              <NButton v-if="selectedType && permission.can('system:dict:add')" size="small" type="primary" @click="openCreateData">新增数据</NButton>
+            </NSpace>
+          </template>
           <NDataTable :columns="dataColumns" :data="dataRows" :bordered="false" />
-        </section>
+        </NCard>
       </NGridItem>
     </NGrid>
 
@@ -203,11 +200,5 @@ onMounted(loadTypes)
         </NSpace>
       </template>
     </NModal>
-  </div>
+  </PageShell>
 </template>
-
-<style scoped>
-.panel-title { margin: 0 0 12px; font-size: 15px; }
-.panel-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.panel-heading .panel-title { margin: 0; }
-</style>

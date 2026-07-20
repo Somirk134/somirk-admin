@@ -14,7 +14,14 @@ const router = createRouter({
       path: '/',
       name: SHELL_ROUTE_NAME,
       component: PlatformLayout,
-      children: []
+      children: [
+        {
+          path: 'profile',
+          name: 'profile',
+          component: () => import('@/views/ProfileView.vue'),
+          meta: { title: '个人中心' }
+        }
+      ]
     }
   ]
 })

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h, onMounted, ref } from 'vue'
-import { NDataTable, NTag } from 'naive-ui'
+import { NCard, NDataTable, NTag } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
+import PageShell from '@/components/PageShell.vue'
 import { systemApi, type OperLog } from '@/api/system'
 
 const logs = ref<OperLog[]>([])
@@ -31,16 +32,9 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="content-stack">
-    <header class="page-heading">
-      <div>
-        <span class="eyebrow">SYSTEM</span>
-        <h1>操作日志</h1>
-        <p>记录系统管理模块的增删改操作，最近 200 条。</p>
-      </div>
-    </header>
-    <section class="surface-card admin-table">
+  <PageShell title="操作日志" subtitle="记录系统管理模块的增删改操作，最近 200 条。">
+    <NCard :bordered="false">
       <NDataTable :columns="columns" :data="logs" :bordered="false" :scroll-x="1200" />
-    </section>
-  </div>
+    </NCard>
+  </PageShell>
 </template>

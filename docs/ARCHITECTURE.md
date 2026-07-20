@@ -24,7 +24,7 @@ Somirk-Admin/
 |----|------|
 | 后端 | Spring Boot 4.1、Spring Security（Session + CSRF）、MyBatis-Flex、Flyway |
 | 会话 | Spring Session Redis |
-| 数据库 | PostgreSQL 18 |
+| 数据库 | MySQL 8 |
 | 前端 | Vue 3、Vite、Naive UI、Pinia、Vue Router |
 | JDK | 25 |
 

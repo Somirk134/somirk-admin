@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref } from 'vue'
-import { NButton, NDataTable, NForm, NFormItem, NInput, NInputNumber, NModal, NSelect, NSpace, NSwitch, useMessage } from 'naive-ui'
+import { NButton, NCard, NDataTable, NForm, NFormItem, NInput, NInputNumber, NModal, NSelect, NSpace, NSwitch, useMessage } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
+import PageShell from '@/components/PageShell.vue'
 import { systemApi } from '@/api/system'
 import type { NavigationItem } from '@/types/navigation'
 import { useNavigationStore } from '@/stores/navigation'
@@ -108,18 +109,13 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="content-stack">
-    <header class="page-heading">
-      <div>
-        <span class="eyebrow">SYSTEM</span>
-        <h1>菜单管理</h1>
-        <p>维护导航树，保存后动态路由会自动刷新。</p>
-      </div>
+  <PageShell title="菜单管理" subtitle="维护导航树，保存后动态路由会自动刷新。">
+    <template #extra>
       <NButton v-if="permission.can('system:menu:add')" type="primary" @click="openCreate">新增菜单</NButton>
-    </header>
-    <section class="surface-card admin-table">
+    </template>
+    <NCard :bordered="false">
       <NDataTable :columns="columns" :data="flatMenus" :bordered="false" />
-    </section>
+    </NCard>
     <NModal v-model:show="showModal" preset="card" :title="editing ? '编辑菜单' : '新增菜单'" style="width: 560px">
       <NForm label-placement="left" label-width="80">
         <NFormItem v-if="editing" label="ID"><NInput v-model:value="form.id" disabled /></NFormItem>
@@ -141,5 +137,5 @@ onMounted(load)
         </NSpace>
       </template>
     </NModal>
-  </div>
+  </PageShell>
 </template>

@@ -1,15 +1,24 @@
 name: somirk-platform
 services:
-  postgres:
-    image: postgres:18-alpine
+  mysql:
+    image: mysql:8.4
     environment:
-      POSTGRES_DB: somirk
-      POSTGRES_USER: somirk
-      POSTGRES_PASSWORD: somirk_dev
+      MYSQL_DATABASE: somirk
+      MYSQL_USER: somirk
+      MYSQL_PASSWORD: somirk_dev
+      MYSQL_ROOT_PASSWORD: somirk_root
       TZ: Asia/Shanghai
-    ports: ["5432:5432"]
-    volumes: ["./data/postgres:/var/lib/postgresql/data"]
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U somirk -d somirk"], interval: 5s, timeout: 3s, retries: 20 }
+    ports: ["3306:3306"]
+    volumes: ["./data/mysql:/var/lib/mysql"]
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-usomirk", "-psomirk_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
   redis:
     image: redis:8-alpine
     command: ["redis-server", "--appendonly", "yes"]
@@ -25,4 +34,3 @@ services:
     ports: ["9000:9000", "9001:9001"]
     volumes: ["./data/minio:/data"]
     healthcheck: { test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"], interval: 10s, timeout: 5s, retries: 20 }
-

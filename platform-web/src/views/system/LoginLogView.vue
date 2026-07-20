@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h, onMounted, ref } from 'vue'
-import { NDataTable, NTag } from 'naive-ui'
+import { NCard, NDataTable, NTag } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
+import PageShell from '@/components/PageShell.vue'
 import { systemApi, type LoginLog } from '@/api/system'
 
 const logs = ref<LoginLog[]>([])
@@ -27,16 +28,9 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="content-stack">
-    <header class="page-heading">
-      <div>
-        <span class="eyebrow">SYSTEM</span>
-        <h1>登录日志</h1>
-        <p>记录登录成功与失败事件，最近 200 条。</p>
-      </div>
-    </header>
-    <section class="surface-card admin-table">
+  <PageShell title="登录日志" subtitle="记录登录成功与失败事件，最近 200 条。">
+    <NCard :bordered="false">
       <NDataTable :columns="columns" :data="logs" :bordered="false" />
-    </section>
-  </div>
+    </NCard>
+  </PageShell>
 </template>

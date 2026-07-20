@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref } from 'vue'
-import { NButton, NDataTable, NForm, NFormItem, NInput, NModal, NSelect, NSpace, NTag, useMessage } from 'naive-ui'
+import { NButton, NCard, NDataTable, NForm, NFormItem, NInput, NModal, NSelect, NSpace, NTag, useMessage } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
+import PageShell from '@/components/PageShell.vue'
 import { systemApi, type SystemDept, type SystemRole, type SystemUser } from '@/api/system'
 import { usePermissionStore } from '@/stores/permission'
 
@@ -97,18 +98,13 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="content-stack">
-    <header class="page-heading">
-      <div>
-        <span class="eyebrow">SYSTEM</span>
-        <h1>用户管理</h1>
-        <p>维护系统账号、部门归属与角色分配。</p>
-      </div>
+  <PageShell title="用户管理" subtitle="维护系统账号、部门归属与角色分配。">
+    <template #extra>
       <NButton v-if="permission.can('system:user:add')" type="primary" @click="openCreate">新增用户</NButton>
-    </header>
-    <section class="surface-card admin-table">
+    </template>
+    <NCard :bordered="false">
       <NDataTable :columns="columns" :data="users" :bordered="false" />
-    </section>
+    </NCard>
     <NModal v-model:show="showModal" preset="card" :title="editingId ? '编辑用户' : '新增用户'" style="width: 520px">
       <NForm label-placement="left" label-width="80">
         <NFormItem label="用户名"><NInput v-model:value="form.username" :disabled="!!editingId" /></NFormItem>
@@ -126,5 +122,5 @@ onMounted(load)
         </NSpace>
       </template>
     </NModal>
-  </div>
+  </PageShell>
 </template>

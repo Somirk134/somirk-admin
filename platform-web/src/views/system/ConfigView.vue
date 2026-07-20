@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { h, onMounted, ref } from 'vue'
-import { NButton, NDataTable, NForm, NFormItem, NInput, NModal, NSpace, useMessage } from 'naive-ui'
+import { NButton, NCard, NDataTable, NForm, NFormItem, NInput, NModal, NSpace, useMessage } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
+import PageShell from '@/components/PageShell.vue'
 import { systemApi, type SystemConfig } from '@/api/system'
 import { usePermissionStore } from '@/stores/permission'
 
@@ -66,18 +67,13 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="content-stack">
-    <header class="page-heading">
-      <div>
-        <span class="eyebrow">SYSTEM</span>
-        <h1>参数配置</h1>
-        <p>维护系统运行参数，如站点名称、默认密码等。</p>
-      </div>
+  <PageShell title="参数配置" subtitle="维护系统运行参数，如站点名称、默认密码等。">
+    <template #extra>
       <NButton v-if="permission.can('system:config:add')" type="primary" @click="openCreate">新增参数</NButton>
-    </header>
-    <section class="surface-card admin-table">
+    </template>
+    <NCard :bordered="false">
       <NDataTable :columns="columns" :data="configs" :bordered="false" />
-    </section>
+    </NCard>
     <NModal v-model:show="showModal" preset="card" :title="editingId ? '编辑参数' : '新增参数'" style="width: 560px">
       <NForm label-placement="left" label-width="80">
         <NFormItem label="参数键"><NInput v-model:value="form.configKey" :disabled="!!editingId" placeholder="sys.site.name" /></NFormItem>
@@ -92,5 +88,5 @@ onMounted(load)
         </NSpace>
       </template>
     </NModal>
-  </div>
+  </PageShell>
 </template>

@@ -31,7 +31,13 @@ public class IdentityService {
 
     public UserProfile requireUserProfile(UUID userId) {
         return findActiveUserById(userId)
-                .map(user -> new UserProfile(user.getId(), user.getUsername(), user.getDisplayName(), user.getEmail()))
+                .map(user -> new UserProfile(
+                        user.getId(),
+                        user.getUsername(),
+                        user.getDisplayName(),
+                        user.getEmail(),
+                        user.getPhone(),
+                        user.getAvatar()))
                 .orElseThrow(() -> new IllegalStateException("会话用户不存在或已停用"));
     }
 }

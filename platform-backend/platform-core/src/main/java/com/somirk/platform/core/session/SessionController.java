@@ -36,7 +36,9 @@ public class SessionController {
                         "id", profile.id(),
                         "username", profile.username(),
                         "displayName", profile.displayName(),
-                        "email", profile.email() == null ? "" : profile.email()),
+                        "email", profile.email() == null ? "" : profile.email(),
+                        "phone", profile.phone() == null ? "" : profile.phone(),
+                        "avatar", profile.avatar() == null ? "" : profile.avatar()),
                 "permissions", permissions,
                 "grants", grants
         ), TraceId.current());

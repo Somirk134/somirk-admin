@@ -5,7 +5,14 @@ let csrf: { headerName: string; token: string } | null = null
 async function ensureCsrf() {
   if (!csrf) {
     const response = await fetch('/api/v1/session/csrf', { credentials: 'include' })
-    const body = await response.json() as ApiResponse<typeof csrf>
+    if (!response.ok) {
+      throw new Error('无法连接后端服务，请确认后端已启动（端口 8080）')
+    }
+    const text = await response.text()
+    if (!text) {
+      throw new Error('后端返回空响应，请确认服务正常运行')
+    }
+    const body = JSON.parse(text) as ApiResponse<typeof csrf>
     csrf = body.data
   }
   return csrf
@@ -24,6 +31,17 @@ export async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
     throw new Error(problem.detail ?? '请求失败')
   }
   return (await response.json() as ApiResponse<T>).data
+}
+
+export async function logout() {
+  const token = await ensureCsrf()
+  const response = await fetch('/api/v1/session/logout', {
+    method: 'POST',
+    credentials: 'include',
+    headers: token ? { [token.headerName]: token.token } : undefined
+  })
+  if (!response.ok) throw new Error('退出失败')
+  csrf = null
 }
 
 export async function login(username: string, password: string) {

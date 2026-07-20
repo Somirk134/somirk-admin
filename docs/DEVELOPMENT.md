@@ -75,7 +75,7 @@ pnpm build
 
 | 变量 | 默认 | 说明 |
 |------|------|------|
-| `DB_URL` | `jdbc:postgresql://localhost:5432/somirk` | 数据库 |
+| `DB_URL` | `jdbc:mysql://localhost:3306/somirk?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true` | 数据库 |
 | `DB_USERNAME` / `DB_PASSWORD` | somirk / somirk_dev | |
 | `REDIS_HOST` / `REDIS_PORT` | localhost / 6379 | Session |
 | `SERVER_PORT` | 8080 | |
@@ -153,7 +153,19 @@ INSERT INTO sys_navigation (...) VALUES ('system-post', 'system', '岗位管理'
 | 菜单有但页面空白 | 检查 `dynamic.ts` 是否注册 `knownViews` |
 | 按钮显示但接口 403 | 检查 `sys_permission` 与 `@PreAuthorize` 权限码是否一致 |
 
-## 11. 相关文档
+## 11. 个人中心与控制台 API
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/v1/dashboard/stats` | 控制台统计（需 `dashboard:view`） |
+| GET | `/api/v1/profile` | 当前用户资料 |
+| PUT | `/api/v1/profile` | 更新资料（displayName、email、phone、avatar） |
+| PUT | `/api/v1/profile/password` | 修改密码 |
+| POST | `/api/v1/session/logout` | 退出登录 |
+
+个人中心路由：`/profile`（静态路由，无需 `sys_navigation` 种子）。
+
+## 12. 相关文档
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — 模块与数据流
 - [ROADMAP.md](./ROADMAP.md) — 与 mars-admin 的功能差距与迭代计划

@@ -63,4 +63,16 @@ public class LogRecordService {
     public List<SysLoginLog> listLoginLogs() {
         return loginLogMapper.selectListByQuery(QueryWrapper.create().orderBy("created_at", false).limit(200));
     }
+
+    public int countTodaySuccessLogins() {
+        var count = loginLogMapper.selectCountByQuery(QueryWrapper.create()
+                .where("status = ?", "SUCCESS")
+                .and("created_at >= CURRENT_DATE"));
+        return (int) count;
+    }
+
+    public List<SysLoginLog> listRecentLoginLogs(int limit) {
+        return loginLogMapper.selectListByQuery(
+                QueryWrapper.create().orderBy("created_at", false).limit(limit));
+    }
 }

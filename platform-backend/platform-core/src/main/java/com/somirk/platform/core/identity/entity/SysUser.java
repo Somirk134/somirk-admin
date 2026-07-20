@@ -14,6 +14,8 @@ public class SysUser {
     private String passwordHash;
     private String displayName;
     private String email;
+    private String phone;
+    private String avatar;
     private String status;
     private Instant createdAt;
     private Instant updatedAt;
@@ -56,6 +58,22 @@ public class SysUser {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public String getAvatar() {
+        return avatar;
+    }
+
+    public void setAvatar(String avatar) {
+        this.avatar = avatar;
     }
 
     public String getStatus() {

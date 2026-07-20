@@ -2,7 +2,7 @@
 
 开箱即用的企业后台管理脚手架，对齐 [mars-admin](https://gitee.com/Marsfactory/mars-admin) 能力模型：**用户 / 角色 / 菜单 / 部门 / 字典 / 参数 / 日志**，动态菜单路由与按钮级 RBAC。
 
-技术栈：Spring Boot 4.1 + Vue 3 + Naive UI + PostgreSQL + Redis。
+技术栈：Spring Boot 4.1 + Vue 3 + Naive UI + MySQL + Redis。
 
 ## 功能概览
 
@@ -11,6 +11,8 @@
 | 身份认证 | Session + CSRF，数据库用户 |
 | 系统管理 | 用户、角色、菜单、部门、字典、参数 CRUD |
 | 审计 | 操作日志、登录日志 |
+| 控制台 | 统计卡片、快捷入口、最近登录 |
+| 个人中心 | 资料修改、改密码、主题设置 |
 | 动态导航 | `sys_navigation` 驱动侧边栏与前端路由 |
 | 权限 | RBAC + `@PreAuthorize` + 前端 `can()` |
 
@@ -21,7 +23,7 @@ Somirk-Admin/
 ├── platform-backend/     # Spring Boot 后端
 ├── platform-web/         # Vue 3 管理端
 ├── sql/somirk-system.sql # 完整初始化脚本（与 Flyway V1 同步）
-├── deploy/compose.yml      # PostgreSQL、Redis、MinIO
+├── deploy/compose.yml      # MySQL、Redis、MinIO
 └── docs/                   # 开发文档（必读）
 ```
 
