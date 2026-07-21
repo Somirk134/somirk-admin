@@ -20,9 +20,6 @@ spring:
       stat-view-servlet:
         enabled: true
         url-pattern: /druid/*
-        # 开发默认账号；生产请改掉
-        login-username: admin
-        login-password: Somirk@2026
         reset-enable: false
       web-stat-filter:
         enabled: true

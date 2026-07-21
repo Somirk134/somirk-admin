@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { NButton, NCard, NIcon, NSpace } from 'naive-ui'
 import { OpenOutline, RefreshOutline } from '@vicons/ionicons5'
-import PageShell from '@/components/PageShell.vue'
+import { getAuthToken, getAuthTokenName } from '@/utils/auth-token'
 
 const loading = ref(true)
 const frameKey = ref(0)
-const frameSrc = '/druid/index.html'
+
+const frameSrc = computed(() => {
+  const token = getAuthToken()
+  const tokenName = getAuthTokenName()
+  if (!token) return '/druid/index.html'
+  return `/druid/index.html?${encodeURIComponent(tokenName)}=${encodeURIComponent(token)}`
+})
 
 function onLoad() {
   loading.value = false
@@ -18,7 +24,7 @@ function reload() {
 }
 
 function openExternal() {
-  window.open(frameSrc, '_blank', 'noopener,noreferrer')
+  window.open(frameSrc.value, '_blank', 'noopener,noreferrer')
 }
 
 onMounted(() => {
@@ -27,8 +33,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <PageShell>
-    <NCard size="small" bordered class="druid-card" content-style="padding: 0;">
+  <div class="page-container druid-page">
+    <NCard
+      size="small"
+      bordered
+      class="druid-card"
+      :content-style="{ padding: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }"
+    >
       <div class="druid-toolbar">
         <NSpace>
           <NButton size="small" secondary @click="reload">
@@ -41,48 +52,64 @@ onMounted(() => {
           </NButton>
         </NSpace>
       </div>
-      <iframe
-        :key="frameKey"
-        class="druid-frame"
-        :src="frameSrc"
-        title="Druid SQL 监控"
-        referrerpolicy="same-origin"
-        @load="onLoad"
-      />
-      <div v-if="loading" class="druid-loading">正在加载 Druid 控制台…</div>
+      <div class="druid-frame-wrap">
+        <iframe
+          :key="frameKey"
+          class="druid-frame"
+          :src="frameSrc"
+          title="Druid SQL 监控"
+          referrerpolicy="same-origin"
+          @load="onLoad"
+        />
+        <div v-if="loading" class="druid-loading">正在加载 Druid 控制台…</div>
+      </div>
     </NCard>
-  </PageShell>
+  </div>
 </template>
 
 <style scoped>
-.druid-card {
-  position: relative;
-  overflow: hidden;
-  border-radius: 12px;
-}
-.druid-card :deep(.n-card__content) {
-  height: calc(100vh - 200px);
-  min-height: 560px;
+.druid-page {
+  height: calc(100vh - 138px);
+  margin: -20px;
   display: flex;
   flex-direction: column;
+  min-height: 480px;
 }
+
+.druid-card {
+  flex: 1;
+  min-height: 0;
+  border-radius: 12px;
+}
+
 .druid-toolbar {
+  flex-shrink: 0;
   display: flex;
   justify-content: flex-end;
   padding: 10px 12px;
   border-bottom: 1px solid #e5e7eb;
 }
+
 body.dark-theme .druid-toolbar {
   border-bottom-color: #3f3f46;
 }
-.druid-frame {
+
+.druid-frame-wrap {
   flex: 1;
   min-height: 0;
-  width: 100%;
-  border: 0;
-  display: block;
+  position: relative;
   background: #fff;
 }
+
+.druid-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
 .druid-loading {
   position: absolute;
   inset: 0;
@@ -94,6 +121,7 @@ body.dark-theme .druid-toolbar {
   font-size: 14px;
   pointer-events: none;
 }
+
 body.dark-theme .druid-loading {
   background: rgba(24, 24, 28, 0.82);
   color: rgba(255, 255, 255, 0.55);
