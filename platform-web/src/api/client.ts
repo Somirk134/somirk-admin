@@ -124,18 +124,4 @@ export async function login(
   await prepareAuthenticatedSession()
 }
 
-export function captureAuthTokenFromUrl() {
-  const params = new URLSearchParams(window.location.search)
-  const tokenName = getAuthTokenName()
-  const token = params.get(tokenName) || params.get('token')
-  if (!token) return false
-  setAuthToken(token, tokenName)
-  params.delete(tokenName)
-  params.delete('token')
-  params.delete('oauth')
-  params.delete('provider')
-  const query = params.toString()
-  const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
-  window.history.replaceState({}, '', nextUrl)
-  return true
-}
+export { captureAuthTokenFromUrl } from '@/utils/auth-token'

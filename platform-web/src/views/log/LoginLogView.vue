@@ -122,7 +122,7 @@ onMounted(load)
 </script>
 
 <template>
-  <PageShell title="登录日志" subtitle="记录登录成功与失败事件，支持筛选与清理。">
+  <PageShell>
     <NCard :bordered="false" class="page-card">
       <div class="search-form">
         <NForm inline label-placement="left">

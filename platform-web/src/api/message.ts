@@ -43,6 +43,7 @@ export interface ChatUser {
   lastMessage?: string
   lastMessageTime?: string
   isBlocked?: boolean
+  online?: boolean
 }
 
 export interface ChatMessage {
@@ -77,6 +78,15 @@ export interface ChatGroupMessage {
   sendTime?: string
 }
 
+export interface ChatGroupMember {
+  userId: string
+  username: string
+  nickname: string
+  avatar?: string
+  role: number
+  owner: boolean
+}
+
 function query(params: Record<string, string | number | undefined | null>) {
   const search = new URLSearchParams()
   Object.entries(params).forEach(([key, value]) => {
@@ -86,9 +96,24 @@ function query(params: Record<string, string | number | undefined | null>) {
   return qs ? `?${qs}` : ''
 }
 
+export interface NoticeInbox {
+  id: string
+  noticeId: string
+  title: string
+  content: string
+  noticeType: number
+  isRead: number
+  createTime: string
+  readTime?: string
+}
+
 export const noticeApi = {
   page: (params: { page?: number; pageSize?: number; title?: string; noticeType?: number | null; status?: number | null }) =>
     api<PageResult<SysNotice>>(`/api/v1/notices/page${query(params)}`),
+  myInbox: (params: { page?: number; pageSize?: number }) =>
+    api<PageResult<NoticeInbox>>(`/api/v1/notices/my${query(params)}`),
+  unreadCount: () => api<number>('/api/v1/notices/my/unread-count'),
+  markRead: (inboxId: string) => api<void>(`/api/v1/notices/my/${inboxId}/read`, { method: 'POST' }),
   detail: (id: string) => api<SysNotice>(`/api/v1/notices/${id}`),
   create: (data: SysNotice) => api<void>('/api/v1/notices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   update: (id: string, data: SysNotice) => api<void>(`/api/v1/notices/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
@@ -112,5 +137,12 @@ export const chatApi = {
   groupMessages: (groupId: string, params: { page?: number; pageSize?: number }) =>
     api<PageResult<ChatGroupMessage>>(`/api/v1/chat/groups/${groupId}/messages${query(params)}`),
   sendGroupMessage: (groupId: string, data: { content: string; msgType?: number }) =>
-    api<ChatGroupMessage>(`/api/v1/chat/groups/${groupId}/message`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    api<ChatGroupMessage>(`/api/v1/chat/groups/${groupId}/message`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
+  groupMembers: (groupId: string) => api<ChatGroupMember[]>(`/api/v1/chat/groups/${groupId}/members`),
+  addGroupMembers: (groupId: string, memberIds: string[]) =>
+    api<void>(`/api/v1/chat/groups/${groupId}/members`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ memberIds }) }),
+  removeGroupMember: (groupId: string, userId: string) =>
+    api<void>(`/api/v1/chat/groups/${groupId}/members/${userId}`, { method: 'DELETE' }),
+  setGroupAdmin: (groupId: string, userId: string, admin = true) =>
+    api<void>(`/api/v1/chat/groups/${groupId}/members/${userId}/admin${query({ admin: admin ? 1 : 0 })}`, { method: 'POST' })
 }

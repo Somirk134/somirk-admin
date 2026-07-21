@@ -7,5 +7,6 @@ public record ChatUserView(
         String avatar,
         String lastMessage,
         String lastMessageTime,
-        Boolean isBlocked) {
+        Boolean isBlocked,
+        Boolean online) {
 }

@@ -2,6 +2,7 @@ package com.somirk.platform.core.message;
 
 import com.somirk.platform.core.identity.service.IdentityService;
 import com.somirk.platform.core.message.model.NoticeChannelOptionView;
+import com.somirk.platform.core.message.model.NoticeInboxView;
 import com.somirk.platform.core.message.model.NoticeSaveRequest;
 import com.somirk.platform.core.message.model.NoticeSendLogView;
 import com.somirk.platform.core.message.model.PageRecordsView;
@@ -35,6 +36,32 @@ public class NoticeController {
     public NoticeController(NoticeService noticeService, IdentityService identityService) {
         this.noticeService = noticeService;
         this.identityService = identityService;
+    }
+
+    @GetMapping("/my")
+    ApiResponse<PageRecordsView<NoticeInboxView>> myInbox(
+            Authentication authentication,
+            HttpServletRequest request,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        var userId = SessionSupport.requireUserId(request, authentication);
+        return ApiResponse.ok(noticeService.myInbox(userId, page, pageSize), TraceId.current());
+    }
+
+    @GetMapping("/my/unread-count")
+    ApiResponse<Long> unreadCount(Authentication authentication, HttpServletRequest request) {
+        var userId = SessionSupport.requireUserId(request, authentication);
+        return ApiResponse.ok(noticeService.unreadCount(userId), TraceId.current());
+    }
+
+    @PostMapping("/my/{inboxId}/read")
+    ApiResponse<Void> markRead(
+            @PathVariable UUID inboxId,
+            Authentication authentication,
+            HttpServletRequest request) {
+        var userId = SessionSupport.requireUserId(request, authentication);
+        noticeService.markRead(userId, inboxId);
+        return ApiResponse.ok(null, TraceId.current());
     }
 
     @GetMapping("/page")

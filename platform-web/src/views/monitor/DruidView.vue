@@ -27,21 +27,20 @@ onMounted(() => {
 </script>
 
 <template>
-  <PageShell title="SQL监控" subtitle="基于 Druid 的 SQL 执行统计、连接池与慢 SQL 监控。">
-    <template #extra>
-      <NSpace>
-        <NButton size="small" secondary @click="reload">
-          <template #icon><NIcon :component="RefreshOutline" /></template>
-          刷新
-        </NButton>
-        <NButton size="small" quaternary @click="openExternal">
-          <template #icon><NIcon :component="OpenOutline" /></template>
-          新窗口
-        </NButton>
-      </NSpace>
-    </template>
-
+  <PageShell>
     <NCard size="small" bordered class="druid-card" content-style="padding: 0;">
+      <div class="druid-toolbar">
+        <NSpace>
+          <NButton size="small" secondary @click="reload">
+            <template #icon><NIcon :component="RefreshOutline" /></template>
+            刷新
+          </NButton>
+          <NButton size="small" quaternary @click="openExternal">
+            <template #icon><NIcon :component="OpenOutline" /></template>
+            新窗口
+          </NButton>
+        </NSpace>
+      </div>
       <iframe
         :key="frameKey"
         class="druid-frame"
@@ -64,10 +63,22 @@ onMounted(() => {
 .druid-card :deep(.n-card__content) {
   height: calc(100vh - 200px);
   min-height: 560px;
+  display: flex;
+  flex-direction: column;
+}
+.druid-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e5e7eb;
+}
+body.dark-theme .druid-toolbar {
+  border-bottom-color: #3f3f46;
 }
 .druid-frame {
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  height: 100%;
   border: 0;
   display: block;
   background: #fff;

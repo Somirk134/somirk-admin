@@ -6,6 +6,7 @@ import com.somirk.platform.core.monitor.model.OnlineUserView;
 import com.somirk.platform.core.monitor.support.MonitorSupport;
 import com.somirk.platform.core.security.satoken.SaTokenSupport;
 import com.somirk.platform.shared.session.SessionAttributes;
+import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -14,6 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 
 @Component
+@Primary
 public class SaTokenOnlineSessionManager implements OnlineSessionManager {
     @Override
     public List<OnlineUserView> listOnlineUsers() {

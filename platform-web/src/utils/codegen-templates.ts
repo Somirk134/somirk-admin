@@ -580,7 +580,7 @@ ${onMountedBody}
 </script>
 
 <template>
-  <PageShell :title="'${table.functionName}'" :description="'${table.tableComment}管理'">
+  <PageShell>
     <div class="search-form">
       <NForm inline label-placement="left">
 ${searchFields || '        <!-- 可在代码生成器里勾选查询字段 -->'}

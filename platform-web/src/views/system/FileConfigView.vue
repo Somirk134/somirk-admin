@@ -45,8 +45,11 @@ async function test(id: string) { const res = await fileConfigApi.test(id); mess
 onMounted(load)
 </script>
 <template>
-  <PageShell v-if="!embedded" title="文件存储" subtitle="管理上传存储方案，可配置多套并指定主存储。">
-    <template #extra><NButton v-if="permission.can('system:fileconfig:edit')" type="primary" @click="openCreate">新增配置</NButton></template>
+  <PageShell v-if="!embedded">
+    <div class="table-toolbar" style="margin-bottom: 16px">
+      <span />
+      <NButton v-if="permission.can('system:fileconfig:edit')" type="primary" @click="openCreate">新增配置</NButton>
+    </div>
     <NCard :bordered="false"><NDataTable :columns="columns" :data="rows" /></NCard>
     <NModal v-model:show="showModal" preset="card" title="存储配置" style="width: 560px">
       <NForm label-placement="left" label-width="100">

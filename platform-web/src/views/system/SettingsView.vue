@@ -418,7 +418,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <PageShell title="系统配置" subtitle="站点、登录注册、存储、短信、邮件、支付与安全策略统一配置。">
+  <PageShell>
     <NCard class="config-card" bordered size="small">
       <div class="config-header">
         <NSpace>

@@ -1,23 +1,30 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   NAvatar,
+  NCheckbox,
   NButton,
   NCard,
   NEmpty,
   NIcon,
   NInput,
   NModal,
+  NPopconfirm,
   NSpin,
+  NSpace,
+  NTag,
   NTransfer,
   useMessage
 } from 'naive-ui'
-import { AddOutline, ContractOutline, ExpandOutline, SearchOutline } from '@vicons/ionicons5'
-import { chatApi, type ChatGroup, type ChatGroupMessage, type ChatMessage, type ChatUser } from '@/api/message'
+import { AddOutline, ContractOutline, ExpandOutline, PeopleOutline, SearchOutline } from '@vicons/ionicons5'
+import { chatApi, type ChatGroup, type ChatGroupMember, type ChatGroupMessage, type ChatMessage, type ChatUser } from '@/api/message'
+import { useSessionStore } from '@/stores/session'
+import { messageWs, type MessageWsEnvelope } from '@/utils/message-ws'
 import ChatInputBar from './ChatInputBar.vue'
 
 const message = useMessage()
-const currentUserId = 'u-1'
+const session = useSessionStore()
+const currentUserId = computed(() => session.session?.user.id ?? '')
 
 const cardWidth = ref(parseInt(localStorage.getItem('chat-card-width') || '1000', 10))
 const cardHeight = ref(parseInt(localStorage.getItem('chat-card-height') || '600', 10))
@@ -39,10 +46,28 @@ const messageListRef = ref<HTMLElement | null>(null)
 const groupMessageListRef = ref<HTMLElement | null>(null)
 
 const showCreateGroup = ref(false)
+const showStartPrivateChat = ref(false)
+const showGroupMembers = ref(false)
 const isFullscreen = ref(false)
+const groupMembers = ref<ChatGroupMember[]>([])
+const addMemberIds = ref<string[]>([])
+const loadingMembers = ref(false)
 const newGroupName = ref('')
 const newGroupMembers = ref<string[]>([])
-const userOptions = computed(() => users.value.map(user => ({ label: user.nickname, value: user.id })))
+const memberSearch = ref('')
+const privateUserSearch = ref('')
+const creatingGroup = ref(false)
+const addMemberOptions = computed(() => {
+  const existing = new Set(groupMembers.value.map(member => member.userId))
+  return users.value
+    .filter(user => !existing.has(user.id))
+    .map(user => ({ label: user.nickname, value: user.id }))
+})
+const isGroupOwner = computed(() => selectedGroup.value?.ownerId === currentUserId.value)
+const isGroupAdmin = computed(() => {
+  const me = groupMembers.value.find(member => member.userId === currentUserId.value)
+  return isGroupOwner.value || (me?.role ?? 0) >= 1
+})
 
 const filteredUsers = computed(() => {
   const keyword = searchKeyword.value.trim().toLowerCase()
@@ -55,6 +80,23 @@ const filteredGroups = computed(() => {
   if (!keyword) return groups.value
   return groups.value.filter(group => group.name.toLowerCase().includes(keyword))
 })
+
+const filteredPickUsers = computed(() => {
+  const keyword = memberSearch.value.trim().toLowerCase()
+  if (!keyword) return users.value
+  return users.value.filter(user =>
+    user.nickname.toLowerCase().includes(keyword) || user.username.toLowerCase().includes(keyword))
+})
+
+const filteredPickPrivateUsers = computed(() => {
+  const keyword = privateUserSearch.value.trim().toLowerCase()
+  if (!keyword) return users.value
+  return users.value.filter(user =>
+    user.nickname.toLowerCase().includes(keyword) || user.username.toLowerCase().includes(keyword))
+})
+
+const searchPlaceholder = computed(() =>
+  chatMode.value === 'group' ? '搜索群名称' : '搜索昵称或用户名')
 
 function formatTime(time?: string) {
   if (!time) return ''
@@ -163,27 +205,27 @@ async function loadGroups() {
   groups.value = await chatApi.groups()
 }
 
-async function loadPrivateMessages() {
+async function loadPrivateMessages(silent = false) {
   if (!selectedUser.value) return
-  loadingHistory.value = true
+  if (!silent) loadingHistory.value = true
   try {
     const res = await chatApi.history(selectedUser.value.id, { page: 1, pageSize: 100 })
     messages.value = res.records
-    await scrollToBottom()
+    if (!silent) await scrollToBottom()
   } finally {
-    loadingHistory.value = false
+    if (!silent) loadingHistory.value = false
   }
 }
 
-async function loadGroupMessages() {
+async function loadGroupMessages(silent = false) {
   if (!selectedGroup.value?.id) return
-  loadingHistory.value = true
+  if (!silent) loadingHistory.value = true
   try {
     const res = await chatApi.groupMessages(selectedGroup.value.id, { page: 1, pageSize: 100 })
     groupMessages.value = res.records
-    await scrollToBottom(true)
+    if (!silent) await scrollToBottom(true)
   } finally {
-    loadingHistory.value = false
+    if (!silent) loadingHistory.value = false
   }
 }
 
@@ -207,28 +249,165 @@ function selectGroup(group: ChatGroup) {
 
 async function handleSend() {
   if (!selectedUser.value || !inputContent.value.trim()) return
-  await chatApi.send({ receiverId: selectedUser.value.id, content: inputContent.value.trim() })
+  const content = inputContent.value.trim()
   inputContent.value = ''
-  await loadPrivateMessages()
+  if (messageWs.isConnected()) {
+    messageWs.sendChat(selectedUser.value.id, content)
+  } else {
+    await chatApi.send({ receiverId: selectedUser.value.id, content })
+    await loadPrivateMessages(true)
+  }
   await loadUsers()
 }
 
 async function handleGroupSend() {
   if (!selectedGroup.value?.id || !groupInputContent.value.trim()) return
-  await chatApi.sendGroupMessage(selectedGroup.value.id, { content: groupInputContent.value.trim() })
+  const content = groupInputContent.value.trim()
   groupInputContent.value = ''
-  await loadGroupMessages()
+  if (messageWs.isConnected()) {
+    messageWs.sendGroupChat(selectedGroup.value.id, content)
+  } else {
+    await chatApi.sendGroupMessage(selectedGroup.value.id, { content })
+    await loadGroupMessages(true)
+  }
   await loadGroups()
+}
+
+async function openGroupMembers() {
+  if (!selectedGroup.value?.id) return
+  showGroupMembers.value = true
+  loadingMembers.value = true
+  try {
+    groupMembers.value = await chatApi.groupMembers(selectedGroup.value.id)
+  } finally {
+    loadingMembers.value = false
+  }
+}
+
+async function handleAddMembers() {
+  if (!selectedGroup.value?.id || addMemberIds.value.length === 0) return
+  await chatApi.addGroupMembers(selectedGroup.value.id, addMemberIds.value)
+  message.success('成员已添加')
+  addMemberIds.value = []
+  await Promise.all([openGroupMembers(), loadGroups()])
+}
+
+async function handleRemoveMember(member: ChatGroupMember) {
+  if (!selectedGroup.value?.id) return
+  await chatApi.removeGroupMember(selectedGroup.value.id, member.userId)
+  message.success('成员已移除')
+  if (member.userId === currentUserId.value) {
+    showGroupMembers.value = false
+    selectedGroup.value = null
+    await loadGroups()
+    return
+  }
+  await Promise.all([openGroupMembers(), loadGroups()])
+}
+
+async function handleToggleAdmin(member: ChatGroupMember) {
+  if (!selectedGroup.value?.id) return
+  const admin = member.role < 1
+  await chatApi.setGroupAdmin(selectedGroup.value.id, member.userId, admin)
+  message.success(admin ? '已设为管理员' : '已取消管理员')
+  await openGroupMembers()
+}
+
+function memberRoleLabel(member: ChatGroupMember) {
+  if (member.owner) return '群主'
+  if (member.role >= 1) return '管理员'
+  return '成员'
+}
+
+function handleWsMessage(envelope: MessageWsEnvelope) {
+  if (envelope.type === 'chat') {
+    const msg = envelope.data as ChatMessage
+    if (!msg?.id) return
+    const peerId = msg.senderId === currentUserId.value ? msg.receiverId : msg.senderId
+    if (selectedUser.value && peerId === selectedUser.value.id) {
+      if (!messages.value.some(item => item.id === msg.id)) {
+        messages.value = [...messages.value, msg]
+        void scrollToBottom()
+      }
+    }
+    void loadUsers()
+    return
+  }
+  if (envelope.type === 'groupChat') {
+    const msg = envelope.data as ChatGroupMessage
+    if (!msg?.id) return
+    if (selectedGroup.value?.id === msg.groupId) {
+      if (!groupMessages.value.some(item => item.id === msg.id)) {
+        groupMessages.value = [...groupMessages.value, msg]
+        void scrollToBottom(true)
+      }
+    }
+    void loadGroups()
+  }
 }
 
 async function handleCreateGroup() {
   if (!newGroupName.value.trim() || newGroupMembers.value.length === 0) return
-  await chatApi.createGroup({ name: newGroupName.value.trim(), memberIds: newGroupMembers.value })
-  message.success('群聊创建成功')
-  showCreateGroup.value = false
+  creatingGroup.value = true
+  try {
+    const group = await chatApi.createGroup({
+      name: newGroupName.value.trim(),
+      memberIds: newGroupMembers.value
+    })
+    message.success('群聊创建成功')
+    showCreateGroup.value = false
+    resetCreateGroupForm()
+    chatMode.value = 'group'
+    await loadGroups()
+    if (group.id) {
+      const created = groups.value.find(item => item.id === group.id) ?? group
+      selectGroup(created)
+    }
+  } finally {
+    creatingGroup.value = false
+  }
+}
+
+function resetCreateGroupForm() {
   newGroupName.value = ''
   newGroupMembers.value = []
-  await loadGroups()
+  memberSearch.value = ''
+}
+
+function openCreateGroup() {
+  chatMode.value = 'group'
+  resetCreateGroupForm()
+  showCreateGroup.value = true
+}
+
+function openStartPrivateChat() {
+  chatMode.value = 'private'
+  privateUserSearch.value = ''
+  showStartPrivateChat.value = true
+}
+
+function startPrivateChat(user: ChatUser) {
+  showStartPrivateChat.value = false
+  privateUserSearch.value = ''
+  selectUser(user)
+}
+
+function toggleCreateMember(userId: string) {
+  setMemberChecked(userId, !isMemberPicked(userId))
+}
+
+function setMemberChecked(userId: string, checked: boolean) {
+  if (checked) {
+    if (!newGroupMembers.value.includes(userId)) {
+      newGroupMembers.value = [...newGroupMembers.value, userId]
+    }
+  } else {
+    newGroupMembers.value = newGroupMembers.value.filter(id => id !== userId)
+  }
+}
+
+function isMemberPicked(userId: string) {
+  return newGroupMembers.value.includes(userId)
 }
 
 watch(chatMode, () => {
@@ -238,8 +417,19 @@ watch(chatMode, () => {
   groupMessages.value = []
 })
 
+let wsUnsubscribe: (() => void) | null = null
+
 onMounted(async () => {
+  if (!session.session?.authenticated) {
+    await session.load()
+  }
+  messageWs.connect()
+  wsUnsubscribe = messageWs.subscribe(handleWsMessage)
   await Promise.all([loadUsers(), loadGroups()])
+})
+
+onUnmounted(() => {
+  wsUnsubscribe?.()
 })
 </script>
 
@@ -256,17 +446,38 @@ onMounted(async () => {
       <div class="chat-wrapper">
         <aside class="chat-sidebar" :style="{ width: `${sidebarWidth}px` }">
           <div class="sidebar-header">
-            <NInput v-model:value="searchKeyword" placeholder="搜索" clearable size="small">
+            <NInput v-model:value="searchKeyword" :placeholder="searchPlaceholder" clearable size="small">
               <template #prefix><NIcon><SearchOutline /></NIcon></template>
             </NInput>
           </div>
 
           <div class="sidebar-tabs">
-            <div class="tab-item" :class="{ active: chatMode === 'private' }" @click="chatMode = 'private'">私聊</div>
-            <div class="tab-item" :class="{ active: chatMode === 'group' }" @click="chatMode = 'group'">群聊</div>
-            <NButton v-if="chatMode === 'group'" text size="small" type="primary" @click="showCreateGroup = true">
-              <template #icon><NIcon><AddOutline /></NIcon></template>
-            </NButton>
+            <div class="tab-group">
+              <div class="tab-item tab-item-group" :class="{ active: chatMode === 'private' }" @click="chatMode = 'private'">
+                私聊
+                <button
+                  v-show="chatMode === 'private'"
+                  type="button"
+                  class="create-group-btn"
+                  title="发起私聊"
+                  @click.stop="openStartPrivateChat"
+                >
+                  <NIcon size="16"><AddOutline /></NIcon>
+                </button>
+              </div>
+              <div class="tab-item tab-item-group" :class="{ active: chatMode === 'group' }" @click="chatMode = 'group'">
+                群聊
+                <button
+                  v-show="chatMode === 'group'"
+                  type="button"
+                  class="create-group-btn"
+                  title="发起群聊"
+                  @click.stop="openCreateGroup"
+                >
+                  <NIcon size="16"><AddOutline /></NIcon>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div v-if="chatMode === 'private'" class="contact-list">
@@ -284,10 +495,17 @@ onMounted(async () => {
                   <span v-if="user.lastMessageTime" class="contact-time">{{ formatListTime(user.lastMessageTime) }}</span>
                 </div>
                 <div v-if="user.lastMessage" class="contact-last-msg">{{ previewMessage(user.lastMessage) }}</div>
-                <div v-else class="contact-last-msg"><span class="no-message">暂无消息</span></div>
+                <div v-else class="contact-last-msg contact-username">@{{ user.username }}</div>
               </div>
             </div>
-            <NEmpty v-if="filteredUsers.length === 0" description="暂无联系人" size="small" />
+            <NEmpty v-if="filteredUsers.length === 0" description="未找到联系人" size="small">
+              <template #extra>
+                <NButton size="small" type="primary" @click="openStartPrivateChat">
+                  <template #icon><NIcon><AddOutline /></NIcon></template>
+                  发起私聊
+                </NButton>
+              </template>
+            </NEmpty>
           </div>
 
           <div v-else class="contact-list">
@@ -309,7 +527,14 @@ onMounted(async () => {
                 <div v-else class="contact-last-msg"><span class="no-message">暂无消息</span></div>
               </div>
             </div>
-            <NEmpty v-if="filteredGroups.length === 0" description="暂无群聊" size="small" />
+            <NEmpty v-if="filteredGroups.length === 0" description="暂无群聊" size="small">
+              <template #extra>
+                <NButton size="small" type="primary" @click="openCreateGroup">
+                  <template #icon><NIcon><AddOutline /></NIcon></template>
+                  发起群聊
+                </NButton>
+              </template>
+            </NEmpty>
           </div>
         </aside>
 
@@ -321,7 +546,9 @@ onMounted(async () => {
               <NAvatar round>{{ selectedUser.nickname?.charAt(0) || 'U' }}</NAvatar>
               <div class="chat-header-info">
                 <div class="chat-header-name">{{ selectedUser.nickname }}</div>
-                <div class="chat-header-status"><span class="online">在线</span></div>
+                <div class="chat-header-status">
+                  <span :class="selectedUser.online ? 'online' : 'offline'">{{ selectedUser.online ? '在线' : '离线' }}</span>
+                </div>
               </div>
               <div class="chat-header-actions">
                 <NButton quaternary circle :title="isFullscreen ? '退出全屏' : '全屏聊天'" @click="toggleFullscreen">
@@ -362,9 +589,14 @@ onMounted(async () => {
               <NAvatar round :style="{ background: '#18a058' }">{{ selectedGroup.name?.charAt(0) || 'G' }}</NAvatar>
               <div class="chat-header-info">
                 <div class="chat-header-name">{{ selectedGroup.name }}</div>
-                <div class="chat-header-status"><span class="member-count">{{ selectedGroup.memberCount }}人</span></div>
+                <div class="chat-header-status">
+                  <span class="member-count member-link" @click="openGroupMembers">{{ selectedGroup.memberCount }}人 · 成员管理</span>
+                </div>
               </div>
               <div class="chat-header-actions">
+                <NButton quaternary circle title="群成员" @click="openGroupMembers">
+                  <template #icon><NIcon size="18"><PeopleOutline /></NIcon></template>
+                </NButton>
                 <NButton quaternary circle :title="isFullscreen ? '退出全屏' : '全屏聊天'" @click="toggleFullscreen">
                   <template #icon>
                     <NIcon size="18">
@@ -406,21 +638,134 @@ onMounted(async () => {
       </div>
     </NCard>
 
-    <NModal v-model:show="showCreateGroup" preset="card" title="创建群聊" style="width: 500px">
+    <NModal
+      v-model:show="showStartPrivateChat"
+      preset="card"
+      title="发起私聊"
+      style="width: 480px"
+      @after-leave="privateUserSearch = ''"
+    >
+      <div class="start-private-form">
+        <div class="start-private-tip">搜索系统内用户的昵称或登录名，选中即可开始聊天（无需加好友）</div>
+        <NInput v-model:value="privateUserSearch" placeholder="输入昵称或用户名，如 demo" clearable>
+          <template #prefix><NIcon><SearchOutline /></NIcon></template>
+        </NInput>
+        <div class="member-pick-list">
+          <div
+            v-for="user in filteredPickPrivateUsers"
+            :key="user.id"
+            class="member-pick-item"
+            @click="startPrivateChat(user)"
+          >
+            <NAvatar round size="small">{{ user.nickname?.charAt(0) || 'U' }}</NAvatar>
+            <div class="member-pick-info">
+              <div class="member-pick-name">{{ user.nickname }}</div>
+              <div class="member-pick-username">@{{ user.username }}</div>
+            </div>
+            <span v-if="user.online" class="member-online-dot" title="在线" />
+            <NTag v-else size="small" :bordered="false">离线</NTag>
+          </div>
+          <NEmpty v-if="filteredPickPrivateUsers.length === 0" description="未找到匹配用户" size="small" />
+        </div>
+      </div>
+    </NModal>
+
+    <NModal
+      v-model:show="showCreateGroup"
+      preset="card"
+      title="发起群聊"
+      style="width: 520px"
+      :mask-closable="!creatingGroup"
+      @after-leave="resetCreateGroupForm"
+    >
       <div class="create-group-form">
         <div class="form-row">
           <span class="form-label">群名称</span>
-          <NInput v-model:value="newGroupName" placeholder="请输入群名称" maxlength="20" />
+          <NInput v-model:value="newGroupName" placeholder="请输入群名称" maxlength="20" show-count />
         </div>
         <div class="form-row">
-          <span class="form-label">选择成员</span>
-          <NTransfer v-model:value="newGroupMembers" :options="userOptions" source-filterable style="height: 300px" />
+          <div class="form-label-row">
+            <span class="form-label">选择成员</span>
+            <span class="picked-count">已选 {{ newGroupMembers.length }} 人</span>
+          </div>
+          <NInput v-model:value="memberSearch" placeholder="搜索成员" clearable size="small">
+            <template #prefix><NIcon><SearchOutline /></NIcon></template>
+          </NInput>
+          <div class="member-pick-list">
+            <div
+              v-for="user in filteredPickUsers"
+              :key="user.id"
+              class="member-pick-item"
+              @click="toggleCreateMember(user.id)"
+            >
+              <NCheckbox
+                :checked="isMemberPicked(user.id)"
+                @click.stop
+                @update:checked="(checked: boolean) => setMemberChecked(user.id, checked)"
+              />
+              <NAvatar round size="small">{{ user.nickname?.charAt(0) || 'U' }}</NAvatar>
+              <div class="member-pick-info">
+                <div class="member-pick-name">{{ user.nickname }}</div>
+                <div class="member-pick-username">@{{ user.username }}</div>
+              </div>
+              <span v-if="user.online" class="member-online-dot" title="在线" />
+            </div>
+            <NEmpty v-if="filteredPickUsers.length === 0" description="没有可邀请的成员" size="small" />
+          </div>
         </div>
       </div>
       <template #footer>
-        <NButton @click="showCreateGroup = false">取消</NButton>
-        <NButton type="primary" :disabled="!newGroupName.trim() || newGroupMembers.length === 0" @click="handleCreateGroup">创建</NButton>
+        <NButton :disabled="creatingGroup" @click="showCreateGroup = false">取消</NButton>
+        <NButton
+          type="primary"
+          :loading="creatingGroup"
+          :disabled="!newGroupName.trim() || newGroupMembers.length === 0"
+          @click="handleCreateGroup"
+        >
+          创建群聊
+        </NButton>
       </template>
+    </NModal>
+
+    <NModal v-model:show="showGroupMembers" preset="card" title="群成员管理" style="width: 520px">
+      <NSpin :show="loadingMembers">
+        <div class="group-member-list">
+          <div v-for="member in groupMembers" :key="member.userId" class="group-member-item">
+            <NAvatar round size="small">{{ member.nickname?.charAt(0) || 'U' }}</NAvatar>
+            <div class="group-member-info">
+              <div class="group-member-name">{{ member.nickname }}</div>
+              <NTag size="small" :bordered="false">{{ memberRoleLabel(member) }}</NTag>
+            </div>
+            <NSpace v-if="isGroupAdmin && !member.owner && member.userId !== currentUserId" :wrap="false">
+              <NButton v-if="isGroupOwner" text size="small" @click="handleToggleAdmin(member)">
+                {{ member.role >= 1 ? '取消管理员' : '设为管理员' }}
+              </NButton>
+              <NPopconfirm @positive-click="handleRemoveMember(member)">
+                <template #trigger>
+                  <NButton text size="small" type="error">移除</NButton>
+                </template>
+                确认移除该成员？
+              </NPopconfirm>
+            </NSpace>
+            <NButton
+              v-else-if="member.userId === currentUserId && !member.owner"
+              text
+              size="small"
+              type="error"
+              @click="handleRemoveMember(member)"
+            >
+              退出群聊
+            </NButton>
+          </div>
+        </div>
+        <div v-if="isGroupAdmin" class="add-member-section">
+          <div class="form-label">添加成员</div>
+          <NTransfer v-model:value="addMemberIds" :options="addMemberOptions" source-filterable style="height: 220px" />
+          <div class="add-member-actions">
+            <NButton type="primary" :disabled="addMemberIds.length === 0" @click="handleAddMembers">添加</NButton>
+          </div>
+        </div>
+      </NSpin>
     </NModal>
   </div>
 </template>
@@ -556,6 +901,11 @@ onMounted(async () => {
   align-items: center;
   padding: 8px 12px;
   border-bottom: 1px solid #e8e8e8;
+}
+
+.tab-group {
+  display: flex;
+  align-items: center;
   gap: 4px;
 }
 
@@ -566,6 +916,34 @@ onMounted(async () => {
   cursor: pointer;
   border-radius: 4px;
   transition: all 0.2s;
+  user-select: none;
+}
+
+.tab-item-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.create-group-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  background: #fff;
+  color: #18a058;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.create-group-btn:hover {
+  border-color: #18a058;
+  background: #e8f5e9;
 }
 
 .tab-item:hover {
@@ -642,6 +1020,10 @@ onMounted(async () => {
   font-style: italic;
 }
 
+.contact-username {
+  color: #999;
+}
+
 .member-count-badge {
   font-size: 11px;
   color: #999;
@@ -697,6 +1079,18 @@ onMounted(async () => {
 }
 
 .chat-header-status .online {
+  color: #18a058;
+}
+
+.chat-header-status .offline {
+  color: #999;
+}
+
+.member-link {
+  cursor: pointer;
+}
+
+.member-link:hover {
   color: #18a058;
 }
 
@@ -791,6 +1185,18 @@ onMounted(async () => {
   gap: 16px;
 }
 
+.start-private-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.start-private-tip {
+  font-size: 13px;
+  color: #666;
+  line-height: 1.5;
+}
+
 .create-group-form .form-row {
   display: flex;
   flex-direction: column;
@@ -800,6 +1206,123 @@ onMounted(async () => {
 .create-group-form .form-label {
   font-size: 14px;
   color: #666;
+}
+
+.form-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.picked-count {
+  font-size: 12px;
+  color: #18a058;
+}
+
+.member-pick-list {
+  margin-top: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+}
+
+.member-pick-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.member-pick-item:hover {
+  background: #fafafa;
+}
+
+.member-pick-item + .member-pick-item {
+  border-top: 1px solid #f5f5f5;
+}
+
+.member-pick-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.member-pick-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.member-pick-username {
+  font-size: 12px;
+  color: #999;
+}
+
+.member-online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #18a058;
+  flex-shrink: 0;
+}
+
+body.dark-theme .member-pick-list {
+  border-color: #3f3f46;
+}
+
+body.dark-theme .member-pick-item:hover {
+  background: #27272a;
+}
+
+body.dark-theme .member-pick-item + .member-pick-item {
+  border-top-color: #3f3f46;
+}
+
+body.dark-theme .create-group-btn {
+  background: #18181c;
+  border-color: #3f3f46;
+  color: #63e2b7;
+}
+
+body.dark-theme .create-group-btn:hover {
+  background: rgba(24, 160, 88, 0.15);
+  border-color: #18a058;
+}
+
+.group-member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.group-member-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.group-member-info {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.group-member-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.add-member-section {
+  border-top: 1px solid #f0f0f0;
+  padding-top: 16px;
+}
+
+.add-member-actions {
+  margin-top: 12px;
+  text-align: right;
 }
 
 body.dark-theme .chat-sidebar {

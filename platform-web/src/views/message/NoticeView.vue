@@ -111,21 +111,22 @@ const columns: DataTableColumns<SysNotice> = [
     width: 360,
     fixed: 'right',
     render: row => {
-      const buttons = [h(NButton, { size: 'small', onClick: () => handleView(row) }, { default: () => '查看' })]
+      const buttons = [
+        h(NButton, { size: 'small', onClick: () => handleView(row) }, { default: () => '查看' })
+      ]
       if (row.status === 1) {
         buttons.push(h(NButton, { size: 'small', onClick: () => handleShowSendLogs(row) }, { default: () => '通知记录' }))
-        if (permission.can('message:notice:edit')) {
-          buttons.push(h(NButton, { size: 'small', type: 'primary', onClick: () => handleResend(row) }, { default: () => '再次推送' }))
-        }
       }
       if (permission.can('message:notice:edit')) {
         buttons.push(h(NButton, { size: 'small', onClick: () => handleEdit(row) }, { default: () => '编辑' }))
-        if (row.status === 0) buttons.push(h(NButton, { size: 'small', onClick: () => handlePublish(row) }, { default: () => '发布' }))
+        if (row.status === 0) {
+          buttons.push(h(NButton, { size: 'small', type: 'primary', onClick: () => handlePublish(row) }, { default: () => '发布' }))
+        }
       }
       if (permission.can('message:notice:delete')) {
         buttons.push(h(NButton, { size: 'small', type: 'error', onClick: () => handleDelete(row) }, { default: () => '删除' }))
       }
-      return h(NSpace, { class: 'table-actions' }, { default: () => buttons })
+      return h(NSpace, { class: 'table-actions', size: 6, wrap: false }, { default: () => buttons })
     }
   }
 ]

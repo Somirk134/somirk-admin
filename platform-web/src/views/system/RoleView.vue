@@ -222,7 +222,7 @@ onMounted(load)
 </script>
 
 <template>
-  <PageShell title="角色管理" subtitle="配置角色与菜单权限，仅对当前系统已开放模块生效。">
+  <PageShell>
       <NCard size="small" bordered class="page-card">
       <div class="search-form">
         <NForm inline label-placement="left">

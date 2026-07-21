@@ -232,7 +232,7 @@ onMounted(load)
 </script>
 
 <template>
-  <PageShell title="菜单管理" subtitle="维护导航树结构，保存后侧边栏与动态路由会自动刷新。">
+  <PageShell>
     <NCard :bordered="false" class="page-card">
       <div class="search-form">
         <NForm inline label-placement="left">

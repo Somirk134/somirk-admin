@@ -39,6 +39,7 @@ import '@xterm/xterm/css/xterm.css'
 import PageShell from '@/components/PageShell.vue'
 import { monitorApi, type ManagedServer, type ManagedServerSave } from '@/api/monitor'
 import { usePermissionStore } from '@/stores/permission'
+import { getAuthToken, getAuthTokenName } from '@/utils/auth-token'
 
 const message = useMessage()
 const permission = usePermissionStore()
@@ -237,7 +238,6 @@ function initTerminal(server: ManagedServer) {
   fitAddon.fit()
 
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const { getAuthToken, getAuthTokenName } = await import('@/utils/auth-token')
   const token = getAuthToken()
   const tokenQuery = token ? `?${encodeURIComponent(getAuthTokenName())}=${encodeURIComponent(token)}` : ''
   ws = new WebSocket(`${protocol}//${location.host}/ws/ssh${tokenQuery}`)
@@ -313,7 +313,7 @@ onUnmounted(disposeTerminal)
 </script>
 
 <template>
-  <PageShell title="服务器管理" subtitle="管理 SSH 远程主机，支持连接测试与 Web 终端。">
+  <PageShell>
     <NCard size="small" bordered class="page-card toolbar-card">
       <div class="toolbar">
         <NSpace>

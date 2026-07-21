@@ -26,6 +26,7 @@ import CommandPalette from '@/components/CommandPalette.vue'
 import MenuItemIcon from '@/components/MenuItemIcon.vue'
 import SomirkLogo from '@/components/SomirkLogo.vue'
 import TabBar from '@/components/TabBar.vue'
+import NoticeInboxBell from '@/components/NoticeInboxBell.vue'
 import ThemeSettings from '@/components/ThemeSettings.vue'
 import { useTabsStore } from '@/stores/tabs'
 import { useSiteStore } from '@/stores/site'
@@ -221,6 +222,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKeydown))
               <ExpandOutline v-else />
             </NIcon>
           </div>
+          <NoticeInboxBell />
           <ThemeSettings />
           <NDropdown :options="userMenuOptions" @select="handleUserMenu">
             <div class="user-info">

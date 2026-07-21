@@ -13,6 +13,8 @@ import com.somirk.platform.core.message.mapper.ChatGroupMemberMapper;
 import com.somirk.platform.core.message.mapper.ChatGroupMessageMapper;
 import com.somirk.platform.core.message.mapper.ChatMessageMapper;
 import com.somirk.platform.core.message.model.ChatGroupCreateRequest;
+import com.somirk.platform.core.message.model.ChatGroupMembersRequest;
+import com.somirk.platform.core.message.model.ChatGroupMemberView;
 import com.somirk.platform.core.message.model.ChatGroupMessageSendRequest;
 import com.somirk.platform.core.message.model.ChatGroupMessageView;
 import com.somirk.platform.core.message.model.ChatGroupView;
@@ -21,6 +23,7 @@ import com.somirk.platform.core.message.model.ChatSendRequest;
 import com.somirk.platform.core.message.model.ChatUserView;
 import com.somirk.platform.core.message.model.PageRecordsView;
 import com.somirk.platform.core.message.support.MessageTimeSupport;
+import com.somirk.platform.core.message.websocket.MessageWebSocketRegistry;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,18 +42,21 @@ public class ChatService {
     private final ChatGroupMapper chatGroupMapper;
     private final ChatGroupMemberMapper chatGroupMemberMapper;
     private final ChatGroupMessageMapper chatGroupMessageMapper;
+    private final MessageWebSocketRegistry webSocketRegistry;
 
     public ChatService(
             SysUserMapper userMapper,
             ChatMessageMapper chatMessageMapper,
             ChatGroupMapper chatGroupMapper,
             ChatGroupMemberMapper chatGroupMemberMapper,
-            ChatGroupMessageMapper chatGroupMessageMapper) {
+            ChatGroupMessageMapper chatGroupMessageMapper,
+            MessageWebSocketRegistry webSocketRegistry) {
         this.userMapper = userMapper;
         this.chatMessageMapper = chatMessageMapper;
         this.chatGroupMapper = chatGroupMapper;
         this.chatGroupMemberMapper = chatGroupMemberMapper;
         this.chatGroupMessageMapper = chatGroupMessageMapper;
+        this.webSocketRegistry = webSocketRegistry;
     }
 
     public List<ChatUserView> users(UUID currentUserId) {
@@ -150,6 +156,7 @@ public class ChatService {
             var member = new ChatGroupMember();
             member.setGroupId(group.getId());
             member.setUserId(memberId);
+            member.setRole(memberId.equals(currentUserId) ? 1 : 0);
             chatGroupMemberMapper.insert(member);
         }
 
@@ -203,6 +210,121 @@ public class ChatService {
         return toChatGroupMessageView(row, new HashMap<>());
     }
 
+    public List<UUID> groupMemberIds(UUID groupId) {
+        return chatGroupMemberMapper.selectListByQuery(QueryWrapper.create().where("group_id = ?", groupId))
+                .stream()
+                .map(ChatGroupMember::getUserId)
+                .toList();
+    }
+
+    public List<ChatGroupMemberView> groupMembers(UUID currentUserId, UUID groupId) {
+        var group = requireGroup(groupId);
+        requireGroupMember(currentUserId, groupId);
+        var members = chatGroupMemberMapper.selectListByQuery(QueryWrapper.create().where("group_id = ?", groupId));
+        var userCache = new HashMap<UUID, SysUser>();
+        return members.stream()
+                .map(member -> toGroupMemberView(group, member, userCache))
+                .toList();
+    }
+
+    @Transactional
+    public void addGroupMembers(UUID currentUserId, UUID groupId, ChatGroupMembersRequest request) {
+        var group = requireGroup(groupId);
+        requireGroupAdmin(currentUserId, group);
+        if (request.memberIds() == null || request.memberIds().isEmpty()) {
+            throw new IllegalArgumentException("成员不能为空");
+        }
+        for (String memberId : request.memberIds()) {
+            if (memberId == null || memberId.isBlank()) {
+                continue;
+            }
+            UUID userId = UUID.fromString(memberId);
+            requireUser(userId);
+            var existing = chatGroupMemberMapper.selectOneByQuery(QueryWrapper.create()
+                    .where("group_id = ?", groupId)
+                    .and("user_id = ?", userId));
+            if (existing != null) {
+                continue;
+            }
+            var member = new ChatGroupMember();
+            member.setGroupId(groupId);
+            member.setUserId(userId);
+            member.setRole(0);
+            chatGroupMemberMapper.insert(member);
+        }
+    }
+
+    @Transactional
+    public void removeGroupMember(UUID currentUserId, UUID groupId, UUID targetUserId) {
+        var group = requireGroup(groupId);
+        if (targetUserId.equals(group.getOwnerId())) {
+            throw new IllegalArgumentException("不能移除群主");
+        }
+        if (targetUserId.equals(currentUserId)) {
+            chatGroupMemberMapper.deleteByQuery(QueryWrapper.create()
+                    .where("group_id = ?", groupId)
+                    .and("user_id = ?", currentUserId));
+            return;
+        }
+        requireGroupAdmin(currentUserId, group);
+        chatGroupMemberMapper.deleteByQuery(QueryWrapper.create()
+                .where("group_id = ?", groupId)
+                .and("user_id = ?", targetUserId));
+    }
+
+    @Transactional
+    public void setGroupAdmin(UUID currentUserId, UUID groupId, UUID targetUserId, boolean admin) {
+        var group = requireGroup(groupId);
+        if (!currentUserId.equals(group.getOwnerId())) {
+            throw new IllegalArgumentException("仅群主可设置管理员");
+        }
+        if (targetUserId.equals(group.getOwnerId())) {
+            throw new IllegalArgumentException("群主无需设置管理员");
+        }
+        requireUser(targetUserId);
+        var member = chatGroupMemberMapper.selectOneByQuery(QueryWrapper.create()
+                .where("group_id = ?", groupId)
+                .and("user_id = ?", targetUserId));
+        if (member == null) {
+            throw new IllegalArgumentException("成员不存在");
+        }
+        member.setRole(admin ? 1 : 0);
+        chatGroupMemberMapper.update(member);
+    }
+
+    private ChatGroup requireGroup(UUID groupId) {
+        var group = chatGroupMapper.selectOneById(groupId);
+        if (group == null) {
+            throw new IllegalArgumentException("群聊不存在");
+        }
+        return group;
+    }
+
+    private void requireGroupAdmin(UUID currentUserId, ChatGroup group) {
+        if (currentUserId.equals(group.getOwnerId())) {
+            return;
+        }
+        var member = chatGroupMemberMapper.selectOneByQuery(QueryWrapper.create()
+                .where("group_id = ?", group.getId())
+                .and("user_id = ?", currentUserId));
+        if (member == null || member.getRole() < 1) {
+            throw new IllegalArgumentException("无权操作该群聊");
+        }
+    }
+
+    private ChatGroupMemberView toGroupMemberView(ChatGroup group, ChatGroupMember member, Map<UUID, SysUser> userCache) {
+        var user = loadUser(member.getUserId(), userCache);
+        boolean owner = group.getOwnerId().equals(member.getUserId());
+        int role = owner ? 2 : member.getRole();
+        return new ChatGroupMemberView(
+                member.getUserId().toString(),
+                user == null ? "" : user.getUsername(),
+                user == null ? "" : user.getDisplayName(),
+                user == null || user.getAvatar() == null ? "" : user.getAvatar(),
+                role,
+                owner);
+    }
+
     private Map<UUID, PrivateSummary> loadPrivateMessageSummaries(UUID currentUserId) {
         var messages = chatMessageMapper.selectListByQuery(QueryWrapper.create()
                 .where("sender_id = ? OR receiver_id = ?", currentUserId, currentUserId)
@@ -235,7 +357,8 @@ public class ChatService {
                 user.getAvatar() == null ? "" : user.getAvatar(),
                 summary == null ? null : summary.content(),
                 summary == null ? null : MessageTimeSupport.format(summary.time()),
-                false);
+                false,
+                webSocketRegistry.isOnline(user.getId()));
     }
 
     private ChatMessageView toChatMessageView(ChatMessage message, Map<UUID, SysUser> userCache) {
@@ -289,10 +412,7 @@ public class ChatService {
     }
 
     private void requireGroupMember(UUID currentUserId, UUID groupId) {
-        var group = chatGroupMapper.selectOneById(groupId);
-        if (group == null) {
-            throw new IllegalArgumentException("群聊不存在");
-        }
+        requireGroup(groupId);
         var member = chatGroupMemberMapper.selectOneByQuery(QueryWrapper.create()
                 .where("group_id = ?", groupId)
                 .and("user_id = ?", currentUserId));

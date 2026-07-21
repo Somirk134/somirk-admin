@@ -2,12 +2,16 @@ package com.somirk.platform.core.message.service;
 
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
+import com.somirk.platform.core.identity.entity.SysUser;
 import com.somirk.platform.core.identity.mapper.SysUserMapper;
 import com.somirk.platform.core.message.entity.SysNotice;
 import com.somirk.platform.core.message.entity.SysNoticeSendLog;
+import com.somirk.platform.core.message.entity.SysNoticeUser;
 import com.somirk.platform.core.message.mapper.SysNoticeMapper;
 import com.somirk.platform.core.message.mapper.SysNoticeSendLogMapper;
+import com.somirk.platform.core.message.mapper.SysNoticeUserMapper;
 import com.somirk.platform.core.message.model.NoticeChannelOptionView;
+import com.somirk.platform.core.message.model.NoticeInboxView;
 import com.somirk.platform.core.message.model.NoticeSaveRequest;
 import com.somirk.platform.core.message.model.NoticeSendLogView;
 import com.somirk.platform.core.message.model.PageRecordsView;
@@ -15,11 +19,13 @@ import com.somirk.platform.core.message.model.SysNoticeView;
 import com.somirk.platform.core.configgroup.runtime.ConfigJsonReader;
 import com.somirk.platform.core.integration.email.EmailDispatchService;
 import com.somirk.platform.core.integration.push.PushWebhookService;
+import com.somirk.platform.core.message.websocket.MessagePushService;
 import com.somirk.platform.core.message.support.MessageTimeSupport;
 import com.somirk.platform.core.message.support.NoticeChannelSupport;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,27 +33,33 @@ import java.util.UUID;
 public class NoticeService {
     private final SysNoticeMapper noticeMapper;
     private final SysNoticeSendLogMapper sendLogMapper;
+    private final SysNoticeUserMapper noticeUserMapper;
     private final SysUserMapper userMapper;
     private final NoticeChannelSupport channelSupport;
     private final PushWebhookService pushWebhookService;
     private final EmailDispatchService emailDispatchService;
     private final ConfigJsonReader configReader;
+    private final MessagePushService pushService;
 
     public NoticeService(
             SysNoticeMapper noticeMapper,
             SysNoticeSendLogMapper sendLogMapper,
+            SysNoticeUserMapper noticeUserMapper,
             SysUserMapper userMapper,
             NoticeChannelSupport channelSupport,
             PushWebhookService pushWebhookService,
             EmailDispatchService emailDispatchService,
-            ConfigJsonReader configReader) {
+            ConfigJsonReader configReader,
+            MessagePushService pushService) {
         this.noticeMapper = noticeMapper;
         this.sendLogMapper = sendLogMapper;
+        this.noticeUserMapper = noticeUserMapper;
         this.userMapper = userMapper;
         this.channelSupport = channelSupport;
         this.pushWebhookService = pushWebhookService;
         this.emailDispatchService = emailDispatchService;
         this.configReader = configReader;
+        this.pushService = pushService;
     }
 
     public PageRecordsView<SysNoticeView> page(int page, int pageSize, String title, Integer noticeType, Integer status) {
@@ -117,6 +129,39 @@ public class NoticeService {
         return channelSupport.channelOptions();
     }
 
+    public PageRecordsView<NoticeInboxView> myInbox(UUID userId, int page, int pageSize) {
+        var query = QueryWrapper.create()
+                .where("user_id = ?", userId)
+                .orderBy("created_at", false);
+        Page<SysNoticeUser> result = noticeUserMapper.paginate(Page.of(page, pageSize), query);
+        var records = result.getRecords().stream()
+                .map(row -> toInboxView(row, requireNotice(row.getNoticeId())))
+                .toList();
+        return new PageRecordsView<>(records, result.getTotalRow());
+    }
+
+    @Transactional
+    public void markRead(UUID userId, UUID inboxId) {
+        var row = noticeUserMapper.selectOneByQuery(QueryWrapper.create()
+                .where("id = ?", inboxId)
+                .and("user_id = ?", userId));
+        if (row == null) {
+            throw new IllegalArgumentException("通知不存在");
+        }
+        if (row.getIsRead() == 0) {
+            row.setIsRead(1);
+            row.setReadTime(MessageTimeSupport.now());
+            noticeUserMapper.update(row);
+            pushService.pushUnread(userId, unreadCount(userId));
+        }
+    }
+
+    public long unreadCount(UUID userId) {
+        return noticeUserMapper.selectCountByQuery(QueryWrapper.create()
+                .where("user_id = ?", userId)
+                .and("is_read = ?", 0));
+    }
+
     public List<NoticeSendLogView> sendLogs(UUID noticeId) {
         requireNotice(noticeId);
         var rows = sendLogMapper.selectListByQuery(
@@ -138,7 +183,7 @@ public class NoticeService {
         }
         var notice = requireNotice(noticeId);
         boolean enabled = channelSupport.isChannelEnabled(channel);
-        var dispatch = dispatchChannel(notice, channel, enabled, log.getTargetCount());
+        var dispatch = dispatchChannel(notice, channel, enabled, log.getTargetCount(), resolveTargetUserIds(notice));
         log.setStatus(dispatch.status());
         log.setSuccessCount(dispatch.successCount());
         log.setErrorMsg(dispatch.errorMsg());
@@ -161,11 +206,12 @@ public class NoticeService {
         if (channels == null || channels.isEmpty()) {
             channels = List.of("station");
         }
-        int targetCount = countActiveUsers();
+        List<UUID> targetUserIds = resolveTargetUserIds(notice);
+        int targetCount = targetUserIds.size();
         var now = MessageTimeSupport.now();
         for (String channel : channels) {
             boolean enabled = channelSupport.isChannelEnabled(channel);
-            var dispatch = dispatchChannel(notice, channel, enabled, targetCount);
+            var dispatch = dispatchChannel(notice, channel, enabled, targetCount, targetUserIds);
             var log = new SysNoticeSendLog();
             log.setId(UUID.randomUUID());
             log.setNoticeId(notice.getId());
@@ -180,21 +226,21 @@ public class NoticeService {
     }
 
     private ChannelDispatchResult dispatchChannel(
-            SysNotice notice, String channel, boolean enabled, int targetCount) {
+            SysNotice notice, String channel, boolean enabled, int targetCount, List<UUID> targetUserIds) {
         if (!enabled) {
             return new ChannelDispatchResult(2, 0, "渠道未配置");
         }
         if ("station".equals(channel)) {
+            deliverStation(notice, targetUserIds);
             return new ChannelDispatchResult(1, targetCount, "");
         }
         try {
             if ("email".equals(channel)) {
-                String recipient = emailRecipient();
-                if (recipient.isBlank()) {
-                    return new ChannelDispatchResult(2, 0, "未配置可用的邮件收件地址");
+                int success = sendEmailToUsers(notice, targetUserIds);
+                if (success == 0) {
+                    return new ChannelDispatchResult(2, 0, "目标用户无可用邮箱或邮件发送失败");
                 }
-                emailDispatchService.send(recipient, notice.getTitle(), notice.getContent());
-                return new ChannelDispatchResult(1, targetCount, "");
+                return new ChannelDispatchResult(success == targetCount ? 1 : 2, success, success < targetCount ? "部分用户发送失败" : "");
             }
             if ("dingtalk".equals(channel) || "feishu".equals(channel) || "wechat_work".equals(channel)) {
                 pushWebhookService.send(channel, notice.getTitle(), notice.getContent());
@@ -204,6 +250,23 @@ public class NoticeService {
         } catch (Exception e) {
             return new ChannelDispatchResult(2, 0, e.getMessage() == null ? "发送失败" : e.getMessage());
         }
+    }
+
+    private int sendEmailToUsers(SysNotice notice, List<UUID> targetUserIds) {
+        int success = 0;
+        for (UUID userId : targetUserIds) {
+            SysUser user = userMapper.selectOneById(userId);
+            if (user == null || user.getEmail() == null || user.getEmail().isBlank()) {
+                continue;
+            }
+            try {
+                emailDispatchService.send(user.getEmail(), notice.getTitle(), notice.getContent());
+                success++;
+            } catch (Exception ignored) {
+                // continue other users
+            }
+        }
+        return success;
     }
 
     private String emailRecipient() {
@@ -218,8 +281,64 @@ public class NoticeService {
     private record ChannelDispatchResult(int status, int successCount, String errorMsg) {
     }
 
-    private int countActiveUsers() {
-        return (int) userMapper.selectCountByQuery(QueryWrapper.create().where("status = ?", "ACTIVE"));
+    private void deliverStation(SysNotice notice, List<UUID> targetUserIds) {
+        var now = MessageTimeSupport.now();
+        for (UUID userId : targetUserIds) {
+            var existing = noticeUserMapper.selectOneByQuery(QueryWrapper.create()
+                    .where("notice_id = ?", notice.getId())
+                    .and("user_id = ?", userId));
+            if (existing != null) {
+                continue;
+            }
+            var row = new SysNoticeUser();
+            row.setId(UUID.randomUUID());
+            row.setNoticeId(notice.getId());
+            row.setUserId(userId);
+            row.setIsRead(0);
+            row.setCreatedAt(now);
+            noticeUserMapper.insert(row);
+            var inboxView = toInboxView(row, notice);
+            pushService.pushNotice(userId, inboxView);
+            pushService.pushUnread(userId, unreadCount(userId));
+        }
+    }
+
+    private List<UUID> resolveTargetUserIds(SysNotice notice) {
+        Integer targetType = notice.getTargetType();
+        if (targetType != null && targetType == 1) {
+            var ids = channelSupport.readJsonArray(notice.getTargetIds());
+            if (ids.isEmpty()) {
+                return List.of();
+            }
+            var users = new ArrayList<UUID>();
+            for (String id : ids) {
+                if (id == null || id.isBlank()) {
+                    continue;
+                }
+                try {
+                    users.add(UUID.fromString(id));
+                } catch (IllegalArgumentException ignored) {
+                    // skip invalid id
+                }
+            }
+            return users;
+        }
+        return userMapper.selectListByQuery(QueryWrapper.create().where("status = ?", "ACTIVE"))
+                .stream()
+                .map(user -> user.getId())
+                .toList();
+    }
+
+    private NoticeInboxView toInboxView(SysNoticeUser row, SysNotice notice) {
+        return new NoticeInboxView(
+                row.getId().toString(),
+                notice.getId().toString(),
+                notice.getTitle(),
+                notice.getContent(),
+                notice.getNoticeType(),
+                row.getIsRead(),
+                MessageTimeSupport.format(notice.getCreatedAt()),
+                MessageTimeSupport.format(row.getReadTime()));
     }
 
     private SysNotice requireNotice(UUID id) {

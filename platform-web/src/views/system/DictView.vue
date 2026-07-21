@@ -250,7 +250,7 @@ onMounted(() => loadTypes())
 </script>
 
 <template>
-  <PageShell title="字典管理" subtitle="左侧选择字典类型，右侧维护该类型下的字典数据。">
+  <PageShell>
     <NCard class="dict-page-card page-card" :bordered="false">
       <div class="dict-layout">
         <aside class="dict-sidebar">

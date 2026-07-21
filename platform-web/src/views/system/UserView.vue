@@ -453,7 +453,7 @@ onMounted(load)
 </script>
 
 <template>
-  <PageShell title="用户管理" subtitle="维护系统账号、审核注册申请与角色分配。">
+  <PageShell>
     <NAlert
       v-if="pendingCount > 0"
       type="warning"

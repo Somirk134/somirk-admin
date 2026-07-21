@@ -142,7 +142,7 @@ onMounted(load)
 </script>
 
 <template>
-  <PageShell title="操作日志" subtitle="记录后台管理操作行为，支持检索、详情与清理。">
+  <PageShell>
     <NCard :bordered="false" class="page-card">
       <div class="search-form">
         <NForm inline label-placement="left">
