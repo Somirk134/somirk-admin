@@ -1,5 +1,5 @@
 :root {
-  /* 与 Mars 类后台一致：拉丁用 Inter，中文优先苹方 / 微软雅黑 UI */
+  /* 拉丁用 Inter，中文优先苹方 / 微软雅黑 UI */
   --somirk-font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, 'Noto Sans', 'PingFang SC', 'Hiragino Sans GB',
     'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
@@ -35,7 +35,7 @@ body.dark-theme .layout-content {
   background: #101014;
 }
 
-/* Card & table framing (Mars-like) */
+/* Card & table framing */
 .n-card {
   box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
   background-color: #ffffff;

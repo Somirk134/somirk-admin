@@ -369,7 +369,7 @@ onMounted(async () => {
 
 <template>
   <div class="page-container">
-    <div class="file-layout mars-file-layout">
+    <div class="file-layout somirk-file-layout">
       <NCard class="group-card" size="small">
         <template #header>
           <div class="card-header">文件分组</div>
@@ -510,11 +510,11 @@ onMounted(async () => {
                 </NEmpty>
               </div>
 
-              <div v-else-if="viewMode === 'grid'" class="file-grid mars-file-grid">
+              <div v-else-if="viewMode === 'grid'" class="file-grid somirk-file-grid">
                 <div
                   v-for="file in files"
                   :key="file.id"
-                  class="file-card mars-file-card"
+                  class="file-card somirk-file-card"
                   :class="{ selected: selectedIds.includes(file.id) }"
                   @click="toggleSelect(file)"
                 >

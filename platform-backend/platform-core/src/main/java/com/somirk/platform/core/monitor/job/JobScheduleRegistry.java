@@ -41,7 +41,7 @@ public class JobScheduleRegistry implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         jobMapper.selectListByQuery(QueryWrapper.create().where("status = ?", 1))
                 .forEach(this::schedule);
-        log.info("已加载启用中的定时任务 {} 个", futures.size());
+        log.debug("已加载启用中的定时任务 {} 个", futures.size());
     }
 
     public void refresh(SysJob job) {

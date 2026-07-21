@@ -154,7 +154,7 @@ public class ServerManagerService {
             if (authType == 1 && StringUtils.hasText(password)) {
                 session.addPasswordIdentity(password);
             }
-            // 密钥认证：后续可解析 PEM；当前与 Mars 一致，密码认证为主
+            // 密钥认证：后续可解析 PEM；当前以密码认证为主
             session.auth().verify(Duration.ofSeconds(10));
             boolean authenticated = session.isAuthenticated();
             session.close();

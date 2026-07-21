@@ -1,9 +1,17 @@
 spring:
   application:
     name: somirk-platform
+  main:
+    banner-mode: console
+  output:
+    ansi:
+      enabled: detect
   threads:
     virtual:
       enabled: true
+  mvc:
+    servlet:
+      load-on-startup: 1
   datasource:
     type: com.alibaba.druid.pool.DruidDataSource
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -37,13 +45,8 @@ spring:
             multi-statement-allow: true
             none-base-statement-allow: true
   flyway:
-    enabled: true
-    # 已有业务表、尚无 flyway_schema_history 时，自动基线后继续跑后续迁移
-    baseline-on-migrate: true
-    baseline-version: 0
-    # 本地脏库/迁移文件曾调整时，避免 checksum 阻断启动
-    validate-on-migrate: false
-    out-of-order: true
+    enabled: false
+    # 初始化请执行 resources/database/somirk-system.sql；后续结构变更再启用 Flyway
   session:
     timeout: 30m
     redis:
@@ -90,12 +93,15 @@ sa-token:
   is-share: true
   token-style: uuid
   is-log: false
+  is-print: false
   is-read-header: true
   is-read-cookie: false
 
+mybatis-flex:
+  global-config:
+    print-banner: false
+
 logging:
-  pattern:
-    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{36} : %msg%n"
   level:
     root: INFO
     com.somirk: INFO

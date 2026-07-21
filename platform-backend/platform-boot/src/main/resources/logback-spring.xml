@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+  <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+  <property name="CONSOLE_LOG_PATTERN"
+            value="%clr(%d{HH:mm:ss.SSS}){faint} %clr(%5p){highlight} %clr([%15.15t]){faint} %clr(%-36.36logger{36}){cyan} %clr(:){faint} %m%n%wEx"/>
+
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>${CONSOLE_LOG_PATTERN}</pattern>
+      <charset>UTF-8</charset>
+    </encoder>
+  </appender>
+
+  <!-- 启动摘要走独立格式，避免重复前缀 -->
+  <appender name="STARTUP_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%msg%n</pattern>
+      <charset>UTF-8</charset>
+    </encoder>
+  </appender>
+
+  <logger name="com.somirk.platform.boot.SomirkStartupReporter" level="INFO" additivity="false">
+    <appender-ref ref="STARTUP_CONSOLE"/>
+  </logger>
+
+  <logger name="org.springframework.data.repository.config" level="WARN"/>
+  <logger name="org.springframework.boot.autoconfigure" level="WARN"/>
+  <logger name="org.apache.catalina.core.StandardService" level="WARN"/>
+  <logger name="org.apache.catalina.core.StandardEngine" level="WARN"/>
+  <logger name="org.springframework.boot.web.servlet.RegistrationBean" level="WARN"/>
+  <logger name="org.springframework.web.servlet.resource.ResourceHandlerUtils" level="ERROR"/>
+  <logger name="com.alibaba.druid.spring.boot.autoconfigure" level="WARN"/>
+  <logger name="com.alibaba.druid.pool.DruidDataSource" level="WARN"/>
+  <logger name="org.flywaydb.core.internal.command.DbRepair" level="WARN"/>
+  <logger name="org.springframework.web.servlet.DispatcherServlet" level="WARN"/>
+  <logger name="org.apache.catalina.core.ContainerBase" level="WARN"/>
+
+  <root level="INFO">
+    <appender-ref ref="CONSOLE"/>
+  </root>
+</configuration>

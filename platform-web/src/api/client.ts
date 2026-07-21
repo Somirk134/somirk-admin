@@ -62,7 +62,7 @@ export async function logout() {
   resetCryptoSession()
 }
 
-/** 登录后预加载会话、权限与菜单（参考 Mars Admin login → getInfo） */
+/** 登录后预加载会话、权限与菜单 */
 export async function prepareAuthenticatedSession() {
   await loadCryptoConfig(true)
   await loadPrivateKeyMaterial(true)
@@ -93,7 +93,7 @@ interface LoginResult {
   }
 }
 
-/** 登录并预加载会话（参考 Mars Admin：先 getInfo 再跳转） */
+/** 登录并预加载会话（先拉取用户信息再跳转） */
 export async function login(
   username: string,
   password: string,

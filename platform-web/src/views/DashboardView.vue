@@ -100,7 +100,7 @@ const systemInfoRows = computed(() => [
 
 const projectDesc = computed(() => {
   const name = overview.value?.system.siteName || 'Somirk Admin'
-  return `${name} 是一个基于 Spring Boot 4 + Vue 3 的现代化后台管理系统，采用最新的技术栈，提供完整的权限管理、系统配置、监控日志等功能。`
+  return `${name} 是一套面向个人开发者的 Spring Boot 4 + Vue 3 后台脚手架，模块齐全、结构清晰，适合快速二开与本地体验。`
 })
 
 const projectStats = [

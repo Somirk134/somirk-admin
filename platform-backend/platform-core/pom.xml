@@ -18,7 +18,7 @@
             <artifactId>druid-spring-boot-4-starter</artifactId>
             <version>1.2.28</version>
         </dependency>
-        <!-- SSH 终端：Apache MINA SSHD（对齐 Mars Admin） -->
+        <!-- SSH 终端：Apache MINA SSHD -->
         <dependency>
             <groupId>org.apache.sshd</groupId>
             <artifactId>sshd-core</artifactId>

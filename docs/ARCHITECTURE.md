@@ -1,6 +1,6 @@
 # Somirk Admin 架构说明
 
-> 定位：对齐 [mars-admin](https://gitee.com/Marsfactory/mars-admin) 的**单应用企业后台**，非多租户 SaaS、非插件平台。
+> 定位：**单应用后台脚手架**，面向个人开发者快速二开；非多租户 SaaS、非插件平台。
 
 ## 1. 仓库结构
 
@@ -11,7 +11,7 @@ Somirk-Admin/
 │   ├── platform-core/         # 业务：身份、权限、导航、系统管理
 │   └── platform-boot/         # 启动模块 + Flyway 迁移
 ├── platform-web/              # Vue 3 管理端
-├── sql/somirk-system.sql      # 与 Flyway V1 一致的完整脚本（查阅/手动初始化）
+├── platform-backend/platform-boot/src/main/resources/database/somirk-system.sql  # 完整初始化脚本
 ├── deploy/compose.yml         # PostgreSQL + Redis + MinIO（MinIO 预留给后续文件模块）
 └── docs/                      # 开发文档（本目录）
 ```
@@ -22,17 +22,17 @@ Somirk-Admin/
 
 | 层 | 技术 |
 |----|------|
-| 后端 | Spring Boot 4.1、Spring Security（Session + CSRF）、MyBatis-Flex、Flyway |
-| 会话 | Spring Session Redis |
+| 后端 | Spring Boot 4.1、Sa-Token、Spring Security（无状态）、MyBatis-Flex、Flyway |
+| 会话 | Sa-Token + Redis |
 | 数据库 | MySQL 8 |
 | 前端 | Vue 3、Vite、Naive UI、Pinia、Vue Router |
 | JDK | 25 |
 
-与 mars-admin 的差异（有意保留）：
+设计取向：
 
-- 认证：Session Cookie，而非 Sa-Token
-- ID：UUID，而非雪花/long
-- ORM：MyBatis-Flex，而非 MyBatis-Plus
+- 认证：Sa-Token Header Token，而非 Cookie Session
+- 主键：UUID
+- ORM：MyBatis-Flex
 
 ## 3. 后端模块职责
 
@@ -54,7 +54,7 @@ Somirk-Admin/
 
 - `SomirkPlatformApplication` 入口
 - `application.yml` 数据源、Redis、Flyway
-- `db/migration/V1__somirk_init.sql` 唯一迁移（建表 + 种子数据）
+- `database/somirk-system.sql` 完整建表与种子数据（手动初始化）
 
 ## 4. 数据库核心表
 

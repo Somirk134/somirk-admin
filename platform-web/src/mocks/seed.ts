@@ -569,7 +569,7 @@ export const seedNotices: NoticeItem[] = [
   {
     id: 'n-2',
     title: 'v0.2 模块升级说明',
-    content: '系统日志、监控、文件、通知、代码生成已按 Mars 交互重做，并保留 Somirk 品牌视觉。',
+    content: '系统日志、监控、文件、通知、代码生成等模块已持续完善，并保留 Somirk 品牌视觉。',
     noticeType: 2,
     channels: ['station', 'email'],
     targetType: 3,

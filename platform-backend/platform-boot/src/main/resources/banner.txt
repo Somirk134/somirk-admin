@@ -1,0 +1,11 @@
+${AnsiColor.BRIGHT_MAGENTA}
+   _____ __  __ ____  _ ____  _  __    _       _
+  / ___//  \/  |  _ \| |  _ \| |/ /   / \     | |
+  \__ \| |\/| | |_) | | |_) | ' /   / _ \ _  | |
+ ___/ | |  | |  _ <| |  _ <| . \  / ___ \ |_| |
+/____/|_|  |_|_| \_\_|_| \_\_|\_\/_/   \_\___/
+${AnsiColor.BRIGHT_CYAN}        Somirk Admin · 个人开发者快速二开脚手架
+${AnsiColor.BRIGHT_BLACK}        https://gitee.com/lancemorii-git/somirk-admin
+${AnsiColor.DEFAULT}
+ :: Spring Boot ${spring-boot.formatted-version}  ::  Java ${java.version}
+ :: Backend ${somirk.platform.version}  ::  Frontend ${somirk.platform.frontend-version}

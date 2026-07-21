@@ -1,7 +1,6 @@
 # Somirk Admin 路线图
 
-对标：[mars-admin](https://gitee.com/Marsfactory/mars-admin)  
-原则：单应用企业后台，**不做**多租户 SaaS、PF4J 插件平台、OAuth2 授权服务器。
+原则：单应用后台脚手架，面向个人开发者快速二开，**不做**多租户 SaaS、PF4J 插件平台、OAuth2 授权服务器。
 
 ---
 
@@ -44,7 +43,7 @@
 
 ## 阶段 F：控制台 + 个人中心
 
-**目标**：接近 mars-admin 首页体验。
+**目标**：完善控制台首页信息密度与常用入口。
 
 | 任务 | 说明 | 状态 |
 |------|------|------|
@@ -63,10 +62,10 @@
 |------|------|
 | `sys_post` | 岗位 CRUD |
 | 用户-岗位关联 | `sys_user_post` |
-| 角色数据范围 | mars `dataScope`：全部 / 本部门 / 本部门及以下 / 仅本人 / 自定义 |
+| 角色数据范围 | `dataScope`：全部 / 本部门 / 本部门及以下 / 仅本人 / 自定义 |
 | SQL 过滤 | 列表接口按数据权限拼接 dept 条件 |
 
-**参考 mars-admin**：`SysRole.dataScope`、`@DataScope` 注解模式。
+**实现参考**：`SysRole.dataScope` 字段 + `@DataScope` 注解式 SQL 过滤。
 
 ---
 

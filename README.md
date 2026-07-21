@@ -9,7 +9,7 @@
 ![License](https://img.shields.io/badge/License-Apache%202.0-yellow?style=flat-square)
 ![Version](https://img.shields.io/badge/Version-0.2.1-blue?style=flat-square)
 
-**基于 Spring Boot 4 + Vue 3 的现代化后台管理系统**
+**基于 Spring Boot 4 + Vue 3 的个人开发者快速二开脚手架**
 
 [在线仓库](https://gitee.com/lancemorii-git/somirk-admin) | [开发文档](docs/DEVELOPMENT.md) | [架构说明](docs/ARCHITECTURE.md)
 
@@ -25,30 +25,19 @@
 
 > 默认开启注册，新用户状态为「待审核」，可在 **系统管理 → 用户管理** 中通过或拒绝。
 
-**Druid SQL 监控控制台**（`http://localhost:8080/druid/index.html`，亦可在管理端 **监控中心 → SQL 监控** 内嵌访问）：
-
-| 账号 | 密码 | 说明 |
-|------|------|------|
-| admin | Somirk@2026 | 见 `application.yml` 中 `spring.datasource.druid.stat-view-servlet` |
+**Druid SQL 监控**（`http://localhost:8080/druid/index.html`，亦可在管理端 **监控中心 → SQL 监控** 内嵌访问）：复用平台登录态，登录后台后即可访问，无需单独账号。
 
 ---
-
 ## 项目简介
 
-Somirk Admin 是一套前后端分离的企业级后台管理脚手架，提供 RBAC 权限体系、12 组系统配置中心、监控日志、文件管理、代码生成、消息通知等能力。后端采用 Maven 多模块分层，前端基于 Naive UI，适合作为中小型后台管理系统的开发基础。
+Somirk Admin 是一套面向个人开发者的前后端分离后台脚手架，聚焦快速二开与本地体验。提供 RBAC 权限、12 组系统配置、监控日志、文件管理、代码生成、消息通知等常用模块。后端 Maven 多模块分层，前端基于 Naive UI，适合个人项目、学习练手或小团队后台的快速起步。
 
-> 本项目参考 [Mars Admin](https://gitee.com/Marsfactory/mars-admin) 的功能布局与交互风格，技术栈与实现按 Somirk 自身需求独立演进（Spring Boot 4、MyBatis-Flex、Session 认证等）。
+### 技术特点
 
-### 与 Mars Admin 的主要差异
-
-| 维度 | Somirk Admin | Mars Admin |
-|------|--------------|------------|
-| Spring Boot | 4.1 | 3.2 |
-| ORM | MyBatis-Flex | MyBatis-Plus |
-| 认证 | Spring Security Session + CSRF | Sa-Token 为主 |
-| 定时任务 | Spring `TaskScheduler` | Quartz |
-| 即时通讯 | REST API | WebSocket 实时 |
-| 移动端 | 无 | UniApp 小程序 |
+- **Spring Boot 4** + **Java 25**（虚拟线程）+ **MyBatis-Flex**
+- **Sa-Token** Header Token 鉴权，配合 Spring Security 无状态模式
+- **WebSocket** 即时通讯与通知推送
+- **单应用脚手架**：不做多租户 SaaS、插件平台、OAuth2 授权服务器
 
 ## 技术栈
 
@@ -59,10 +48,9 @@ Somirk Admin 是一套前后端分离的企业级后台管理脚手架，提供 
 | Spring Boot | 4.1.0 | 基础框架 |
 | Java | 25 | 运行环境（支持虚拟线程） |
 | MyBatis-Flex | 1.11.8 | ORM 框架 |
-| Spring Security | - | 认证鉴权（Session + CSRF） |
-| Spring Session Redis | - | 分布式会话 |
-| Sa-Token | 1.45.0 | 辅助 Token（OAuth 回调等场景） |
-| Flyway | - | 数据库版本迁移（V1–V12） |
+| Spring Security | - | 无状态鉴权与 `@PreAuthorize` |
+| Sa-Token | 1.45.0 | Token 登录态（Redis 存储） |
+| Flyway | - | 数据库版本迁移（默认关闭，后续增量更新再启用） |
 | Druid | 1.2.28 | 连接池与 SQL 监控 |
 | Apache SSHD | 2.14.0 | SSH 终端后端 |
 | Redis | 8.x | 缓存 / 会话存储 |
@@ -111,7 +99,7 @@ Somirk-Admin/
 │   └── platform-boot/             # 启动模块
 │       └── src/main/resources/
 │           ├── application.yml
-│           └── db/migration/      # Flyway 迁移脚本 V1–V12
+│           └── database/          # 完整初始化脚本 somirk-system.sql
 │
 ├── platform-web/                  # 前端工程
 │   └── src/
@@ -130,7 +118,7 @@ Somirk-Admin/
 │           └── tool/              # 系统工具
 │
 ├── deploy/compose.yml             # Docker Compose（MySQL / Redis / MinIO）
-├── sql/somirk-system.sql          # 完整初始化脚本（与 Flyway V1 同步）
+├── platform-backend/platform-boot/src/main/resources/database/somirk-system.sql  # 完整初始化脚本
 └── docs/                          # 开发文档
 ```
 
@@ -147,7 +135,7 @@ Somirk-Admin/
 
 ### 系统监控
 
-- **在线用户** — 基于 Redis Session 查看当前在线用户，支持强制下线
+- **在线用户** — 基于 Sa-Token 在线会话查看当前用户，支持强制下线
 - **定时任务** — 基于 Spring `TaskScheduler` + Cron 表达式调度，支持任务启停、立即执行与执行日志
 - **服务监控** — 服务器 CPU、内存、磁盘、JVM 等信息采集展示
 - **缓存监控** — Redis 连接状态、Key 数量与内存占用
@@ -162,8 +150,8 @@ Somirk-Admin/
 
 ### 消息中心
 
-- **通知公告** — 公告发布与管理，支持站内信、邮件、钉钉 / 飞书 / 企业微信 Webhook 推送
-- **即时通讯** — 私聊与群聊（**REST API**，消息轮询拉取；非 WebSocket 实时推送）
+- **通知公告** — 公告发布与管理，支持站内信、邮件、钉钉 / 飞书 / 企业微信 Webhook 推送；顶部通知铃铛与未读角标
+- **即时通讯** — 私聊与群聊，WebSocket（`/ws/message`）实时消息、在线状态、群成员管理
 
 ### 文件管理
 
@@ -187,7 +175,7 @@ Somirk-Admin/
 
 - **验证码** — 图片验证码、滑块验证码、短信验证码（登录时在系统配置中按需启用）
 - **接口加密** — RSA-OAEP + AES-GCM 请求/响应加解密，支持关闭 / 部分 / 全局三种模式（默认关闭，可在安全配置中启用）
-- **登录安全** — Session + CSRF 防护、登录失败次数限制与账号锁定（可配置）
+- **登录安全** — Token 鉴权、登录失败次数限制与账号锁定（可配置）
 - **权限控制** — 基于 RBAC 的菜单权限与按钮级权限（`@PreAuthorize` + 前端 `can()`）
 - **多种登录方式** — 账号密码登录；第三方 OAuth（微信 / 支付宝 / GitHub，需在系统配置中填写密钥并启用）
 
@@ -204,18 +192,18 @@ Somirk-Admin/
 
 > 以上扩展服务均通过 **系统管理 → 系统配置** 维护，填写真实密钥后方可联调；未配置时相关能力不会生效。
 
-### 已知限制
+## 已知限制
 
-以下为当前代码库的真实状态，README 不做夸大描述：
+面向个人开发者的脚手架定位，以下能力**尚未覆盖或仅部分实现**，二次开发时请按需扩展：
 
-| 模块 | 状态 |
+| 模块 | 说明 |
 |------|------|
-| 部门管理页面 | 后端 API 已有，前端管理页未实现 |
-| 岗位管理 | 未实现（路由 `/system/post` 重定向至用户管理） |
-| 角色数据权限 | 仅支持「全部 / 仅本人」，部门级数据范围过滤待完善 |
-| 即时通讯 | REST 轮询，无 WebSocket 实时消息 |
-| 定时任务 | Spring `TaskScheduler`，非 Quartz 集群调度 |
-| 在线演示 | 暂无公网演示地址（开发中） |
+| 部门管理 | 后端 `/api/v1/system/depts` 与 `sys_dept` 表已具备，**前端管理页未开放**（`/system/dept` 重定向至用户管理） |
+| 岗位管理 | 未实现（`/system/post` 重定向至用户管理） |
+| 角色数据权限 | 仅支持「全部 / 仅本人」，**未做部门树级**数据范围过滤 |
+| 定时任务 | 单节点 Spring `TaskScheduler`，**非** Quartz 集群调度与可视化管理台 |
+| 移动端 | 无 UniApp / 小程序端 |
+| 在线演示 | 暂无公网演示地址，请本地按 [快速开始](#快速开始) 启动体验 |
 
 ## 系统截图
 
@@ -296,7 +284,7 @@ mvn -pl platform-backend/platform-boot -am clean package -DskipTests
 java -jar platform-backend/platform-boot/target/platform-boot-0.1.0-SNAPSHOT.jar
 ```
 
-后端默认运行在 `http://localhost:8080`。首次启动时 Flyway 自动执行 V1–V12 迁移脚本建表并写入种子数据。
+后端默认运行在 `http://localhost:8080`。首次启动前请在 MySQL 中执行 `platform-backend/platform-boot/src/main/resources/database/somirk-system.sql` 完成建库建表。
 
 ### 前端启动
 
@@ -315,7 +303,7 @@ pnpm dev
 ```bash
 docker compose -f deploy/compose.yml down -v
 docker compose -f deploy/compose.yml up -d
-# 重新启动后端，Flyway 将自动建表
+# 重新执行 database/somirk-system.sql 初始化
 ```
 
 ## 配置说明
@@ -349,7 +337,7 @@ docker compose -f deploy/compose.yml up -d
 
 ### 短信 / 支付 / 推送 / 社交登录
 
-配置项与 Mars Admin 类似，均通过对应配置分组在后台维护。开发阶段可先使用控制台输出或留空，生产环境请填写真实密钥并修改 Druid、数据库等默认密码。
+以上扩展能力均通过 **系统管理 → 系统配置** 对应分组在后台维护。开发阶段可先留空或使用控制台输出，生产环境请填写真实密钥并修改数据库、Druid 等默认配置。
 
 ## 开发指引
 
@@ -395,8 +383,9 @@ if (permission.can('system:user:add')) {
 
 ### v0.2.1 (2026-07-20)
 
+- 消息中心：WebSocket 实时聊天 / 通知、顶部通知铃铛、群成员管理
 - 服务器管理：SSH 主机 CRUD、连接测试与 Web 终端
-- SQL 监控：接入 Druid 控制台（慢 SQL / 连接池）
+- SQL 监控：接入 Druid 控制台（慢 SQL / 连接池），复用平台登录态
 - 首页快捷入口布局与用户审核操作优化
 
 ### v0.2.0 (2026-07-20)

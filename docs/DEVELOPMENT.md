@@ -39,7 +39,7 @@ pnpm dev
 ## 3. 数据库与 Flyway
 
 - **唯一迁移文件**：`platform-backend/platform-boot/src/main/resources/db/migration/V1__somirk_init.sql`
-- **镜像脚本**：`sql/somirk-system.sql`（与 V1 内容一致，仅供查阅或手动建库）
+- **初始化脚本**：`platform-backend/platform-boot/src/main/resources/database/somirk-system.sql`（空库执行，含表结构 + 必要种子数据）
 - 后端启动时 Flyway 自动执行迁移
 
 ### 重建数据库（修改过 V1 后必须执行）
@@ -140,7 +140,7 @@ INSERT INTO sys_navigation (...) VALUES ('system-post', 'system', '岗位管理'
 
 - 后端：Java 25，包名 `com.somirk.platform.*`
 - 前端：`<script setup lang="ts">`，Naive UI 组件
-- 不引入与 mars-admin 后台无关的模块（插件、租户、OAuth2 AS 等）
+- 不引入多租户、PF4J 插件、OAuth2 授权服务器等与当前脚手架无关的模块
 - 保持 diff 最小，与相邻文件风格一致
 
 ## 10. 故障排查
@@ -168,5 +168,5 @@ INSERT INTO sys_navigation (...) VALUES ('system-post', 'system', '岗位管理'
 ## 12. 相关文档
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — 模块与数据流
-- [ROADMAP.md](./ROADMAP.md) — 与 mars-admin 的功能差距与迭代计划
+- [ROADMAP.md](./ROADMAP.md) — 功能规划与迭代计划
 - [../README.md](../README.md) — 项目概览

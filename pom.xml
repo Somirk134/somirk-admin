@@ -7,7 +7,7 @@
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Somirk Admin</name>
-    <description>企业后台管理脚手架，对齐 mars-admin</description>
+    <description>面向个人开发者的后台管理快速二开脚手架</description>
     <modules>
         <module>platform-backend</module>
     </modules>

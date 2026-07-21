@@ -52,7 +52,7 @@ public class ApiCryptoService {
         return configReader.text("security", "encryptAesKey", "");
     }
 
-    /** 全局加密使用的共享 AES 密钥（与 Mars Admin 一致，避免每请求 RSA 协商） */
+    /** 全局加密使用的共享 AES 密钥（避免每请求 RSA 协商） */
     public byte[] sharedAesKeyOrNull() {
         String key = aesKeyBase64();
         if (key == null || key.isBlank()) {

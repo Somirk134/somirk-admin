@@ -69,7 +69,7 @@ public class NavigationMockAlignRunner implements ApplicationRunner {
             syncNavigation();
             grantAllPermissionsToAdmin();
             permissionService.invalidate(ADMIN_USER_ID);
-            log.info("导航/权限已对齐 mock（菜单 {} 条，admin 权限 {} 条）",
+            log.debug("导航/权限已对齐 mock（菜单 {} 条，admin 权限 {} 条）",
                     jdbcTemplate.queryForObject("SELECT COUNT(*) FROM sys_navigation", Integer.class),
                     jdbcTemplate.queryForObject(
                             "SELECT COUNT(*) FROM sys_role_permission WHERE role_id = ?",
@@ -118,7 +118,7 @@ public class NavigationMockAlignRunner implements ApplicationRunner {
         Integer settings = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM sys_navigation WHERE id = 'nav-settings'", Integer.class);
         if (monitor != null && monitor > 0 && file != null && file > 0 && settings != null && settings > 0) {
-            log.info("导航已包含监控/文件/系统配置，跳过菜单重建");
+            log.debug("导航已包含监控/文件/系统配置，跳过菜单重建");
             return;
         }
 

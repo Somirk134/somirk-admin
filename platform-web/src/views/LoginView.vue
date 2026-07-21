@@ -25,7 +25,7 @@ import { useMock } from '@/mocks/dispatch'
 import { useSiteStore } from '@/stores/site'
 import SliderCaptcha from '@/components/SliderCaptcha.vue'
 
-/** classic = Mars 经典分栏（居中卡片） | split = Mars 左右分栏（全屏 6:4） */
+/** classic = 经典分栏（居中卡片） | split = 左右分栏（全屏 6:4） */
 type LoginLayout = 'classic' | 'split'
 
 const LOGIN_LAYOUT_KEY = 'somirk-login-layout'
@@ -508,7 +508,7 @@ async function submit() {
 </template>
 
 <style scoped>
-/* ---- 对齐 Mars-Admin：整页锁高，禁止滚动 ---- */
+/* ---- 登录页：整页锁高，禁止滚动 ---- */
 .login-page {
   height: 100dvh;
   max-height: 100dvh;

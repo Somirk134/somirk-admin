@@ -55,7 +55,7 @@ export const navIconMap: Record<string, Component> = {
   CodeSlashOutline: markRaw(CodeSlashOutline)
 }
 
-/** 路径 → 图标名（接口 icon 缺失时兜底，对齐 Mars） */
+/** 路径 → 图标名（接口 icon 缺失时兜底） */
 export const routeIconFallback: Record<string, string> = {
   '/': 'HomeOutline',
   '/system/user': 'PersonOutline',
