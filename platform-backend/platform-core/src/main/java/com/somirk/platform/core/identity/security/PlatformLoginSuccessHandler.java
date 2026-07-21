@@ -5,10 +5,10 @@ import com.somirk.platform.core.auth.lock.LoginLockService;
 import com.somirk.platform.core.identity.model.PlatformUserDetails;
 import com.somirk.platform.core.monitor.support.MonitorSupport;
 import com.somirk.platform.core.security.satoken.SaTokenDynamicConfigurer;
+import com.somirk.platform.core.security.satoken.SaTokenSupport;
 import com.somirk.platform.core.system.service.LogRecordService;
 import com.somirk.platform.core.system.support.ClientIpSupport;
 import com.somirk.platform.shared.api.TraceId;
-import com.somirk.platform.shared.session.SessionAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -49,28 +49,19 @@ public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler
         } catch (Exception ex) {
             log.error("登录成功计数清除失败 user={}", principal.getUsername(), ex);
         }
+        String token = "";
         try {
             saTokenDynamicConfigurer.apply();
-            StpUtil.login(principal.getUserId().toString());
-            response.setHeader(StpUtil.getTokenName(), StpUtil.getTokenValue());
+            token = SaTokenSupport.login(principal, request);
+            response.setHeader(StpUtil.getTokenName(), token);
         } catch (Exception ex) {
             log.warn("Sa-Token 登录写入失败 user={} err={}", principal.getUsername(), ex.getMessage());
         }
-        var session = request.getSession(true);
         var ip = ClientIpSupport.resolve(request);
         var userAgent = request.getHeader("User-Agent");
         var browser = MonitorSupport.parseBrowser(userAgent);
         var os = MonitorSupport.parseOs(userAgent);
         var loginLocation = MonitorSupport.resolveLoginLocation(ip);
-        var loginTime = MonitorSupport.formatMonitorDateTime(Instant.now());
-        session.setAttribute(SessionAttributes.USER_ID, principal.getUserId().toString());
-        session.setAttribute(SessionAttributes.LOGIN_NAME, principal.getUsername());
-        session.setAttribute(SessionAttributes.DEPT_NAME, "-");
-        session.setAttribute(SessionAttributes.LOGIN_IP, ip);
-        session.setAttribute(SessionAttributes.LOGIN_LOCATION, loginLocation);
-        session.setAttribute(SessionAttributes.BROWSER, browser);
-        session.setAttribute(SessionAttributes.OS, os);
-        session.setAttribute(SessionAttributes.LOGIN_TIME, loginTime);
 
         log.info("登录成功 user={} ip={} location={} browser={} os={} traceId={}",
                 principal.getUsername(), ip, loginLocation, browser, os, TraceId.current());
@@ -80,18 +71,20 @@ public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler
         } catch (Exception ex) {
             log.error("登录审计入库失败 user={} ip={}", principal.getUsername(), ip, ex);
         }
-        writeJson(response, principal);
+        writeJson(response, principal, token);
     }
 
-    private void writeJson(HttpServletResponse response, PlatformUserDetails principal) throws IOException {
+    private void writeJson(HttpServletResponse response, PlatformUserDetails principal, String token) throws IOException {
         response.setStatus(HttpServletResponse.SC_OK);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         var displayName = principal.getDisplayName() == null ? "" : principal.getDisplayName();
         var email = principal.getEmail() == null ? "" : principal.getEmail();
+        var escapedToken = token.replace("\\", "\\\\").replace("\"", "\\\"");
         response.getWriter().write("""
-                {"data":{"authenticated":true,"user":{"id":"%s","username":"%s","displayName":"%s","email":"%s"}},"traceId":"%s","timestamp":"%s"}
+                {"data":{"authenticated":true,"token":"%s","user":{"id":"%s","username":"%s","displayName":"%s","email":"%s"}},"traceId":"%s","timestamp":"%s"}
                 """.formatted(
+                escapedToken,
                 principal.getUserId(),
                 principal.getUsername(),
                 displayName,

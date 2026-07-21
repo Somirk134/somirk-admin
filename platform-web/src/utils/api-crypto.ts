@@ -1,3 +1,5 @@
+import { buildAuthHeaders } from '@/utils/auth-token'
+
 const SESSION_KEY_HEADER = 'X-Crypto-Key'
 
 export interface CryptoConfig {
@@ -97,7 +99,7 @@ export async function loadPrivateKeyMaterial(force = false) {
   if (privateKeyLoaded && !force) return
   privateKeyLoaded = true
   try {
-    const response = await fetch('/api/v1/session/crypto-material', { credentials: 'include' })
+    const response = await fetch('/api/v1/session/crypto-material', { headers: buildAuthHeaders() })
     if (!response.ok) return
     const body = await response.json() as { data?: { privateKey?: string; aesKey?: string } }
     privateKeyBase64 = body.data?.privateKey ?? ''

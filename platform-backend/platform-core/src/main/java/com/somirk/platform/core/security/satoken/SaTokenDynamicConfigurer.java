@@ -28,7 +28,8 @@ public class SaTokenDynamicConfigurer {
             String tokenName = configReader.text("security", "tokenName", "Authorization");
             long timeout = configReader.intVal("security", "tokenTimeout", 86400);
             long activeTimeout = configReader.intVal("security", "tokenActiveTimeout", 86400);
-            boolean concurrent = configReader.bool("security", "tokenIsConcurrent", true);
+            boolean concurrent = configReader.bool("security", "tokenIsConcurrent",
+                    configReader.bool("security", "concurrentLogin", true));
             boolean share = configReader.bool("security", "tokenIsShare", true);
             String style = configReader.text("security", "tokenStyle", "uuid");
             boolean readHeader = configReader.bool("security", "tokenIsReadHeader", true);

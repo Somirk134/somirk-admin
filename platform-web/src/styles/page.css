@@ -6,6 +6,146 @@
   margin-bottom: 16px;
 }
 
+.user-mgmt-card :deep(.n-card__content) {
+  padding: 20px 20px 16px;
+}
+
+.user-search-bar {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+body.dark-theme .user-search-bar {
+  border-bottom-color: #3f3f46;
+}
+
+.user-search-bar :deep(.n-form-item) {
+  margin-right: 16px;
+  margin-bottom: 0;
+}
+
+.user-search-bar :deep(.n-form-item-label) {
+  font-weight: 500;
+  color: #374151;
+}
+
+body.dark-theme .user-search-bar :deep(.n-form-item-label) {
+  color: #e4e4e7;
+}
+
+.user-search-input {
+  width: 200px;
+}
+
+.user-search-select {
+  width: 160px;
+}
+
+.user-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.user-toolbar :deep(.n-button) {
+  font-weight: 500;
+}
+
+.user-type-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 20px;
+  color: #1677ff;
+  background: #e6f4ff;
+  border: 1px solid #91caff;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+body.dark-theme .user-type-tag {
+  color: #69b1ff;
+  background: rgba(22, 119, 255, 0.15);
+  border-color: rgba(22, 119, 255, 0.35);
+}
+
+.user-status-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 20px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.user-status-tag--pending {
+  color: #595959;
+  background: #f5f5f5;
+  border: 1px solid #d9d9d9;
+}
+
+.user-status-tag--active {
+  color: #389e0d;
+  background: #f6ffed;
+  border: 1px solid #b7eb8f;
+}
+
+.user-status-tag--disabled,
+.user-status-tag--rejected {
+  color: #cf1322;
+  background: #fff1f0;
+  border: 1px solid #ffa39e;
+}
+
+body.dark-theme .user-status-tag--pending {
+  color: #a1a1aa;
+  background: #27272a;
+  border-color: #3f3f46;
+}
+
+body.dark-theme .user-status-tag--active {
+  color: #73d13d;
+  background: rgba(82, 196, 26, 0.12);
+  border-color: rgba(82, 196, 26, 0.35);
+}
+
+body.dark-theme .user-status-tag--disabled,
+body.dark-theme .user-status-tag--rejected {
+  color: #ff7875;
+  background: rgba(255, 77, 79, 0.12);
+  border-color: rgba(255, 77, 79, 0.35);
+}
+
+.user-quit-no {
+  color: #52c41a;
+  font-size: 13px;
+}
+
+.user-quit-yes {
+  color: #fa8c16;
+  font-size: 13px;
+}
+
+.user-actions {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.user-actions :deep(.n-button--default-type) {
+  --n-border: 1px solid #d9d9d9;
+}
+
+.user-mgmt-table :deep(.n-data-table-th) {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.user-mgmt-table :deep(.n-data-table-td) {
+  font-size: 13px;
+}
+
 .table-toolbar {
   display: flex;
   align-items: center;

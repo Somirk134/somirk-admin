@@ -6,12 +6,12 @@ import com.somirk.platform.core.auth.oauth.mapper.SysUserOauthMapper;
 import com.somirk.platform.core.identity.entity.SysUser;
 import com.somirk.platform.core.identity.mapper.SysUserMapper;
 import com.somirk.platform.core.identity.model.PlatformUserDetails;
+import com.somirk.platform.core.identity.service.IdentityService;
+import com.somirk.platform.core.security.satoken.SaTokenDynamicConfigurer;
+import com.somirk.platform.core.security.satoken.SaTokenSupport;
 import cn.dev33.satoken.stp.StpUtil;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -32,6 +32,7 @@ public class OAuthLoginService {
     private final SysUserMapper userMapper;
     private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
+    private final SaTokenDynamicConfigurer saTokenDynamicConfigurer;
 
     public OAuthLoginService(
             WeChatOAuthClient weChatOAuthClient,
@@ -41,7 +42,8 @@ public class OAuthLoginService {
             SysUserOauthMapper oauthMapper,
             SysUserMapper userMapper,
             JdbcTemplate jdbcTemplate,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            SaTokenDynamicConfigurer saTokenDynamicConfigurer) {
         this.weChatOAuthClient = weChatOAuthClient;
         this.alipayOAuthClient = alipayOAuthClient;
         this.gitHubOAuthClient = gitHubOAuthClient;
@@ -50,6 +52,7 @@ public class OAuthLoginService {
         this.userMapper = userMapper;
         this.jdbcTemplate = jdbcTemplate;
         this.passwordEncoder = passwordEncoder;
+        this.saTokenDynamicConfigurer = saTokenDynamicConfigurer;
     }
 
     public List<Map<String, Object>> providers() {
@@ -100,18 +103,23 @@ public class OAuthLoginService {
             throw new IllegalStateException("未能获取第三方用户标识");
         }
         SysUser user = resolveOrCreateUser(normalize(provider), profile);
-        establishSession(user, request);
+        var principal = toPrincipal(user);
+        String token = "";
         try {
-            StpUtil.login(user.getId().toString());
+            saTokenDynamicConfigurer.apply();
+            token = SaTokenSupport.login(principal, request);
         } catch (Exception ignored) {
         }
         if (frontendRedirect == null || frontendRedirect.isBlank()) {
             frontendRedirect = "/";
         }
-        return UriComponentsBuilder.fromUriString(frontendRedirect)
+        var builder = UriComponentsBuilder.fromUriString(frontendRedirect)
                 .replaceQueryParam("oauth", "ok")
-                .replaceQueryParam("provider", provider)
-                .build().toUriString();
+                .replaceQueryParam("provider", provider);
+        if (!token.isBlank()) {
+            builder.replaceQueryParam(StpUtil.getTokenName(), token);
+        }
+        return builder.build().toUriString();
     }
 
     private SysUser resolveOrCreateUser(String provider, OAuthProfile profile) {
@@ -171,20 +179,14 @@ public class OAuthLoginService {
         return user;
     }
 
-    private void establishSession(SysUser user, HttpServletRequest request) {
-        var details = new PlatformUserDetails(
+    private PlatformUserDetails toPrincipal(SysUser user) {
+        return new PlatformUserDetails(
                 user.getId(),
                 user.getUsername(),
                 user.getPasswordHash(),
                 user.getDisplayName(),
                 user.getEmail(),
                 "ACTIVE".equalsIgnoreCase(user.getStatus()));
-        var auth = new UsernamePasswordAuthenticationToken(details, null, details.getAuthorities());
-        var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(auth);
-        SecurityContextHolder.setContext(context);
-        var session = request.getSession(true);
-        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
     }
 
     private static String normalize(String provider) {

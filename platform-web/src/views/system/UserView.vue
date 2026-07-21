@@ -28,7 +28,16 @@ import {
   type FormInst,
   type FormRules
 } from 'naive-ui'
-import { AddOutline, CheckmarkCircleOutline, ChevronDownOutline, CloseCircleOutline, RefreshOutline, SearchOutline, TrashOutline } from '@vicons/ionicons5'
+import {
+  AddOutline,
+  CheckmarkCircleOutline,
+  ChevronDownOutline,
+  CloseCircleOutline,
+  CloudUploadOutline,
+  DownloadOutline,
+  RefreshOutline,
+  SearchOutline
+} from '@vicons/ionicons5'
 import PageShell from '@/components/PageShell.vue'
 import { systemApi, type SystemRole, type SystemUser, type UserStatus } from '@/api/system'
 import { usePermissionStore } from '@/stores/permission'
@@ -46,7 +55,11 @@ const checkedRowKeys = ref<string[]>([])
 const showModal = ref(false)
 const editingId = ref<string | null>(null)
 
-const searchForm = reactive({ username: '', status: null as UserStatus | null })
+const searchForm = reactive({
+  username: '',
+  userType: null as string | null,
+  status: null as UserStatus | null
+})
 const pagination = reactive({ page: 1, pageSize: 10, itemCount: 0 })
 
 const statusOptions = [
@@ -85,15 +98,14 @@ const statusSwitchDisabled = computed(() =>
   editingRow.value?.status === 'PENDING' || editingRow.value?.status === 'REJECTED'
 )
 const roleOptions = computed(() => roles.value.map(item => ({ label: item.name, value: item.id })))
+const userTypeOptions = computed(() => roles.value.map(item => ({ label: item.name, value: item.id })))
 
-function roleLabel(roleIds: string[]) {
-  const names = roleIds
+function roleNames(roleIds: string[]) {
+  return roleIds
     .map(id => roles.value.find(role => role.id === id)?.name)
-    .filter(Boolean)
-  return names.length ? names.join('、') : '-'
+    .filter((name): name is string => Boolean(name))
 }
 
-/** mock 用 u-1；真实 UUID 显示末段后 6 位，悬停看完整 id */
 function shortUserId(id: string) {
   return shortId(id)
 }
@@ -105,6 +117,9 @@ const filteredUsers = computed(() => {
       item.username.includes(searchForm.username) || item.displayName.includes(searchForm.username)
     )
   }
+  if (searchForm.userType) {
+    rows = rows.filter(item => item.roleIds.includes(searchForm.userType!))
+  }
   if (searchForm.status) rows = rows.filter(item => item.status === searchForm.status)
   pagination.itemCount = rows.length
   const start = (pagination.page - 1) * pagination.pageSize
@@ -112,6 +127,23 @@ const filteredUsers = computed(() => {
 })
 
 const pendingCount = computed(() => allUsers.value.filter(user => user.status === 'PENDING').length)
+
+function renderUserTypeTags(roleIds: string[]) {
+  const names = roleNames(roleIds)
+  if (!names.length) return '-'
+  return h(
+    NSpace,
+    { size: 4, wrap: true },
+    {
+      default: () => names.map(name => h('span', { class: 'user-type-tag' }, name))
+    }
+  )
+}
+
+function renderStatusTag(status: UserStatus) {
+  const meta = statusMeta[status] ?? { type: 'default' as const, label: status }
+  return h(NTag, { size: 'small', type: meta.type }, { default: () => meta.label })
+}
 
 function renderActions(row: SystemUser) {
   const buttons: ReturnType<typeof h>[] = []
@@ -145,7 +177,7 @@ function renderActions(row: SystemUser) {
 
   if (permission.can('system:user:delete') && row.username !== 'admin') {
     buttons.push(
-      h(NButton, { size: 'small', type: 'error', secondary: true, onClick: () => remove(row.id) }, { default: () => '删除' })
+      h(NButton, { size: 'small', type: 'error', onClick: () => remove(row.id) }, { default: () => '删除' })
     )
   }
 
@@ -179,7 +211,7 @@ function renderActions(row: SystemUser) {
   }
 
   return buttons.length
-    ? h(NSpace, { class: 'table-actions', size: 6, wrap: true }, { default: () => buttons })
+    ? h(NSpace, { class: 'table-actions user-actions', size: 6, wrap: false }, { default: () => buttons })
     : '-'
 }
 
@@ -195,37 +227,39 @@ const columns: DataTableColumns<SystemUser> = [
         default: () => row.id
       })
   },
-  { title: '用户名', key: 'username', width: 120 },
-  { title: '昵称', key: 'displayName', width: 120 },
-  { title: '邮箱', key: 'email', minWidth: 160, ellipsis: { tooltip: true }, render: row => row.email || '-' },
-  { title: '手机号', key: 'phone', width: 130, render: row => row.phone || '-' },
+  { title: '用户名', key: 'username', width: 110 },
+  { title: '昵称', key: 'displayName', width: 110 },
+  { title: '部门', key: 'deptName', width: 100, render: row => row.deptName || '-' },
+  { title: '岗位', key: 'post', width: 100, render: () => '-' },
   {
-    title: '角色',
+    title: '用户类型',
     key: 'roleIds',
-    minWidth: 120,
-    ellipsis: { tooltip: true },
-    render: row => roleLabel(row.roleIds)
+    width: 130,
+    render: row => renderUserTypeTags(row.roleIds)
   },
+  { title: '手机号', key: 'phone', width: 130, render: row => row.phone || '-' },
   {
     title: '离职',
     key: 'isQuit',
     width: 72,
-    render: row => h(NTag, { size: 'small', type: row.isQuit ? 'warning' : 'success' }, { default: () => (row.isQuit ? '是' : '否') })
+    render: row =>
+      h(
+        NTag,
+        { size: 'small', type: row.isQuit ? 'warning' : 'success' },
+        { default: () => (row.isQuit ? '是' : '否') }
+      )
   },
   {
     title: '状态',
     key: 'status',
     width: 96,
-    render: row => {
-      const meta = statusMeta[row.status] ?? { type: 'default' as const, label: row.status }
-      return h(NTag, { size: 'small', type: meta.type }, { default: () => meta.label })
-    }
+    render: row => renderStatusTag(row.status)
   },
   { title: '创建时间', key: 'createdAt', width: 170, render: row => row.createdAt || '-' },
   {
     title: '操作',
     key: 'actions',
-    width: 360,
+    minWidth: 300,
     fixed: 'right',
     className: 'col-actions',
     render: row => renderActions(row)
@@ -249,6 +283,7 @@ function handleSearch() {
 
 function handleReset() {
   searchForm.username = ''
+  searchForm.userType = null
   searchForm.status = null
   handleSearch()
 }
@@ -379,20 +414,34 @@ async function remove(id: string) {
   })
 }
 
-function handleBatchDelete() {
-  if (!checkedRowKeys.value.length) return message.warning('请先选择用户')
-  dialog.warning({
-    title: '批量删除',
-    content: `确定删除选中的 ${checkedRowKeys.value.length} 个用户吗？`,
-    positiveText: '确定',
-    negativeText: '取消',
-    onPositiveClick: async () => {
-      for (const id of checkedRowKeys.value) await systemApi.deleteUser(id)
-      checkedRowKeys.value = []
-      message.success('批量删除成功')
-      await load()
-    }
-  })
+function handleImport() {
+  message.info('导入功能开发中')
+}
+
+function handleExport() {
+  const headers = ['用户名', '昵称', '部门', '岗位', '用户类型', '手机号', '离职', '状态', '创建时间']
+  const rows = allUsers.value.map(user => [
+    user.username,
+    user.displayName,
+    user.deptName || '-',
+    '-',
+    roleNames(user.roleIds).join('、') || '-',
+    user.phone || '-',
+    user.isQuit ? '是' : '否',
+    statusMeta[user.status]?.label ?? user.status,
+    user.createdAt || '-'
+  ])
+  const csv = [headers, ...rows]
+    .map(cols => cols.map(col => `"${String(col).replace(/"/g, '""')}"`).join(','))
+    .join('\n')
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `users_${new Date().toISOString().slice(0, 10)}.csv`
+  link.click()
+  URL.revokeObjectURL(url)
+  message.success('导出成功')
 }
 
 function filterPending() {
@@ -419,17 +468,38 @@ onMounted(load)
         </NSpace>
       </template>
     </NAlert>
-    <NCard size="small" bordered class="page-card">
-      <div class="search-form">
-        <NForm inline label-placement="left">
+
+    <NCard size="small" bordered class="page-card user-mgmt-card">
+      <div class="user-search-bar">
+        <NForm inline label-placement="left" :show-feedback="false">
           <NFormItem label="用户名">
-            <NInput v-model:value="searchForm.username" clearable placeholder="请输入用户名" />
+            <NInput
+              v-model:value="searchForm.username"
+              clearable
+              placeholder="请输入用户名"
+              class="user-search-input"
+            />
+          </NFormItem>
+          <NFormItem label="用户类型">
+            <NSelect
+              v-model:value="searchForm.userType"
+              clearable
+              :options="userTypeOptions"
+              placeholder="请选择用户类型"
+              class="user-search-select"
+            />
           </NFormItem>
           <NFormItem label="状态">
-            <NSelect v-model:value="searchForm.status" clearable :options="statusOptions" style="width: 120px" />
+            <NSelect
+              v-model:value="searchForm.status"
+              clearable
+              :options="statusOptions"
+              placeholder="请选择状态"
+              class="user-search-select"
+            />
           </NFormItem>
           <NFormItem>
-            <NSpace>
+            <NSpace :size="8">
               <NButton type="primary" @click="handleSearch">
                 <template #icon><NIcon><SearchOutline /></NIcon></template>
                 搜索
@@ -443,31 +513,29 @@ onMounted(load)
         </NForm>
       </div>
 
-      <div class="table-toolbar">
-        <NSpace>
-          <NButton v-if="permission.can('system:user:add')" type="primary" @click="openCreate">
-            <template #icon><NIcon><AddOutline /></NIcon></template>
-            新增用户
-          </NButton>
-          <NButton
-            v-if="permission.can('system:user:delete') && checkedRowKeys.length"
-            type="error"
-            @click="handleBatchDelete"
-          >
-            <template #icon><NIcon><TrashOutline /></NIcon></template>
-            批量删除({{ checkedRowKeys.length }})
-          </NButton>
-        </NSpace>
+      <div class="user-toolbar">
+        <NButton v-if="permission.can('system:user:add')" type="primary" @click="openCreate">
+          <template #icon><NIcon><AddOutline /></NIcon></template>
+          新增用户
+        </NButton>
+        <NButton @click="handleImport">
+          <template #icon><NIcon><CloudUploadOutline /></NIcon></template>
+          导入
+        </NButton>
+        <NButton @click="handleExport">
+          <template #icon><NIcon><DownloadOutline /></NIcon></template>
+          导出
+        </NButton>
       </div>
 
       <NDataTable
         v-model:checked-row-keys="checkedRowKeys"
-        class="data-table-framed"
+        class="data-table-framed user-mgmt-table"
         :columns="columns"
         :data="filteredUsers"
         :loading="loading"
         :row-key="row => row.id"
-        :scroll-x="1400"
+        :scroll-x="1300"
         bordered
         single-line
         size="small"

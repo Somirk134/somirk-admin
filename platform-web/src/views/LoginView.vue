@@ -17,7 +17,7 @@ import {
 import type { FormInst, FormRules } from 'naive-ui'
 import { AppsOutline, GridOutline, LockClosedOutline, PersonOutline } from '@vicons/ionicons5'
 import { authPageThemeOverrides } from '@/theme/auth-page'
-import { login, prepareAuthenticatedSession } from '@/api/client'
+import { captureAuthTokenFromUrl, login, prepareAuthenticatedSession } from '@/api/client'
 import { authApi, type OAuthProvider } from '@/api/auth'
 import { mockLogin } from '@/mocks/auth'
 import { useMock } from '@/mocks/dispatch'
@@ -98,6 +98,7 @@ onMounted(async () => {
 
   if (route.query.oauth === 'ok') {
     try {
+      captureAuthTokenFromUrl()
       await prepareAuthenticatedSession()
       message.success('第三方登录成功')
       await router.replace('/')

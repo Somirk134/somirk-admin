@@ -237,7 +237,10 @@ function initTerminal(server: ManagedServer) {
   fitAddon.fit()
 
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  ws = new WebSocket(`${protocol}//${location.host}/ws/ssh`)
+  const { getAuthToken, getAuthTokenName } = await import('@/utils/auth-token')
+  const token = getAuthToken()
+  const tokenQuery = token ? `?${encodeURIComponent(getAuthTokenName())}=${encodeURIComponent(token)}` : ''
+  ws = new WebSocket(`${protocol}//${location.host}/ws/ssh${tokenQuery}`)
 
   ws.onopen = () => {
     ws?.send(JSON.stringify({

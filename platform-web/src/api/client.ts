@@ -1,23 +1,5 @@
 export interface ApiResponse<T> { data: T; traceId: string; timestamp: string; encrypted?: boolean; detail?: string; title?: string }
 
-let csrf: { headerName: string; token: string } | null = null
-
-async function ensureCsrf() {
-  if (!csrf) {
-    const response = await fetch('/api/v1/session/csrf', { credentials: 'include' })
-    if (!response.ok) {
-      throw new Error('无法连接后端服务，请确认后端已启动（端口 8080）')
-    }
-    const text = await response.text()
-    if (!text) {
-      throw new Error('后端返回空响应，请确认服务正常运行')
-    }
-    const body = JSON.parse(text) as ApiResponse<typeof csrf>
-    csrf = body.data
-  }
-  return csrf
-}
-
 import { mockDispatch, useMock } from '@/mocks/dispatch'
 import {
   buildCryptoHeaders,
@@ -28,6 +10,7 @@ import {
   resetCryptoSession,
   shouldUseCrypto
 } from '@/utils/api-crypto'
+import { buildAuthHeaders, clearAuthToken, getAuthTokenName, setAuthToken } from '@/utils/auth-token'
 
 /** 认证等公开接口后端不做加解密，前端也不应加密请求体 */
 function isPublicApiUrl(url: string) {
@@ -41,12 +24,7 @@ export async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
   if (useCrypto) {
     await loadPrivateKeyMaterial()
   }
-  const method = (init.method ?? 'GET').toUpperCase()
-  const headers = new Headers(init.headers)
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    const token = await ensureCsrf()
-    if (token) headers.set(token.headerName, token.token)
-  }
+  const headers = buildAuthHeaders(new Headers(init.headers))
   if (useCrypto) {
     const cryptoHeaders = await buildCryptoHeaders()
     Object.entries(cryptoHeaders).forEach(([key, value]) => headers.set(key, value))
@@ -54,7 +32,7 @@ export async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
       init = { ...init, body: await encryptRequestBody(init.body) }
     }
   }
-  const response = await fetch(url, { ...init, headers, credentials: 'include' })
+  const response = await fetch(url, { ...init, headers })
   const raw = await response.json()
   const body = await decryptResponsePayload<ApiResponse<T> & { detail?: string; title?: string }>(raw)
   if (!response.ok) {
@@ -70,18 +48,17 @@ export async function logout() {
   if (useMock()) {
     const { mockLogout } = await import('@/mocks/auth')
     mockLogout()
-    csrf = null
+    clearAuthToken()
     resetCryptoSession()
     return
   }
-  const token = await ensureCsrf()
+  const headers = buildAuthHeaders()
   const response = await fetch('/api/v1/session/logout', {
     method: 'POST',
-    credentials: 'include',
-    headers: token ? { [token.headerName]: token.token } : undefined
+    headers
   })
   if (!response.ok) throw new Error('退出失败')
-  csrf = null
+  clearAuthToken()
   resetCryptoSession()
 }
 
@@ -105,32 +82,60 @@ export async function prepareAuthenticatedSession() {
   await useNavigationStore().load(true)
 }
 
+interface LoginResult {
+  authenticated: boolean
+  token?: string
+  user: {
+    id: string
+    username: string
+    displayName: string
+    email: string
+  }
+}
+
 /** 登录并预加载会话（参考 Mars Admin：先 getInfo 再跳转） */
 export async function login(
   username: string,
   password: string,
   captcha?: { captchaId: string; captcha: string }
 ) {
-  csrf = null
+  clearAuthToken()
   resetCryptoSession()
-  const token = await ensureCsrf()
   const body = new URLSearchParams({ username, password })
   if (captcha?.captchaId) body.set('captchaId', captcha.captchaId)
   if (captcha?.captcha) body.set('captcha', captcha.captcha)
   const response = await fetch('/api/v1/auth/login', {
     method: 'POST',
     body,
-    credentials: 'include',
-    headers: token
-      ? { 'Content-Type': 'application/x-www-form-urlencoded', [token.headerName]: token.token }
-      : { 'Content-Type': 'application/x-www-form-urlencoded' }
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
   })
   if (!response.ok) {
-    csrf = null
     const problem = await response.json().catch(() => ({ detail: '用户名或密码错误' }))
     throw new Error(problem.detail ?? '用户名或密码错误')
   }
-  csrf = null
+  const payload = await response.json() as ApiResponse<LoginResult>
+  const headerToken = response.headers.get(getAuthTokenName())
+  const token = payload.data?.token || headerToken
+  if (!token) {
+    throw new Error('登录成功但未获取到 Token')
+  }
+  setAuthToken(token, getAuthTokenName())
 
   await prepareAuthenticatedSession()
+}
+
+export function captureAuthTokenFromUrl() {
+  const params = new URLSearchParams(window.location.search)
+  const tokenName = getAuthTokenName()
+  const token = params.get(tokenName) || params.get('token')
+  if (!token) return false
+  setAuthToken(token, tokenName)
+  params.delete(tokenName)
+  params.delete('token')
+  params.delete('oauth')
+  params.delete('provider')
+  const query = params.toString()
+  const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+  window.history.replaceState({}, '', nextUrl)
+  return true
 }

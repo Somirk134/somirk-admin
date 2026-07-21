@@ -2,13 +2,10 @@ package com.somirk.platform.core.authorization;
 
 import com.somirk.platform.core.authorization.service.PermissionService;
 import com.somirk.platform.core.identity.model.PlatformUserDetails;
-import com.somirk.platform.shared.session.SessionAttributes;
-import jakarta.servlet.http.HttpSession;
+import com.somirk.platform.core.security.satoken.SaTokenSupport;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.UUID;
 
@@ -35,23 +32,6 @@ public class PermissionChecker {
         if (authentication != null && authentication.getPrincipal() instanceof PlatformUserDetails principal) {
             return principal.getUserId();
         }
-        var attrs = RequestContextHolder.getRequestAttributes();
-        if (attrs instanceof ServletRequestAttributes servletAttrs) {
-            HttpSession session = servletAttrs.getRequest().getSession(false);
-            if (session != null) {
-                return coerceUuid(session.getAttribute(SessionAttributes.USER_ID));
-            }
-        }
-        return null;
-    }
-
-    private static UUID coerceUuid(Object value) {
-        if (value instanceof UUID uuid) {
-            return uuid;
-        }
-        if (value instanceof String text && !text.isBlank()) {
-            return UUID.fromString(text);
-        }
-        return null;
+        return SaTokenSupport.currentUserId().orElse(null);
     }
 }

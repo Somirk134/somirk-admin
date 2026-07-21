@@ -1,9 +1,9 @@
 package com.somirk.platform.core.session;
 
+import cn.dev33.satoken.stp.StpUtil;
 import com.somirk.platform.core.identity.model.PlatformUserDetails;
-import com.somirk.platform.shared.session.SessionAttributes;
+import com.somirk.platform.core.security.satoken.SaTokenSupport;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import org.springframework.security.core.Authentication;
 
 import java.util.UUID;
@@ -13,31 +13,23 @@ public final class SessionSupport {
     }
 
     public static UUID requireUserId(HttpServletRequest request, Authentication authentication) {
-        var session = request.getSession(false);
-        if (session != null) {
-            var userId = coerceUuid(session.getAttribute(SessionAttributes.USER_ID));
-            if (userId != null) {
-                return userId;
-            }
+        var tokenUserId = SaTokenSupport.currentUserId();
+        if (tokenUserId.isPresent()) {
+            return tokenUserId.get();
         }
         if (authentication != null && authentication.getPrincipal() instanceof PlatformUserDetails principal) {
-            bindUser(request.getSession(true), principal.getUserId());
             return principal.getUserId();
         }
         throw new IllegalStateException("当前会话未绑定用户");
     }
 
-    public static void bindUser(HttpSession session, UUID userId) {
-        session.setAttribute(SessionAttributes.USER_ID, userId.toString());
-    }
-
-    private static UUID coerceUuid(Object value) {
-        if (value instanceof UUID uuid) {
-            return uuid;
+    public static void logoutCurrent() {
+        try {
+            if (StpUtil.isLogin()) {
+                StpUtil.logout();
+            }
+        } catch (Exception ignored) {
+            // no-op
         }
-        if (value instanceof String text && !text.isBlank()) {
-            return UUID.fromString(text);
-        }
-        return null;
     }
 }
