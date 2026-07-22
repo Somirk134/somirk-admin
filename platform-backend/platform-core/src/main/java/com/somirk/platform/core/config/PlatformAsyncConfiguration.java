@@ -1,4 +1,4 @@
-package com.somirk.platform.core.monitor.support;
+package com.somirk.platform.core.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -9,7 +9,7 @@ import java.util.concurrent.Executor;
 
 @Configuration
 @EnableAsync
-public class MonitorAsyncConfiguration {
+public class PlatformAsyncConfiguration {
     @Bean(name = "apiAccessRecordExecutor")
     Executor apiAccessRecordExecutor() {
         var executor = new ThreadPoolTaskExecutor();
@@ -28,6 +28,17 @@ public class MonitorAsyncConfiguration {
         executor.setMaxPoolSize(4);
         executor.setQueueCapacity(2000);
         executor.setThreadNamePrefix("oper-log-");
+        executor.initialize();
+        return executor;
+    }
+
+    @Bean(name = "loginLogRecordExecutor")
+    Executor loginLogRecordExecutor() {
+        var executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(2000);
+        executor.setThreadNamePrefix("login-log-");
         executor.initialize();
         return executor;
     }

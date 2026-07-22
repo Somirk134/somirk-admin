@@ -13,19 +13,19 @@
 | C | 字典 + 参数配置 | ✅ 已完成 |
 | D | 操作日志 + 登录日志 | ✅ 已完成 |
 | E | 代码清理 + 开发文档 | ✅ 已完成 |
-| F | 控制台增强 + 个人中心 | ✅ 当前 |
+| F | 控制台增强 + 个人中心 | ✅ 已完成 |
 | G | 岗位 + 数据权限 | 🔲 待做 |
-| H | 系统监控 | 🔲 待做 |
-| I | 定时任务（Quartz） | 🔲 待做 |
-| J | 文件管理 | 🔲 待做 |
-| K | 代码生成器 | 🔲 待做 |
-| L | 消息中心 / 公告 | 🔲 待做 |
+| H | 系统监控 | ✅ 已完成 |
+| I | 定时任务（Quartz） | ✅ 已完成 |
+| J | 文件管理 | ✅ 已完成 |
+| K | 代码生成器 | ✅ 已完成 |
+| L | 消息中心 / 公告 / 认证增强 | 🟡 部分完成 |
 
 ---
 
 ## 已完成能力（阶段 A–D）
 
-- [x] Session 登录 / 登出 / CSRF
+- [x] Session 登录 / 登出（Sa-Token Header Token）
 - [x] 用户 CRUD、角色分配、部门关联
 - [x] 角色 CRUD、权限码勾选
 - [x] 菜单 CRUD（`sys_navigation`）
@@ -71,52 +71,56 @@
 
 ## 阶段 H：系统监控
 
-| 任务 | 说明 |
-|------|------|
-| 在线用户 | Redis Session 扫描 + 强退 |
-| 服务监控 | CPU、内存、JVM、磁盘（Spring Actuator 已有基础） |
-| 缓存监控 | Redis key 统计 |
-| API 访问日志 | 可选：独立于 oper_log 的 access log |
+| 任务 | 说明 | 状态 |
+|------|------|------|
+| 在线用户 | Session 扫描 + 强退 | ✅ |
+| 服务监控 | CPU、内存、JVM、磁盘 | ✅ `ServerMonitorController` |
+| 缓存监控 | Redis key 统计 | ✅ `CacheMonitorController` |
+| API 访问日志 | 独立于 oper_log 的 access log | ✅ `ApiAccessMonitorController` + 异步落库 |
+| 服务器管理 | SSH 终端 / 服务器资产 | ✅ `ServerManagerController` |
 
 ---
 
 ## 阶段 I：定时任务
 
-| 任务 | 说明 |
-|------|------|
-| Quartz 集成 | 任务 CRUD、启停、执行一次 |
-| 执行日志 | 成功/失败记录 |
-| 管理页 | `JobView.vue` |
+| 任务 | 说明 | 状态 |
+|------|------|------|
+| Quartz 集成 | 任务 CRUD、启停、执行一次 | ✅ `JobMonitorController` |
+| 执行日志 | 成功/失败记录 | ✅ |
+| 管理页 | `JobView.vue` | ✅ |
 
 ---
 
 ## 阶段 J：文件管理
 
-| 任务 | 说明 |
-|------|------|
-| MinIO 存储 | `deploy/compose.yml` 已预留 MinIO |
-| 文件上传 / 列表 / 删除 | 对接 `sys_file` 表 |
-| 存储配置 | 本地 / MinIO 切换 |
+| 任务 | 说明 | 状态 |
+|------|------|------|
+| MinIO / S3 存储 | `deploy/compose.yml` 已预留 MinIO | ✅ |
+| 文件上传 / 列表 / 删除 | 对接 `sys_file` 表 | ✅ `FileController` |
+| 存储配置 | 本地 / MinIO / S3 切换 | ✅ `FileConfigController` |
+| 文件分组 | 分组 CRUD | ✅ `FileGroupController` |
 
 ---
 
 ## 阶段 K：代码生成器
 
-| 任务 | 说明 |
-|------|------|
-| 表元数据读取 | information_schema |
-| 模板引擎 | Velocity / Freemarker |
-| 生成 | Entity、Mapper、Service、Controller、Vue 页面 |
+| 任务 | 说明 | 状态 |
+|------|------|------|
+| 表元数据读取 | information_schema | ✅ |
+| 模板引擎 | Velocity 模板 | ✅ `CodegenTemplateService` |
+| 生成 | Entity、Mapper、Service、Controller、Vue 页面 | ✅ `CodegenController` |
 
 ---
 
 ## 阶段 L：消息与认证增强
 
-| 任务 | 说明 |
-|------|------|
-| 通知公告 | `sys_notice` |
-| 验证码 | 图形验证码登录 |
-| 注册 / 多种登录 | 按业务需要选型 |
+| 任务 | 说明 | 状态 |
+|------|------|------|
+| 通知公告 | `sys_notice` | ✅ `NoticeController` |
+| 站内信 / 群聊 | WebSocket 消息 | ✅ `ChatController` |
+| 验证码 | 图形验证码登录 | ✅ `CaptchaService` |
+| OAuth 第三方登录 | GitHub / 微信 / 支付宝 | ✅ `OAuthController` |
+| 注册 / 多种登录 | 按业务需要选型 | 🟡 注册配置已有，按需扩展 |
 
 **明确不做（除非需求变更）**：
 
@@ -130,9 +134,10 @@
 ## 技术债与优化（随时可做）
 
 - [ ] 接入 springdoc OpenAPI（README 曾提及，当前未引入依赖）
-- [ ] 用户列表分页与统一分页响应
+- [x] 用户列表分页与统一分页响应（`PageResult`）
+- [x] 全局异常与 API 响应统一（`ApiResponse` / `ProblemDetail` / `ApiExceptions`）
 - [ ] 菜单管理树形拖拽排序
-- [ ] 单元测试覆盖 SystemAdminService
+- [ ] 单元测试覆盖 `SystemAdminService`
 - [ ] E2E：Playwright 登录 + 系统管理冒烟
 
 ---
@@ -146,4 +151,4 @@
 
 ---
 
-*最后更新：阶段 F（控制台增强 + 个人中心）*
+*最后更新：API 标准化收尾 + 文档同步（阶段 H–K 已实现，L 部分完成）*

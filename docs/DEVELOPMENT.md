@@ -99,9 +99,9 @@ INSERT INTO sys_navigation (...) VALUES ('system-post', 'system', '岗位管理'
 1. `platform-core/.../system/entity/SysPost.java`
 2. `mapper/SysPostMapper.java`
 3. `SystemAdminService` 或独立 `PostService` 增加 CRUD
-4. `SystemAdminController` 增加 `/api/v1/system/posts` 端点
-5. 方法上加 `@PreAuthorize("@perm.check('system:post:list')")` 等
-6. 写操作会被 `OperLogAspect` 自动记操作日志
+4. 在对应 `System*Controller`（或新建 `SystemPostController`）增加 `/api/v1/system/posts` 端点
+5. 方法上加 `@PreAuthorize("@perm.check('system:post:list')")` 等；写请求体使用 `@Valid` DTO
+6. 写操作会被 `OperLogAspect`（`System*Controller` 切面）自动记操作日志
 
 ### 6.3 前端
 
@@ -134,7 +134,7 @@ INSERT INTO sys_navigation (...) VALUES ('system-post', 'system', '岗位管理'
 ## 8. 前端代理
 
 开发时 Vite 将 `/api` 代理到 `http://localhost:8080`（见 `platform-web/vite.config.ts`）。  
-登录使用 Cookie Session，请求需 `credentials: 'include'`（`api/client.ts` 已配置）。
+认证使用 **Sa-Token Header Token**（`Authorization` 或配置的 token 名，见 `utils/auth-token.ts`），非 Cookie Session。
 
 ## 9. 代码风格约定
 
@@ -165,7 +165,19 @@ INSERT INTO sys_navigation (...) VALUES ('system-post', 'system', '岗位管理'
 
 个人中心路由：`/profile`（静态路由，无需 `sys_navigation` 种子）。
 
-## 12. 相关文档
+## 12. API 响应与异常约定
+
+与 [ARCHITECTURE.md §5](./ARCHITECTURE.md#5-api-约定) 一致，开发时注意：
+
+- **成功**：Controller 返回业务对象即可；`/api/v1/**` 由 `ApiResponseBodyAdvice` 包装为 `{ data, traceId, timestamp }`
+- **分页**：统一 `PageResult<T>`，前端 `client.ts` 中 `PageResult` 类型与之对应
+- **业务错误**：Service 层抛 `ApiExceptions.*(...)`，勿直接 `throw new IllegalArgumentException`
+- **校验**：请求 DTO 使用 `@Valid`；校验失败由 `ApiExceptionHandler` 返回 400 ProblemDetail
+- **过滤器/登录**：非 MVC 场景用 `ApiProblemWriter` 写 JSON 错误
+
+前端 `api()` 在 `!response.ok` 时解析 `ApiProblem` 并抛出 `ApiClientError`（含 `code`、`traceId`）。
+
+## 13. 相关文档
 
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — 模块与数据流
 - [ROADMAP.md](./ROADMAP.md) — 功能规划与迭代计划

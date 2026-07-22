@@ -3,7 +3,7 @@ package com.somirk.platform.core.identity.security;
 import com.somirk.platform.core.auth.lock.LoginLockService;
 import com.somirk.platform.core.monitor.support.MonitorSupport;
 import com.somirk.platform.core.security.ApiProblemWriter;
-import com.somirk.platform.core.system.service.LogRecordService;
+import com.somirk.platform.core.system.support.LoginLogRecordAsyncService;
 import com.somirk.platform.core.system.support.ClientIpSupport;
 import com.somirk.platform.shared.api.ErrorCode;
 import com.somirk.platform.shared.api.TraceId;
@@ -21,15 +21,15 @@ import java.io.IOException;
 public class PlatformLoginFailureHandler implements AuthenticationFailureHandler {
     private static final Logger log = LoggerFactory.getLogger(PlatformLoginFailureHandler.class);
 
-    private final LogRecordService logRecordService;
+    private final LoginLogRecordAsyncService loginLogRecordAsyncService;
     private final LoginLockService loginLockService;
     private final ApiProblemWriter apiProblemWriter;
 
     public PlatformLoginFailureHandler(
-            LogRecordService logRecordService,
+            LoginLogRecordAsyncService loginLogRecordAsyncService,
             LoginLockService loginLockService,
             ApiProblemWriter apiProblemWriter) {
-        this.logRecordService = logRecordService;
+        this.loginLogRecordAsyncService = loginLogRecordAsyncService;
         this.loginLockService = loginLockService;
         this.apiProblemWriter = apiProblemWriter;
     }
@@ -53,11 +53,7 @@ public class PlatformLoginFailureHandler implements AuthenticationFailureHandler
 
         log.warn("登录失败 user={} ip={} reason={} traceId={}", username, ip, message, TraceId.current());
 
-        try {
-            logRecordService.recordLogin(username, ip, false, message, loginLocation, browser, os);
-        } catch (Exception ex) {
-            log.error("登录失败审计入库失败 user={} ip={}", username, ip, ex);
-        }
+        loginLogRecordAsyncService.recordLoginAsync(username, ip, false, message, loginLocation, browser, os);
         writeJson(response, message);
     }
 

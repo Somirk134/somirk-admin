@@ -29,6 +29,13 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    void businessConflictUses409() {
+        var detail = handler.businessFailed(ApiExceptions.conflict("状态冲突"));
+        assertEquals(HttpStatus.CONFLICT.value(), detail.getStatus());
+        assertEquals("状态冲突", detail.getDetail());
+    }
+
+    @Test
     void internalErrorIsGeneric() {
         var detail = handler.internalError(new RuntimeException("secret"), new MockHttpServletRequest());
         assertEquals(ErrorCode.INTERNAL.title(), detail.getDetail());

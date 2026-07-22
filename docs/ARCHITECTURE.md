@@ -73,11 +73,19 @@ Somirk-Admin/
 ## 5. API 约定
 
 - 前缀：`/api/v1/`
-- 系统管理：`/api/v1/system/*`（见 `SystemAdminController`）
-- 会话：`GET /api/v1/session`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`
+- 系统管理：`/api/v1/system/*`（`SystemUserController`、`SystemRoleController`、`SystemMenuController`、`SystemDeptController`、`SystemDictController`、`SystemConfigController`）
+- 会话：`GET /api/v1/session`、`POST /api/v1/auth/login`、`POST /api/v1/session/logout`
 - 导航：`GET /api/v1/navigation`（按当前用户权限过滤）
 
-响应格式由 `platform-shared` 中统一包装（如 `ApiResponse`）。
+### 统一响应（platform-shared + platform-core/security）
+
+| 场景 | 类型 | JSON 结构 |
+|------|------|-----------|
+| 成功 | `ApiResponse<T>` | `{ data, traceId, timestamp }`；Controller 可直接返回 `T`，由 `ApiResponseBodyAdvice` 自动包装 |
+| 业务错误 | `BusinessException` + `ApiExceptions` | RFC 9457 `ProblemDetail`：`{ type, title, status, detail, code, traceId }` |
+| 分页 | `PageResult<T>` | `{ records, total, page?, pageSize? }` |
+
+业务异常工厂：`ApiExceptions.notFound` / `badRequest` / `conflict` / `forbidden` / `unauthorized` / `internal`（均支持 `detail, cause` 重载）。全局处理见 `ApiExceptionHandler`。
 
 ## 6. 前端架构
 
@@ -110,8 +118,11 @@ sys_user → sys_user_role → sys_role → sys_role_permission → sys_permissi
 
 ## 8. 日志
 
-- **操作日志**：`OperLogAspect` 切面 `SystemAdminController` 的写操作
-- **登录日志**：`AuthenticationSuccessHandler` / `AuthenticationFailureHandler`
+- **操作日志**：`OperLogAspect` 切面 `System*Controller` 的非 GET 写操作，经 `OperLogRecordAsyncService` 异步落库
+- **登录日志**：`PlatformLoginSuccessHandler` / `PlatformLoginFailureHandler`，经 `LoginLogRecordAsyncService` 异步落库
+- **API 访问**：`ApiAccessRecordFilter` + `ApiAccessRecordAsyncService` 异步记录
+
+线程池统一在 `PlatformAsyncConfiguration`（`apiAccessRecordExecutor`、`operLogRecordExecutor`、`loginLogRecordExecutor`）。
 
 ## 9. 扩展新功能的标准路径
 

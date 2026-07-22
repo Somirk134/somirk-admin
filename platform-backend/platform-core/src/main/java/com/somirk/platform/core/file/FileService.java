@@ -100,10 +100,10 @@ public class FileService {
     /** 兼容旧 JSON 元数据上传：写入占位内容到主存储 */
     @Transactional
     public FileUploadResult upload(FileUploadRequest request) {
-        String name = request == null || request.name() == null || request.name().isBlank()
+        String name = request.name() == null || request.name().isBlank()
                 ? "未命名文件" : request.name().trim();
-        long size = request == null || request.size() == null ? 0L : request.size();
-        String mimeType = request == null || request.mimeType() == null || request.mimeType().isBlank()
+        long size = request.size() == null ? 0L : request.size();
+        String mimeType = request.mimeType() == null || request.mimeType().isBlank()
                 ? "application/octet-stream" : request.mimeType();
         var settings = storageFactory.settings();
         settings.validateUpload(name, size);
@@ -121,7 +121,7 @@ public class FileService {
             row.setUrl(stored.url());
             row.setSize(size);
             row.setStorageType(settings.provider());
-            row.setGroupId(request == null ? null : blankToNull(request.groupId()));
+            row.setGroupId(blankToNull(request.groupId()));
             row.setMimeType(mimeType);
             row.setObjectKey(objectKey);
             row.setCreatedAt(Instant.now());

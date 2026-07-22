@@ -7,7 +7,7 @@ import com.somirk.platform.core.monitor.support.MonitorSupport;
 import com.somirk.platform.core.security.ApiProblemWriter;
 import com.somirk.platform.core.security.satoken.SaTokenDynamicConfigurer;
 import com.somirk.platform.core.security.satoken.SaTokenSupport;
-import com.somirk.platform.core.system.service.LogRecordService;
+import com.somirk.platform.core.system.support.LoginLogRecordAsyncService;
 import com.somirk.platform.core.system.support.ClientIpSupport;
 import com.somirk.platform.shared.api.TraceId;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,23 +19,22 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.util.Map;
 
 @Component
 public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler {
     private static final Logger log = LoggerFactory.getLogger(PlatformLoginSuccessHandler.class);
 
-    private final LogRecordService logRecordService;
+    private final LoginLogRecordAsyncService loginLogRecordAsyncService;
     private final LoginLockService loginLockService;
     private final SaTokenDynamicConfigurer saTokenDynamicConfigurer;
     private final ApiProblemWriter apiProblemWriter;
 
     public PlatformLoginSuccessHandler(
-            LogRecordService logRecordService,
+            LoginLogRecordAsyncService loginLogRecordAsyncService,
             LoginLockService loginLockService,
             SaTokenDynamicConfigurer saTokenDynamicConfigurer,
             ApiProblemWriter apiProblemWriter) {
-        this.logRecordService = logRecordService;
+        this.loginLogRecordAsyncService = loginLogRecordAsyncService;
         this.loginLockService = loginLockService;
         this.saTokenDynamicConfigurer = saTokenDynamicConfigurer;
         this.apiProblemWriter = apiProblemWriter;
@@ -68,11 +67,8 @@ public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler
         log.info("登录成功 user={} ip={} location={} browser={} os={} traceId={}",
                 principal.getUsername(), ip, loginLocation, browser, os, TraceId.current());
 
-        try {
-            logRecordService.recordLogin(principal.getUsername(), ip, true, "登录成功", loginLocation, browser, os);
-        } catch (Exception ex) {
-            log.error("登录审计入库失败 user={} ip={}", principal.getUsername(), ip, ex);
-        }
+        loginLogRecordAsyncService.recordLoginAsync(
+                principal.getUsername(), ip, true, "登录成功", loginLocation, browser, os);
         writeJson(response, principal, token);
     }
 
@@ -82,11 +78,11 @@ public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler
         var payload = new LoginSuccessView(
                 true,
                 token,
-                Map.of(
-                        "id", principal.getUserId().toString(),
-                        "username", principal.getUsername(),
-                        "displayName", displayName,
-                        "email", email));
+                new LoginSuccessUserView(
+                        principal.getUserId().toString(),
+                        principal.getUsername(),
+                        displayName,
+                        email));
         apiProblemWriter.writeSuccess(response, payload);
     }
 }
