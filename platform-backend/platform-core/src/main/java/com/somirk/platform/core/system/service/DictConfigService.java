@@ -1,5 +1,7 @@
 package com.somirk.platform.core.system.service;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.system.entity.SysConfig;
 import com.somirk.platform.core.system.entity.SysDictData;
@@ -9,13 +11,13 @@ import com.somirk.platform.core.system.mapper.SysDictDataMapper;
 import com.somirk.platform.core.system.mapper.SysDictTypeMapper;
 import com.somirk.platform.core.system.model.ConfigSaveRequest;
 import com.somirk.platform.core.system.model.DictDataSaveRequest;
+import com.somirk.platform.core.system.model.DictDataView;
 import com.somirk.platform.core.system.model.DictTypeSaveRequest;
+import com.somirk.platform.core.system.model.DictTypeView;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -33,16 +35,16 @@ public class DictConfigService {
         this.configMapper = configMapper;
     }
 
-    public List<Map<String, Object>> listDictTypes() {
+    public List<DictTypeView> listDictTypes() {
         return dictTypeMapper.selectListByQuery(QueryWrapper.create().orderBy("code", true))
                 .stream()
-                .map(this::toDictTypeMap)
+                .map(this::toDictTypeView)
                 .toList();
     }
 
     public UUID createDictType(DictTypeSaveRequest request) {
         if (dictTypeMapper.selectOneByQuery(QueryWrapper.create().where("code = ?", request.code())) != null) {
-            throw new IllegalArgumentException("字典类型编码已存在");
+            throw ApiExceptions.conflict("字典类型编码已存在");
         }
         var row = new SysDictType();
         row.setId(UUID.randomUUID());
@@ -57,12 +59,12 @@ public class DictConfigService {
     public void updateDictType(UUID id, DictTypeSaveRequest request) {
         var row = dictTypeMapper.selectOneById(id);
         if (row == null) {
-            throw new IllegalArgumentException("字典类型不存在");
+            throw ApiExceptions.notFound("字典类型不存在");
         }
         var existing = dictTypeMapper.selectOneByQuery(
                 QueryWrapper.create().where("code = ?", request.code()).and("id <> ?", id));
         if (existing != null) {
-            throw new IllegalArgumentException("字典类型编码已存在");
+            throw ApiExceptions.conflict("字典类型编码已存在");
         }
         var oldCode = row.getCode();
         row.setCode(request.code());
@@ -89,11 +91,11 @@ public class DictConfigService {
         dictTypeMapper.deleteById(id);
     }
 
-    public List<Map<String, Object>> listDictData(String typeCode) {
+    public List<DictDataView> listDictData(String typeCode) {
         return dictDataMapper.selectListByQuery(
                         QueryWrapper.create().where("type_code = ?", typeCode).orderBy("sort", true).orderBy("label", true))
                 .stream()
-                .map(this::toDictDataMap)
+                .map(this::toDictDataView)
                 .toList();
     }
 
@@ -113,7 +115,7 @@ public class DictConfigService {
     public void updateDictData(UUID id, DictDataSaveRequest request) {
         var row = dictDataMapper.selectOneById(id);
         if (row == null) {
-            throw new IllegalArgumentException("字典数据不存在");
+            throw ApiExceptions.notFound("字典数据不存在");
         }
         row.setTypeCode(request.typeCode());
         row.setLabel(request.label());
@@ -139,7 +141,7 @@ public class DictConfigService {
 
     public UUID createConfig(ConfigSaveRequest request) {
         if (configMapper.selectOneByQuery(QueryWrapper.create().where("config_key = ?", request.configKey())) != null) {
-            throw new IllegalArgumentException("参数键已存在");
+            throw ApiExceptions.conflict("参数键已存在");
         }
         var row = new SysConfig();
         row.setId(UUID.randomUUID());
@@ -154,12 +156,12 @@ public class DictConfigService {
     public void updateConfig(UUID id, ConfigSaveRequest request) {
         var row = configMapper.selectOneById(id);
         if (row == null) {
-            throw new IllegalArgumentException("参数不存在");
+            throw ApiExceptions.notFound("参数不存在");
         }
         var existing = configMapper.selectOneByQuery(
                 QueryWrapper.create().where("config_key = ?", request.configKey()).and("id <> ?", id));
         if (existing != null) {
-            throw new IllegalArgumentException("参数键已存在");
+            throw ApiExceptions.conflict("参数键已存在");
         }
         row.setConfigKey(request.configKey());
         row.setConfigValue(request.configValue());
@@ -172,25 +174,23 @@ public class DictConfigService {
         configMapper.deleteById(id);
     }
 
-    private Map<String, Object> toDictTypeMap(SysDictType row) {
-        var map = new LinkedHashMap<String, Object>();
-        map.put("id", row.getId().toString());
-        map.put("code", row.getCode());
-        map.put("name", row.getName());
-        map.put("status", row.getStatus());
-        map.put("remark", row.getRemark());
-        return map;
+    private DictTypeView toDictTypeView(SysDictType row) {
+        return new DictTypeView(
+                row.getId().toString(),
+                row.getCode(),
+                row.getName(),
+                row.getStatus(),
+                row.getRemark());
     }
 
-    private Map<String, Object> toDictDataMap(SysDictData row) {
-        var map = new LinkedHashMap<String, Object>();
-        map.put("id", row.getId().toString());
-        map.put("typeCode", row.getTypeCode());
-        map.put("label", row.getLabel());
-        map.put("value", row.getValue());
-        map.put("sort", row.getSort());
-        map.put("status", row.getStatus());
-        map.put("remark", row.getRemark());
-        return map;
+    private DictDataView toDictDataView(SysDictData row) {
+        return new DictDataView(
+                row.getId().toString(),
+                row.getTypeCode(),
+                row.getLabel(),
+                row.getValue(),
+                row.getSort(),
+                row.getStatus(),
+                row.getRemark());
     }
 }

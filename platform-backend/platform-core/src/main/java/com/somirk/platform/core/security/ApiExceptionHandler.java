@@ -1,30 +1,42 @@
 package com.somirk.platform.core.security;
 
-import com.somirk.platform.shared.api.TraceId;
+import com.somirk.platform.shared.api.ApiProblems;
+import com.somirk.platform.shared.api.BusinessException;
+import com.somirk.platform.shared.api.ErrorCode;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    @ExceptionHandler(BusinessException.class)
+    ProblemDetail businessFailed(BusinessException exception) {
+        if (exception.getCause() != null) {
+            log.error("业务异常: {}", exception.getMessage(), exception);
+        }
+        return ApiProblems.of(exception.errorCode(), exception.getMessage());
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail invalidArgument(IllegalArgumentException exception) {
-        var detail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
-        detail.setTitle("请求参数无效");
-        detail.setProperty("traceId", TraceId.current());
-        return detail;
+        return ApiProblems.of(ErrorCode.BAD_REQUEST, exception.getMessage());
     }
 
     @ExceptionHandler(IllegalStateException.class)
     ProblemDetail invalidState(IllegalStateException exception) {
-        var detail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
-        detail.setTitle("当前状态不允许该操作");
-        detail.setProperty("traceId", TraceId.current());
-        return detail;
+        return ApiProblems.of(ErrorCode.CONFLICT, exception.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -32,23 +44,41 @@ public class ApiExceptionHandler {
         var message = exception.getBindingResult().getFieldErrors().stream()
                 .findFirst()
                 .map(FieldError::getDefaultMessage)
-                .orElse("请求参数无效");
-        var detail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message);
-        detail.setTitle("请求参数无效");
-        detail.setProperty("traceId", TraceId.current());
-        return detail;
+                .orElse(ErrorCode.BAD_REQUEST.title());
+        return ApiProblems.of(ErrorCode.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler({
+            HttpMessageNotReadableException.class,
+            MissingServletRequestParameterException.class,
+            MethodArgumentTypeMismatchException.class
+    })
+    ProblemDetail requestInvalid(Exception exception) {
+        var message = exception.getMessage();
+        if (message == null || message.isBlank()) {
+            message = ErrorCode.BAD_REQUEST.title();
+        }
+        return ApiProblems.of(ErrorCode.BAD_REQUEST, message);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail accessDenied(AccessDeniedException exception) {
+        var message = exception.getMessage();
+        if (message == null || message.isBlank()) {
+            message = ErrorCode.FORBIDDEN.title();
+        }
+        return ApiProblems.of(ErrorCode.FORBIDDEN, message);
     }
 
     @ExceptionHandler(DataAccessException.class)
     ProblemDetail dataAccessFailed(DataAccessException exception) {
-        var root = exception.getMostSpecificCause();
-        var message = root.getMessage() == null || root.getMessage().isBlank()
-                ? "数据库操作失败"
-                : root.getMessage();
-        var detail = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, message);
-        detail.setTitle("数据保存失败");
-        detail.setProperty("traceId", TraceId.current());
-        return detail;
+        log.error("数据库操作失败", exception);
+        return ApiProblems.of(ErrorCode.DATA_ACCESS, ErrorCode.DATA_ACCESS.title());
+    }
+
+    @ExceptionHandler(Exception.class)
+    ProblemDetail internalError(Exception exception, HttpServletRequest request) {
+        log.error("未处理异常: {} {}", request.getMethod(), request.getRequestURI(), exception);
+        return ApiProblems.of(ErrorCode.INTERNAL, ErrorCode.INTERNAL.title());
     }
 }
-

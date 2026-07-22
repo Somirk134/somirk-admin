@@ -1,5 +1,7 @@
 package com.somirk.platform.core.monitor.job;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 
@@ -25,11 +27,11 @@ public class JobInvokeExecutor {
 
     public Object invoke(String invokeTarget) throws Exception {
         if (invokeTarget == null || invokeTarget.isBlank()) {
-            throw new IllegalArgumentException("调用目标不能为空");
+            throw ApiExceptions.conflict("调用目标不能为空");
         }
         Matcher matcher = TARGET.matcher(invokeTarget.trim());
         if (!matcher.matches()) {
-            throw new IllegalArgumentException("调用目标格式错误，示例：cleanupTask.run()");
+            throw ApiExceptions.badRequest("调用目标格式错误，示例：cleanupTask.run()");
         }
         String beanName = matcher.group(1);
         String methodName = matcher.group(2);
@@ -101,6 +103,6 @@ public class JobInvokeExecutor {
         if (target == boolean.class || target == Boolean.class) {
             return Boolean.parseBoolean(value);
         }
-        throw new IllegalArgumentException("不支持的参数类型：" + target.getSimpleName());
+        throw ApiExceptions.badRequest("不支持的参数类型：" + target.getSimpleName());
     }
 }

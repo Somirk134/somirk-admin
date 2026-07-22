@@ -1,5 +1,7 @@
 package com.somirk.platform.core.message.service;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.identity.entity.SysUser;
@@ -21,7 +23,7 @@ import com.somirk.platform.core.message.model.ChatGroupView;
 import com.somirk.platform.core.message.model.ChatMessageView;
 import com.somirk.platform.core.message.model.ChatSendRequest;
 import com.somirk.platform.core.message.model.ChatUserView;
-import com.somirk.platform.core.message.model.PageRecordsView;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.message.support.MessageTimeSupport;
 import com.somirk.platform.core.message.websocket.MessageWebSocketRegistry;
 import org.springframework.stereotype.Service;
@@ -71,7 +73,7 @@ public class ChatService {
                 .toList();
     }
 
-    public PageRecordsView<ChatMessageView> history(UUID currentUserId, UUID targetId, int page, int pageSize) {
+    public PageResult<ChatMessageView> history(UUID currentUserId, UUID targetId, int page, int pageSize) {
         requireUser(targetId);
         var query = QueryWrapper.create()
                 .where("(sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)",
@@ -82,16 +84,16 @@ public class ChatService {
         var records = result.getRecords().stream()
                 .map(message -> toChatMessageView(message, userCache))
                 .toList();
-        return new PageRecordsView<>(records, result.getTotalRow());
+        return PageResult.of(records, result.getTotalRow());
     }
 
     @Transactional
     public ChatMessageView send(UUID currentUserId, ChatSendRequest request) {
         if (request.receiverId() == null || request.receiverId().isBlank()) {
-            throw new IllegalArgumentException("接收人不能为空");
+            throw ApiExceptions.conflict("接收人不能为空");
         }
         if (request.content() == null || request.content().isBlank()) {
-            throw new IllegalArgumentException("消息内容不能为空");
+            throw ApiExceptions.conflict("消息内容不能为空");
         }
         UUID receiverId = UUID.fromString(request.receiverId());
         requireUser(receiverId);
@@ -127,7 +129,7 @@ public class ChatService {
     @Transactional
     public ChatGroupView createGroup(UUID currentUserId, ChatGroupCreateRequest request) {
         if (request.name() == null || request.name().isBlank()) {
-            throw new IllegalArgumentException("群名称不能为空");
+            throw ApiExceptions.conflict("群名称不能为空");
         }
         Set<UUID> memberIds = new HashSet<>();
         memberIds.add(currentUserId);
@@ -171,7 +173,7 @@ public class ChatService {
                 MessageTimeSupport.format(group.getLastMessageTime()));
     }
 
-    public PageRecordsView<ChatGroupMessageView> groupMessages(UUID currentUserId, UUID groupId, int page, int pageSize) {
+    public PageResult<ChatGroupMessageView> groupMessages(UUID currentUserId, UUID groupId, int page, int pageSize) {
         requireGroupMember(currentUserId, groupId);
         var query = QueryWrapper.create()
                 .where("group_id = ?", groupId)
@@ -181,14 +183,14 @@ public class ChatService {
         var records = result.getRecords().stream()
                 .map(message -> toChatGroupMessageView(message, userCache))
                 .toList();
-        return new PageRecordsView<>(records, result.getTotalRow());
+        return PageResult.of(records, result.getTotalRow());
     }
 
     @Transactional
     public ChatGroupMessageView sendGroupMessage(UUID currentUserId, UUID groupId, ChatGroupMessageSendRequest request) {
         requireGroupMember(currentUserId, groupId);
         if (request.content() == null || request.content().isBlank()) {
-            throw new IllegalArgumentException("消息内容不能为空");
+            throw ApiExceptions.conflict("消息内容不能为空");
         }
 
         var now = MessageTimeSupport.now();
@@ -232,7 +234,7 @@ public class ChatService {
         var group = requireGroup(groupId);
         requireGroupAdmin(currentUserId, group);
         if (request.memberIds() == null || request.memberIds().isEmpty()) {
-            throw new IllegalArgumentException("成员不能为空");
+            throw ApiExceptions.conflict("成员不能为空");
         }
         for (String memberId : request.memberIds()) {
             if (memberId == null || memberId.isBlank()) {
@@ -258,7 +260,7 @@ public class ChatService {
     public void removeGroupMember(UUID currentUserId, UUID groupId, UUID targetUserId) {
         var group = requireGroup(groupId);
         if (targetUserId.equals(group.getOwnerId())) {
-            throw new IllegalArgumentException("不能移除群主");
+            throw ApiExceptions.conflict("不能移除群主");
         }
         if (targetUserId.equals(currentUserId)) {
             chatGroupMemberMapper.deleteByQuery(QueryWrapper.create()
@@ -276,17 +278,17 @@ public class ChatService {
     public void setGroupAdmin(UUID currentUserId, UUID groupId, UUID targetUserId, boolean admin) {
         var group = requireGroup(groupId);
         if (!currentUserId.equals(group.getOwnerId())) {
-            throw new IllegalArgumentException("仅群主可设置管理员");
+            throw ApiExceptions.conflict("仅群主可设置管理员");
         }
         if (targetUserId.equals(group.getOwnerId())) {
-            throw new IllegalArgumentException("群主无需设置管理员");
+            throw ApiExceptions.badRequest("群主无需设置管理员");
         }
         requireUser(targetUserId);
         var member = chatGroupMemberMapper.selectOneByQuery(QueryWrapper.create()
                 .where("group_id = ?", groupId)
                 .and("user_id = ?", targetUserId));
         if (member == null) {
-            throw new IllegalArgumentException("成员不存在");
+            throw ApiExceptions.notFound("成员不存在");
         }
         member.setRole(admin ? 1 : 0);
         chatGroupMemberMapper.update(member);
@@ -295,7 +297,7 @@ public class ChatService {
     private ChatGroup requireGroup(UUID groupId) {
         var group = chatGroupMapper.selectOneById(groupId);
         if (group == null) {
-            throw new IllegalArgumentException("群聊不存在");
+            throw ApiExceptions.notFound("群聊不存在");
         }
         return group;
     }
@@ -308,7 +310,7 @@ public class ChatService {
                 .where("group_id = ?", group.getId())
                 .and("user_id = ?", currentUserId));
         if (member == null || member.getRole() < 1) {
-            throw new IllegalArgumentException("无权操作该群聊");
+            throw ApiExceptions.forbidden("无权操作该群聊");
         }
     }
 
@@ -406,7 +408,7 @@ public class ChatService {
     private SysUser requireUser(UUID userId) {
         var user = userMapper.selectOneById(userId);
         if (user == null || !"ACTIVE".equals(user.getStatus())) {
-            throw new IllegalArgumentException("用户不存在");
+            throw ApiExceptions.notFound("用户不存在");
         }
         return user;
     }
@@ -417,7 +419,7 @@ public class ChatService {
                 .where("group_id = ?", groupId)
                 .and("user_id = ?", currentUserId));
         if (member == null) {
-            throw new IllegalArgumentException("无权访问该群聊");
+            throw ApiExceptions.forbidden("无权访问该群聊");
         }
     }
 

@@ -8,7 +8,7 @@ import com.somirk.platform.core.monitor.model.ApiAccessDailyBucketView;
 import com.somirk.platform.core.monitor.model.ApiAccessLogView;
 import com.somirk.platform.core.monitor.model.ApiAccessStatisticsView;
 import com.somirk.platform.core.monitor.model.ApiAccessTopPathView;
-import com.somirk.platform.core.monitor.model.MonitorPageResult;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.monitor.support.MonitorSupport;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,7 +34,7 @@ public class ApiAccessMonitorService {
         this.apiAccessLogMapper = apiAccessLogMapper;
     }
 
-    public MonitorPageResult<ApiAccessLogView> page(
+    public PageResult<ApiAccessLogView> page(
             int page,
             int pageSize,
             String apiPath,
@@ -61,7 +61,7 @@ public class ApiAccessMonitorService {
             query.and("start_time <= ?", end);
         }
         var result = apiAccessLogMapper.paginate(Page.of(page, pageSize), query);
-        return new MonitorPageResult<>(
+        return PageResult.of(
                 result.getRecords().stream().map(this::toView).toList(),
                 result.getTotalRow());
     }
@@ -129,7 +129,7 @@ public class ApiAccessMonitorService {
             int success,
             int costTime,
             String ip,
-            Long userId,
+            String userId,
             Instant startTime,
             Instant endTime) {
         var row = new SysApiAccessLog();

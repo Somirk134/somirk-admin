@@ -1,5 +1,7 @@
 package com.somirk.platform.core.message.websocket;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;

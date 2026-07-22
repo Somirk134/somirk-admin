@@ -1,5 +1,7 @@
 package com.somirk.platform.core.file.storage;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.somirk.platform.core.configgroup.runtime.ConfigJsonReader;
 import com.somirk.platform.core.file.config.FileStorageProperties;
 import com.somirk.platform.core.file.entity.SysFileConfig;
@@ -123,14 +125,14 @@ public final class StorageSettings {
     public void validateUpload(String filename, long sizeBytes) {
         long maxBytes = maxSizeMb * 1024L * 1024L;
         if (sizeBytes > maxBytes) {
-            throw new IllegalArgumentException("文件大小超过限制（最大 " + maxSizeMb + "MB）");
+            throw ApiExceptions.badRequest("文件大小超过限制（最大 " + maxSizeMb + "MB）");
         }
         if (allowTypes == null || allowTypes.isBlank()) {
             return;
         }
         String ext = extensionOf(filename);
         if (ext.isBlank()) {
-            throw new IllegalArgumentException("不允许上传无扩展名文件");
+            throw ApiExceptions.badRequest("不允许上传无扩展名文件");
         }
         Set<String> allowed = Arrays.stream(allowTypes.split("[,;\\s]+"))
                 .map(String::trim)
@@ -139,7 +141,7 @@ public final class StorageSettings {
                 .map(s -> s.toLowerCase(Locale.ROOT))
                 .collect(Collectors.toSet());
         if (!allowed.isEmpty() && !allowed.contains(ext)) {
-            throw new IllegalArgumentException("不允许的文件类型：" + ext + "（允许：" + allowTypes + "）");
+            throw ApiExceptions.badRequest("不允许的文件类型：" + ext + "（允许：" + allowTypes + "）");
         }
     }
 

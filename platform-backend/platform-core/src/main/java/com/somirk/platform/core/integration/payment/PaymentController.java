@@ -1,8 +1,6 @@
 package com.somirk.platform.core.integration.payment;
 
 import com.somirk.platform.core.integration.payment.entity.SysPayOrder;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,21 +23,21 @@ public class PaymentController {
 
     @PostMapping("/test")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    ApiResponse<PaymentTestResult> test(@RequestBody Map<String, String> body) {
-        return ApiResponse.ok(paymentDispatchService.test(body == null ? null : body.get("type")), TraceId.current());
+    PaymentTestResult test(@RequestBody Map<String, String> body) {
+        return paymentDispatchService.test(body == null ? null : body.get("type"));
     }
 
     @GetMapping("/{orderNo}")
     @PreAuthorize("@permission.check('system:settings:view')")
-    ApiResponse<Map<String, Object>> query(@PathVariable String orderNo) {
+    Map<String, Object> query(@PathVariable String orderNo) {
         SysPayOrder order = paymentDispatchService.query(orderNo);
-        return ApiResponse.ok(toMap(order), TraceId.current());
+        return toMap(order);
     }
 
     @PostMapping("/{orderNo}/refund")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    ApiResponse<Map<String, Object>> refund(@PathVariable String orderNo) {
-        return ApiResponse.ok(toMap(paymentDispatchService.refund(orderNo)), TraceId.current());
+    Map<String, Object> refund(@PathVariable String orderNo) {
+        return toMap(paymentDispatchService.refund(orderNo));
     }
 
     @PostMapping("/notify/alipay")

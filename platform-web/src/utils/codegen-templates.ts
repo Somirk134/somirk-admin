@@ -291,9 +291,9 @@ public class ${table.className}Service {
         this.mapper = mapper;
     }
 
-    public PageResult<${table.className}> page(int page, int size) {
-        Page<${table.className}> result = mapper.paginate(page, size, QueryWrapper.create().orderBy("${pkField}", false));
-        return new PageResult<>(result.getRecords(), result.getTotalRow(), page, size);
+    public PageResult<${table.className}> page(int page, int pageSize) {
+        Page<${table.className}> result = mapper.paginate(page, pageSize, QueryWrapper.create().orderBy("${pkField}", false));
+        return PageResult.of(result.getRecords(), result.getTotalRow(), page, pageSize);
     }
 
     public List<${table.className}> list() {
@@ -337,6 +337,7 @@ function generateController(table: GenTable): CodegenFile {
 import ${table.packageName}.entity.${table.className};
 import ${table.packageName}.service.${table.className}Service;
 import com.somirk.platform.shared.api.PageResult;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -353,12 +354,14 @@ public class ${table.className}Controller {
     }
 
     @GetMapping("/page")
+    @PreAuthorize("@permission.check('system:${table.businessName}:list')")
     public PageResult<${table.className}> page(@RequestParam(defaultValue = "1") int page,
-                                               @RequestParam(defaultValue = "10") int size) {
-        return service.page(page, size);
+                                               @RequestParam(defaultValue = "10") int pageSize) {
+        return service.page(page, pageSize);
     }
 
     @GetMapping
+    @PreAuthorize("@permission.check('system:${table.businessName}:list')")
     public List<${table.className}> list() {
         return service.list();
     }
@@ -397,21 +400,14 @@ function generateApiTs(table: GenTable): CodegenFile {
     .filter(col => col.isList || col.isInsert || col.isEdit)
     .map(col => `  ${col.javaField}${col.isRequired ? '' : '?'}: ${tsType(col.javaType)}`)
     .join('\n')
-  const content = `import { api } from './client'
-
-export interface PageResult<T> {
-  items: T[]
-  total: number
-  page: number
-  size: number
-}
+  const content = `import { api, type PageResult } from './client'
 
 export interface ${table.className} {
 ${ifaceFields}
 }
 
 export const ${table.businessName}Api = {
-  page: (params: { page?: number; size?: number }) => {
+  page: (params: { page?: number; pageSize?: number }) => {
     const search = new URLSearchParams()
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') search.set(key, String(value))
@@ -521,8 +517,8 @@ ${tableCols},
 async function load() {
   loading.value = true
   try {
-    const res = await ${table.businessName}Api.page({ page: pagination.page, size: pagination.pageSize })
-    rows.value = res.items
+    const res = await ${table.businessName}Api.page({ page: pagination.page, pageSize: pagination.pageSize })
+    rows.value = res.records
     pagination.itemCount = res.total
   } finally {
     loading.value = false

@@ -1,4 +1,4 @@
-﻿import { api } from './client'
+﻿import { api, type PageResult } from './client'
 
 export interface ConfigGroupMeta {
   groupCode: string
@@ -82,7 +82,7 @@ export const fileApi = {
       if (value !== undefined && value !== null && value !== '') search.set(key, String(value))
     })
     const qs = search.toString()
-    return api<{ records: FileItem[]; total: number }>(`/api/v1/files/page${qs ? `?${qs}` : ''}`)
+    return api<PageResult<FileItem>>(`/api/v1/files/page${qs ? `?${qs}` : ''}`)
   },
   upload: (file: File, groupId?: string | null) => {
     const form = new FormData()

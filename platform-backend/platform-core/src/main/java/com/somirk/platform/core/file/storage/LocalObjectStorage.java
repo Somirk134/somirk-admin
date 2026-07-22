@@ -1,5 +1,8 @@
 package com.somirk.platform.core.file.storage;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+import com.somirk.platform.shared.api.BusinessException;
+
 import com.somirk.platform.core.file.config.FileStorageProperties;
 import com.somirk.platform.core.file.entity.SysFileConfig;
 
@@ -31,7 +34,7 @@ public class LocalObjectStorage implements ObjectStorage {
             String url = domain.isBlank() ? "/uploads/" + objectKey.replace('\\', '/') : domain + "/" + objectKey;
             return new StoredObject(objectKey, url, size, contentType);
         } catch (Exception e) {
-            throw new IllegalStateException("本地存储上传失败", e);
+            throw ApiExceptions.conflict("本地存储上传失败：" + e.getMessage(), e);
         }
     }
 
@@ -48,12 +51,12 @@ public class LocalObjectStorage implements ObjectStorage {
         try {
             Files.createDirectories(root);
             if (!Files.isWritable(root)) {
-                throw new IllegalStateException("本地目录不可写：" + root.toAbsolutePath());
+                throw ApiExceptions.conflict("本地目录不可写：" + root.toAbsolutePath());
             }
-        } catch (IllegalStateException e) {
+        } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalStateException("本地存储不可用", e);
+            throw ApiExceptions.conflict("本地存储不可用：" + e.getMessage(), e);
         }
     }
 

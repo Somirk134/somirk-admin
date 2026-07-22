@@ -9,8 +9,6 @@ import com.somirk.platform.core.configgroup.model.PaymentTestRequest;
 import com.somirk.platform.core.configgroup.model.PaymentTestView;
 import com.somirk.platform.core.configgroup.model.SmsLogView;
 import com.somirk.platform.core.configgroup.model.SmsTestRequest;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,61 +31,60 @@ public class ConfigGroupController {
 
     @GetMapping
     @PreAuthorize("@permission.check('system:settings:view')")
-    ApiResponse<List<ConfigGroupMetaView>> list() {
-        return ApiResponse.ok(configGroupService.list(), TraceId.current());
+    List<ConfigGroupMetaView> list() {
+        return configGroupService.list();
     }
 
     @GetMapping("/sms-logs/recent")
     @PreAuthorize("@permission.check('system:settings:view')")
-    ApiResponse<List<SmsLogView>> recentSmsLogs() {
-        return ApiResponse.ok(configGroupService.recentSmsLogs(), TraceId.current());
+    List<SmsLogView> recentSmsLogs() {
+        return configGroupService.recentSmsLogs();
     }
 
     @GetMapping("/{code}")
     @PreAuthorize("@permission.check('system:settings:view')")
-    ApiResponse<ConfigGroupDetailView> get(@PathVariable String code) {
-        return ApiResponse.ok(configGroupService.get(code), TraceId.current());
+    ConfigGroupDetailView get(@PathVariable String code) {
+        return configGroupService.get(code);
     }
 
     @PutMapping("/{code}")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    ApiResponse<Void> save(@PathVariable String code, @RequestBody JsonNode body) {
+    void save(@PathVariable String code, @RequestBody JsonNode body) {
         configGroupService.save(code, body);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PostMapping("/refresh")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    ApiResponse<Void> refresh() {
+    void refresh() {
         configGroupService.refresh();
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PostMapping("/test-email")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    ApiResponse<Void> testEmail(@RequestBody EmailTestRequest request) {
+    void testEmail(@RequestBody EmailTestRequest request) {
         configGroupService.testEmail(request == null ? null : request.email());
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PostMapping("/test-sms")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    ApiResponse<Void> testSms(@RequestBody SmsTestRequest request) {
+    void testSms(@RequestBody SmsTestRequest request) {
         configGroupService.testSms(request == null ? null : request.phone());
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PostMapping("/generate-keys")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    ApiResponse<KeyPairView> generateKeys() {
-        return ApiResponse.ok(configGroupService.generateKeys(), TraceId.current());
+    KeyPairView generateKeys() {
+        return configGroupService.generateKeys();
     }
 
     @PostMapping("/test-payment")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    ApiResponse<PaymentTestView> testPayment(@RequestBody PaymentTestRequest request) {
-        return ApiResponse.ok(
-                configGroupService.testPayment(request == null ? null : request.type()),
-                TraceId.current());
+    PaymentTestView testPayment(@RequestBody PaymentTestRequest request) {
+        return 
+                configGroupService.testPayment(request == null ? null : request.type());
     }
 }

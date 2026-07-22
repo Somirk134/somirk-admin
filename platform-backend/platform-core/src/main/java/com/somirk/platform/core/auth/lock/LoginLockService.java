@@ -1,5 +1,7 @@
 package com.somirk.platform.core.auth.lock;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.somirk.platform.core.auth.support.AuthConfigSupport;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -33,7 +35,7 @@ public class LoginLockService {
         var count = currentFailureCount(username.trim());
         if (count >= config.maxRetryCount()) {
             var remainingMinutes = remainingLockMinutes(username.trim(), config.lockTime());
-            throw new IllegalStateException("账号已锁定，请" + remainingMinutes + "分钟后再试");
+            throw ApiExceptions.conflict("账号已锁定，请" + remainingMinutes + "分钟后再试");
         }
     }
 

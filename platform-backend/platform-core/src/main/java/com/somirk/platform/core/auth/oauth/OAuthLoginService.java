@@ -1,5 +1,7 @@
 package com.somirk.platform.core.auth.oauth;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.auth.oauth.entity.SysUserOauth;
 import com.somirk.platform.core.auth.oauth.mapper.SysUserOauthMapper;
@@ -72,7 +74,7 @@ public class OAuthLoginService {
             case "wechat" -> weChatOAuthClient.buildAuthorizeUrl(callback, state);
             case "alipay" -> alipayOAuthClient.buildAuthorizeUrl(callback, state);
             case "github" -> gitHubOAuthClient.buildAuthorizeUrl(callback, state);
-            default -> throw new IllegalArgumentException("不支持的登录方式");
+            default -> throw ApiExceptions.badRequest("不支持的登录方式");
         };
         return Map.of("authorizeUrl", url, "state", state);
     }
@@ -91,16 +93,16 @@ public class OAuthLoginService {
             frontendRedirect = saved;
         }
         if (!normalize(provider).equals(normalize(expectedProvider))) {
-            throw new IllegalArgumentException("OAuth state 与渠道不匹配");
+            throw ApiExceptions.badRequest("OAuth state 与渠道不匹配");
         }
         OAuthProfile profile = switch (normalize(provider)) {
             case "wechat" -> weChatOAuthClient.exchangeCode(code);
             case "alipay" -> alipayOAuthClient.exchangeCode(code);
             case "github" -> gitHubOAuthClient.exchangeCode(code);
-            default -> throw new IllegalArgumentException("不支持的登录方式");
+            default -> throw ApiExceptions.badRequest("不支持的登录方式");
         };
         if (profile.openId() == null || profile.openId().isBlank()) {
-            throw new IllegalStateException("未能获取第三方用户标识");
+            throw ApiExceptions.conflict("未能获取第三方用户标识");
         }
         SysUser user = resolveOrCreateUser(normalize(provider), profile);
         var principal = toPrincipal(user);
@@ -129,10 +131,10 @@ public class OAuthLoginService {
         if (bind != null) {
             var user = userMapper.selectOneById(bind.getUserId());
             if (user == null) {
-                throw new IllegalStateException("绑定用户不存在");
+                throw ApiExceptions.conflict("绑定用户不存在");
             }
             if ("PENDING".equalsIgnoreCase(user.getStatus())) {
-                throw new IllegalStateException("账号待审核");
+                throw ApiExceptions.conflict("账号待审核");
             }
             return user;
         }

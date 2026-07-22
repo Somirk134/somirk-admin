@@ -1,5 +1,7 @@
 package com.somirk.platform.core.auth.oauth;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.somirk.platform.core.configgroup.runtime.ConfigJsonReader;
@@ -55,7 +57,7 @@ public class GitHubOAuthClient {
             JsonNode tokenJson = objectMapper.readTree(tokenRes.body());
             String accessToken = tokenJson.path("access_token").asString("");
             if (accessToken.isBlank()) {
-                throw new IllegalStateException("GitHub 授权失败");
+                throw ApiExceptions.conflict("GitHub 授权失败");
             }
             var userReq = HttpRequest.newBuilder(URI.create("https://api.github.com/user"))
                     .header("Authorization", "Bearer " + accessToken)
@@ -68,10 +70,10 @@ public class GitHubOAuthClient {
                     null,
                     user.path("login").asString(null),
                     user.path("avatar_url").asString(null));
-        } catch (IllegalStateException e) {
+        } catch (com.somirk.platform.shared.api.BusinessException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalStateException("GitHub 授权失败", e);
+            throw ApiExceptions.conflict("GitHub 授权失败: " + e.getMessage(), e);
         }
     }
 
@@ -81,10 +83,10 @@ public class GitHubOAuthClient {
     }
 
     private JsonNode requireEnabled() {
-        if (!enabled()) throw new IllegalStateException("GitHub 登录未启用");
+        if (!enabled()) throw ApiExceptions.conflict("GitHub 登录未启用");
         var c = providerConfig();
         if (text(c, "clientId").isBlank() || text(c, "clientSecret").isBlank()) {
-            throw new IllegalStateException("请先配置 GitHub Client ID / Secret");
+            throw ApiExceptions.conflict("请先配置 GitHub Client ID / Secret");
         }
         return c;
     }

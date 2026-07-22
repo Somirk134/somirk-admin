@@ -1,5 +1,7 @@
 package com.somirk.platform.core.file.storage;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.configgroup.runtime.ConfigJsonReader;
 import com.somirk.platform.core.file.config.FileStorageProperties;
@@ -36,7 +38,7 @@ public class ObjectStorageFactory {
     public ObjectStorage fromId(UUID id) {
         var row = fileConfigMapper.selectOneById(id);
         if (row == null) {
-            throw new IllegalArgumentException("文件存储配置不存在");
+            throw ApiExceptions.notFound("文件存储配置不存在");
         }
         return from(row);
     }

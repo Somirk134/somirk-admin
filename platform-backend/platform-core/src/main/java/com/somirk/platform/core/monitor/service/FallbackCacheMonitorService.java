@@ -1,5 +1,7 @@
 package com.somirk.platform.core.monitor.service;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.somirk.platform.core.monitor.model.CacheStatsView;
 import com.somirk.platform.core.monitor.model.CacheValueDetailView;
 
@@ -49,7 +51,7 @@ public class FallbackCacheMonitorService implements CacheMonitorService {
     public CacheValueDetailView value(String key) {
         var detail = values.get(key);
         if (detail == null) {
-            throw new IllegalArgumentException("缓存键不存在");
+            throw ApiExceptions.notFound("缓存键不存在");
         }
         return detail;
     }

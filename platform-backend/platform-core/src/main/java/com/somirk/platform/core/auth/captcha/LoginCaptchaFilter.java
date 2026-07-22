@@ -1,5 +1,8 @@
 package com.somirk.platform.core.auth.captcha;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+import com.somirk.platform.shared.api.BusinessException;
+
 import com.somirk.platform.core.auth.lock.LoginLockService;
 import com.somirk.platform.core.auth.support.AuthConfigSupport;
 import com.somirk.platform.core.identity.security.PlatformLoginFailureHandler;
@@ -19,14 +22,17 @@ public class LoginCaptchaFilter extends OncePerRequestFilter {
     private final AuthConfigSupport authConfigSupport;
     private final CaptchaService captchaService;
     private final LoginLockService loginLockService;
+    private final PlatformLoginFailureHandler loginFailureHandler;
 
     public LoginCaptchaFilter(
             AuthConfigSupport authConfigSupport,
             CaptchaService captchaService,
-            LoginLockService loginLockService) {
+            LoginLockService loginLockService,
+            PlatformLoginFailureHandler loginFailureHandler) {
         this.authConfigSupport = authConfigSupport;
         this.captchaService = captchaService;
         this.loginLockService = loginLockService;
+        this.loginFailureHandler = loginFailureHandler;
     }
 
     @Override
@@ -46,11 +52,10 @@ public class LoginCaptchaFilter extends OncePerRequestFilter {
             }
             loginLockService.assertNotLocked(request.getParameter("username"));
             filterChain.doFilter(request, response);
-        } catch (IllegalArgumentException | IllegalStateException exception) {
+        } catch (BusinessException exception) {
             var message = exception.getMessage();
-            PlatformLoginFailureHandler.writeJson(
+            loginFailureHandler.writeJson(
                     response,
-                    HttpServletResponse.SC_UNAUTHORIZED,
                     message == null || message.isBlank() ? "登录请求无效" : message);
         }
     }

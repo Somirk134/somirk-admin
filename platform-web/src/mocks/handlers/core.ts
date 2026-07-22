@@ -213,6 +213,13 @@ export function handleSession(method: string, path: string, body?: unknown, url 
       disableDevtool: !!security.disableDevtool
     }
   }
+  if (path === '/api/v1/site/crypto-public-key' && method === 'GET') {
+    return { enabled: false, scope: 'global', publicKey: '' }
+  }
+  if (path === '/api/v1/session/crypto-material' && method === 'GET') {
+    requireAuth()
+    return { privateKey: '', aesKey: '' }
+  }
   if (path === '/api/v1/session' && method === 'GET') {
     requireAuth()
     const db = getDb()

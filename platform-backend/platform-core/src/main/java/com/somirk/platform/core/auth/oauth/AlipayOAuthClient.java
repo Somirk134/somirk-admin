@@ -1,5 +1,7 @@
 package com.somirk.platform.core.auth.oauth;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.alipay.api.DefaultAlipayClient;
 import com.alipay.api.request.AlipaySystemOauthTokenRequest;
 import com.alipay.api.request.AlipayUserInfoShareRequest;
@@ -47,7 +49,7 @@ public class AlipayOAuthClient {
             tokenReq.setCode(code);
             var tokenRes = client.execute(tokenReq);
             if (tokenRes == null || !tokenRes.isSuccess()) {
-                throw new IllegalStateException("支付宝授权失败：" + (tokenRes == null ? "" : tokenRes.getSubMsg()));
+                throw ApiExceptions.conflict("支付宝授权失败：" + (tokenRes == null ? "" : tokenRes.getSubMsg()));
             }
             String userId = tokenRes.getUserId();
             String nick = null;
@@ -62,10 +64,10 @@ public class AlipayOAuthClient {
             } catch (Exception ignored) {
             }
             return new OAuthProfile(userId, null, nick, avatar);
-        } catch (IllegalStateException e) {
+        } catch (com.somirk.platform.shared.api.BusinessException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalStateException("支付宝授权失败", e);
+            throw ApiExceptions.conflict("支付宝授权失败: " + e.getMessage(), e);
         }
     }
 
@@ -75,10 +77,10 @@ public class AlipayOAuthClient {
     }
 
     private JsonNode requireEnabled() {
-        if (!enabled()) throw new IllegalStateException("支付宝登录未启用");
+        if (!enabled()) throw ApiExceptions.conflict("支付宝登录未启用");
         var c = providerConfig();
         if (text(c, "appId").isBlank() || text(c, "privateKey").isBlank() || text(c, "publicKey").isBlank()) {
-            throw new IllegalStateException("请先配置支付宝 AppId / 密钥");
+            throw ApiExceptions.conflict("请先配置支付宝 AppId / 密钥");
         }
         return c;
     }

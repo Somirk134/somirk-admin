@@ -1,5 +1,7 @@
 package com.somirk.platform.core.file.storage;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.somirk.platform.core.file.entity.SysFileConfig;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -49,7 +51,7 @@ public class S3CompatibleObjectStorage implements ObjectStorage {
             String url = domain.isBlank() ? "/uploads/" + objectKey : domain + "/" + objectKey;
             return new StoredObject(objectKey, url, size, contentType);
         } catch (Exception e) {
-            throw new IllegalStateException("对象存储上传失败：" + e.getMessage(), e);
+            throw ApiExceptions.conflict("对象存储上传失败：" + e.getMessage(), e);
         }
     }
 
@@ -66,7 +68,7 @@ public class S3CompatibleObjectStorage implements ObjectStorage {
         try {
             ensureBucket();
         } catch (Exception e) {
-            throw new IllegalStateException("对象存储连接失败：" + e.getMessage(), e);
+            throw ApiExceptions.conflict("对象存储连接失败：" + e.getMessage(), e);
         }
     }
 

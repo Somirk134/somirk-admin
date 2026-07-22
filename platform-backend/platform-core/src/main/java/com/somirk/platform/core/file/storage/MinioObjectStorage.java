@@ -1,5 +1,7 @@
 package com.somirk.platform.core.file.storage;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.somirk.platform.core.file.entity.SysFileConfig;
 import io.minio.BucketExistsArgs;
 import io.minio.MakeBucketArgs;
@@ -38,7 +40,7 @@ public class MinioObjectStorage implements ObjectStorage {
                     : domain + "/" + objectKey;
             return new StoredObject(objectKey, url, size, contentType);
         } catch (Exception e) {
-            throw new IllegalStateException("MinIO 上传失败：" + e.getMessage(), e);
+            throw ApiExceptions.conflict("MinIO 上传失败：" + e.getMessage(), e);
         }
     }
 
@@ -55,7 +57,7 @@ public class MinioObjectStorage implements ObjectStorage {
         try {
             ensureBucket();
         } catch (Exception e) {
-            throw new IllegalStateException("MinIO 连接失败：" + e.getMessage(), e);
+            throw ApiExceptions.conflict("MinIO 连接失败：" + e.getMessage(), e);
         }
     }
 

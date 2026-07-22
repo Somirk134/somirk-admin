@@ -6,8 +6,6 @@ import com.somirk.platform.core.security.crypto.ApiCryptoService;
 import com.somirk.platform.core.session.model.CsrfTokenView;
 import com.somirk.platform.core.session.model.SessionUserView;
 import com.somirk.platform.core.session.model.SessionView;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -34,12 +32,12 @@ public class SessionController {
     }
 
     @GetMapping
-    ApiResponse<SessionView> current(Authentication authentication, HttpServletRequest request) {
+    SessionView current(Authentication authentication, HttpServletRequest request) {
         var userId = SessionSupport.requireUserId(request, authentication);
         var profile = identityService.requireUserProfile(userId);
         var permissions = permissionService.resolveCodes(userId).stream().sorted().toList();
         var grants = permissionService.resolveGrants(userId);
-        return ApiResponse.ok(new SessionView(
+        return new SessionView(
                 true,
                 new SessionUserView(
                         profile.id().toString(),
@@ -49,21 +47,21 @@ public class SessionController {
                         profile.phone() == null ? "" : profile.phone(),
                         profile.avatar() == null ? "" : profile.avatar()),
                 permissions,
-                grants), TraceId.current());
+                grants);
     }
 
     @GetMapping("/csrf")
-    ApiResponse<CsrfTokenView> csrf(CsrfToken token) {
-        return ApiResponse.ok(new CsrfTokenView(token.getHeaderName(), token.getToken()), TraceId.current());
+    CsrfTokenView csrf(CsrfToken token) {
+        return new CsrfTokenView(token.getHeaderName(), token.getToken());
     }
 
     /** 登录后拉取解密私钥，该接口不参与响应加密 */
     @GetMapping("/crypto-material")
-    ApiResponse<Map<String, String>> cryptoMaterial() {
+    Map<String, String> cryptoMaterial() {
         String privateKey = apiCryptoService.encryptEnabled() ? apiCryptoService.privateKeyBase64() : "";
         String aesKey = apiCryptoService.encryptEnabled() ? apiCryptoService.aesKeyBase64() : "";
-        return ApiResponse.ok(Map.of(
+        return Map.of(
                 "privateKey", privateKey == null ? "" : privateKey,
-                "aesKey", aesKey == null ? "" : aesKey), TraceId.current());
+                "aesKey", aesKey == null ? "" : aesKey);
     }
 }

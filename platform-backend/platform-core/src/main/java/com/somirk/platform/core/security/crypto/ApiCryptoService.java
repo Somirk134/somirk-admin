@@ -1,5 +1,7 @@
 package com.somirk.platform.core.security.crypto;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.somirk.platform.core.configgroup.runtime.ConfigJsonReader;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -80,7 +82,7 @@ public class ApiCryptoService {
             String key = Base64.getEncoder().encodeToString(rsaEncrypt(aesKey, loadPublicKey(publicKeyBase64())));
             return Map.of("key", key, "data", data);
         } catch (Exception e) {
-            throw new IllegalStateException("响应加密失败：" + e.getMessage(), e);
+            throw ApiExceptions.internal("响应加密失败：" + e.getMessage(), e);
         }
     }
 
@@ -89,7 +91,7 @@ public class ApiCryptoService {
             byte[] aesKey = rsaDecrypt(Base64.getDecoder().decode(encryptedKey), loadPrivateKey(privateKeyBase64()));
             return decryptAesBase64(aesKey, encryptedData);
         } catch (Exception e) {
-            throw new IllegalStateException("请求解密失败：" + e.getMessage(), e);
+            throw ApiExceptions.badRequest("请求解密失败：" + e.getMessage(), e);
         }
     }
 
@@ -101,7 +103,7 @@ public class ApiCryptoService {
         try {
             return rsaDecrypt(Base64.getDecoder().decode(rsaCipherBase64.trim()), loadPrivateKey(privateKeyBase64()));
         } catch (Exception e) {
-            throw new IllegalStateException("会话密钥解密失败：" + e.getMessage(), e);
+            throw ApiExceptions.badRequest("会话密钥解密失败：" + e.getMessage(), e);
         }
     }
 
@@ -111,7 +113,7 @@ public class ApiCryptoService {
             byte[] cipherBytes = aesGcmEncrypt(aesKey, iv, plain);
             return Base64.getEncoder().encodeToString(concat(iv, cipherBytes));
         } catch (Exception e) {
-            throw new IllegalStateException("AES 加密失败：" + e.getMessage(), e);
+            throw ApiExceptions.internal("AES 加密失败：" + e.getMessage(), e);
         }
     }
 
@@ -125,7 +127,7 @@ public class ApiCryptoService {
             byte[] plain = aesGcmDecrypt(aesKey, iv, cipher);
             return new String(plain, java.nio.charset.StandardCharsets.UTF_8);
         } catch (Exception e) {
-            throw new IllegalStateException("AES 解密失败：" + e.getMessage(), e);
+            throw ApiExceptions.badRequest("AES 解密失败：" + e.getMessage(), e);
         }
     }
 

@@ -1,5 +1,7 @@
 package com.somirk.platform.core.integration.payment;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
@@ -23,7 +25,7 @@ final class QrCodeSupport {
             String base64 = Base64.getEncoder().encodeToString(output.toByteArray());
             return "data:image/png;base64," + base64;
         } catch (Exception e) {
-            throw new IllegalStateException("二维码生成失败：" + e.getMessage());
+            throw ApiExceptions.conflict("二维码生成失败：" + e.getMessage(), e);
         }
     }
 }

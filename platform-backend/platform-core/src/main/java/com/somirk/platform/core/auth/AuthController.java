@@ -5,8 +5,6 @@ import com.somirk.platform.core.auth.captcha.CaptchaView;
 import com.somirk.platform.core.auth.captcha.SliderCaptchaCheckRequest;
 import com.somirk.platform.core.auth.captcha.SmsCaptchaRequest;
 import com.somirk.platform.core.auth.model.RegisterRequest;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,47 +27,47 @@ public class AuthController {
     }
 
     @GetMapping("/register/config")
-    ApiResponse<Map<String, Object>> registerConfig() {
+    Map<String, Object> registerConfig() {
         var config = authService.registerConfig();
-        return ApiResponse.ok(Map.of(
+        return Map.of(
                 "enabled", config.enabled(),
                 "needAudit", config.needAudit(),
                 "defaultRole", config.defaultRole()
-        ), TraceId.current());
+        );
     }
 
     @GetMapping("/captcha")
-    ApiResponse<CaptchaView> captcha(
+    CaptchaView captcha(
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String phone) {
-        return ApiResponse.ok(captchaService.createByType(type, phone), TraceId.current());
+        return captchaService.createByType(type, phone);
     }
 
     @PostMapping("/captcha/sms")
-    ApiResponse<CaptchaView> smsCaptcha(@Valid @RequestBody SmsCaptchaRequest request) {
-        return ApiResponse.ok(captchaService.createSms(request.phone()), TraceId.current());
+    CaptchaView smsCaptcha(@Valid @RequestBody SmsCaptchaRequest request) {
+        return captchaService.createSms(request.phone());
     }
 
     @PostMapping("/captcha/slider/check")
-    ApiResponse<String> checkSliderCaptcha(@Valid @RequestBody SliderCaptchaCheckRequest request) {
+    String checkSliderCaptcha(@Valid @RequestBody SliderCaptchaCheckRequest request) {
         captchaService.checkSliderOrThrow(request.captchaId(), request.x());
-        return ApiResponse.ok("ok", TraceId.current());
+        return "ok";
     }
 
     @GetMapping("/login/config")
-    ApiResponse<Map<String, Object>> loginConfig() {
+    Map<String, Object> loginConfig() {
         var config = authService.loginConfig();
-        return ApiResponse.ok(Map.of(
+        return Map.of(
                 "captchaEnabled", config.captchaEnabled(),
                 "captchaType", config.captchaType(),
                 "maxRetryCount", config.maxRetryCount(),
                 "lockTime", config.lockTime(),
                 "rememberMe", config.rememberMe()
-        ), TraceId.current());
+        );
     }
 
     @PostMapping("/register")
-    ApiResponse<String> register(@Valid @RequestBody RegisterRequest request) {
-        return ApiResponse.ok(authService.register(request), TraceId.current());
+    String register(@Valid @RequestBody RegisterRequest request) {
+        return authService.register(request);
     }
 }

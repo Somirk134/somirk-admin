@@ -1,5 +1,7 @@
 package com.somirk.platform.core.site;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.somirk.platform.core.configgroup.mapper.SysConfigGroupMapper;
@@ -48,7 +50,7 @@ public class SiteBrandingService {
         try {
             return objectMapper.readTree("{}");
         } catch (Exception e) {
-            throw new IllegalStateException(e);
+            throw ApiExceptions.conflict("JSON 节点初始化失败");
         }
     }
 

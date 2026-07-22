@@ -2,8 +2,6 @@ package com.somirk.platform.core.dashboard;
 
 import com.somirk.platform.core.dashboard.model.DashboardOverviewView;
 import com.somirk.platform.core.dashboard.model.DashboardStatsView;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,13 +18,13 @@ public class DashboardController {
 
     @GetMapping("/stats")
     @PreAuthorize("isAuthenticated()")
-    ApiResponse<DashboardStatsView> stats() {
-        return ApiResponse.ok(dashboardService.stats(), TraceId.current());
+    DashboardStatsView stats() {
+        return dashboardService.stats();
     }
 
     @GetMapping("/overview")
     @PreAuthorize("isAuthenticated()")
-    ApiResponse<DashboardOverviewView> overview() {
-        return ApiResponse.ok(dashboardService.overview(), TraceId.current());
+    DashboardOverviewView overview() {
+        return dashboardService.overview();
     }
 }

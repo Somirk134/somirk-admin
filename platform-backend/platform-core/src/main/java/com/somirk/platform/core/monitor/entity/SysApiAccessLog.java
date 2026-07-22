@@ -16,7 +16,7 @@ public class SysApiAccessLog {
     private int success;
     private int costTime;
     private String ip;
-    private Long userId;
+    private String userId;
     private Instant startTime;
     private Instant endTime;
 
@@ -34,8 +34,8 @@ public class SysApiAccessLog {
     public void setCostTime(int costTime) { this.costTime = costTime; }
     public String getIp() { return ip; }
     public void setIp(String ip) { this.ip = ip; }
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
     public Instant getStartTime() { return startTime; }
     public void setStartTime(Instant startTime) { this.startTime = startTime; }
     public Instant getEndTime() { return endTime; }

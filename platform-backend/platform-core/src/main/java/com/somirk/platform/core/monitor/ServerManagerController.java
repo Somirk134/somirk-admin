@@ -1,12 +1,11 @@
 package com.somirk.platform.core.monitor;
 
-import com.somirk.platform.core.monitor.model.MonitorPageResult;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.monitor.model.ServerManagerSaveRequest;
 import com.somirk.platform.core.monitor.model.ServerManagerView;
 import com.somirk.platform.core.monitor.model.ServerTestConnectionRequest;
 import com.somirk.platform.core.monitor.service.ServerManagerService;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,55 +30,55 @@ public class ServerManagerController {
 
     @GetMapping("/page")
     @PreAuthorize("@permission.check('monitor:server-manager:list')")
-    ApiResponse<MonitorPageResult<ServerManagerView>> page(
+    PageResult<ServerManagerView> page(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "100") int pageSize,
             @RequestParam(required = false) String name,
             @RequestParam(required = false) Integer status) {
-        return ApiResponse.ok(serverManagerService.page(page, pageSize, name, status), TraceId.current());
+        return serverManagerService.page(page, pageSize, name, status);
     }
 
     @GetMapping("/all")
     @PreAuthorize("@permission.check('monitor:server-manager:list')")
-    ApiResponse<List<ServerManagerView>> all() {
-        return ApiResponse.ok(serverManagerService.listEnabled(), TraceId.current());
+    List<ServerManagerView> all() {
+        return serverManagerService.listEnabled();
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("@permission.check('monitor:server-manager:list')")
-    ApiResponse<ServerManagerView> get(@PathVariable String id) {
-        return ApiResponse.ok(serverManagerService.get(id), TraceId.current());
+    ServerManagerView get(@PathVariable String id) {
+        return serverManagerService.get(id);
     }
 
     @PostMapping
     @PreAuthorize("@permission.check('monitor:server-manager:add')")
-    ApiResponse<String> create(@RequestBody ServerManagerSaveRequest body) {
-        return ApiResponse.ok(serverManagerService.create(body), TraceId.current());
+    String create(@Valid @RequestBody ServerManagerSaveRequest body) {
+        return serverManagerService.create(body);
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("@permission.check('monitor:server-manager:edit')")
-    ApiResponse<Void> update(@PathVariable String id, @RequestBody ServerManagerSaveRequest body) {
+    void update(@PathVariable String id, @Valid @RequestBody ServerManagerSaveRequest body) {
         serverManagerService.update(id, body);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("@permission.check('monitor:server-manager:delete')")
-    ApiResponse<Void> delete(@PathVariable String id) {
+    void delete(@PathVariable String id) {
         serverManagerService.delete(id);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PostMapping("/test/{id}")
     @PreAuthorize("@permission.check('monitor:server-manager:test')")
-    ApiResponse<Boolean> testById(@PathVariable String id) {
-        return ApiResponse.ok(serverManagerService.testById(id), TraceId.current());
+    Boolean testById(@PathVariable String id) {
+        return serverManagerService.testById(id);
     }
 
     @PostMapping("/test")
     @PreAuthorize("@permission.check('monitor:server-manager:test')")
-    ApiResponse<Boolean> testByParams(@RequestBody ServerTestConnectionRequest body) {
-        return ApiResponse.ok(serverManagerService.testByParams(body), TraceId.current());
+    Boolean testByParams(@RequestBody ServerTestConnectionRequest body) {
+        return serverManagerService.testByParams(body);
     }
 }

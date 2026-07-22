@@ -1,7 +1,7 @@
 package com.somirk.platform.core.monitor.filter;
 
 import com.somirk.platform.core.identity.model.PlatformUserDetails;
-import com.somirk.platform.core.monitor.service.ApiAccessMonitorService;
+import com.somirk.platform.core.monitor.support.ApiAccessRecordAsyncService;
 import com.somirk.platform.core.system.support.ClientIpSupport;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -16,10 +16,10 @@ import java.time.Instant;
 
 @Component
 public class ApiAccessRecordFilter extends OncePerRequestFilter {
-    private final ApiAccessMonitorService apiAccessMonitorService;
+    private final ApiAccessRecordAsyncService apiAccessRecordAsyncService;
 
-    public ApiAccessRecordFilter(ApiAccessMonitorService apiAccessMonitorService) {
-        this.apiAccessMonitorService = apiAccessMonitorService;
+    public ApiAccessRecordFilter(ApiAccessRecordAsyncService apiAccessRecordAsyncService) {
+        this.apiAccessRecordAsyncService = apiAccessRecordAsyncService;
     }
 
     @Override
@@ -52,7 +52,7 @@ public class ApiAccessRecordFilter extends OncePerRequestFilter {
                 var ended = Instant.now();
                 var statusCode = response.getStatus();
                 var success = statusCode >= 200 && statusCode < 400 ? 1 : 0;
-                apiAccessMonitorService.record(
+                apiAccessRecordAsyncService.recordAsync(
                         request.getRequestURI(),
                         request.getMethod(),
                         statusCode,
@@ -68,10 +68,10 @@ public class ApiAccessRecordFilter extends OncePerRequestFilter {
         }
     }
 
-    private Long resolveUserId() {
+    private String resolveUserId() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof PlatformUserDetails principal) {
-            return Math.abs((long) principal.getUsername().hashCode());
+            return principal.getUserId().toString();
         }
         return null;
     }

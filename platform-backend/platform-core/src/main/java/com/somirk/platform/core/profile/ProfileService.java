@@ -1,5 +1,7 @@
 package com.somirk.platform.core.profile;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.somirk.platform.core.identity.entity.SysUser;
 import com.somirk.platform.core.identity.mapper.SysUserMapper;
 import com.somirk.platform.core.profile.model.PasswordChangeRequest;
@@ -49,14 +51,14 @@ public class ProfileService {
     @Transactional
     public void changePassword(UUID userId, PasswordChangeRequest request) {
         if (request.oldPassword() == null || request.oldPassword().isBlank()) {
-            throw new IllegalArgumentException("请输入当前密码");
+            throw ApiExceptions.badRequest("请输入当前密码");
         }
         if (request.newPassword() == null || request.newPassword().length() < 6) {
-            throw new IllegalArgumentException("新密码至少 6 位");
+            throw ApiExceptions.badRequest("新密码至少 6 位");
         }
         var user = requireUser(userId);
         if (!passwordEncoder.matches(request.oldPassword(), user.getPasswordHash())) {
-            throw new IllegalArgumentException("当前密码不正确");
+            throw ApiExceptions.badRequest("当前密码不正确");
         }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         user.setUpdatedAt(Instant.now());
@@ -66,7 +68,7 @@ public class ProfileService {
     private SysUser requireUser(UUID userId) {
         var user = userMapper.selectOneById(userId);
         if (user == null || !"ACTIVE".equals(user.getStatus())) {
-            throw new IllegalStateException("用户不存在或已停用");
+            throw ApiExceptions.conflict("用户不存在或已停用");
         }
         return user;
     }

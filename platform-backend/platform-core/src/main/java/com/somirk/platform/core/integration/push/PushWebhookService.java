@@ -1,5 +1,7 @@
 package com.somirk.platform.core.integration.push;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.somirk.platform.core.configgroup.runtime.ConfigJsonReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,7 +42,7 @@ public class PushWebhookService {
         JsonNode channelConfig = requireChannelConfig(normalized);
         String webhookUrl = text(channelConfig, "tokenId");
         if (webhookUrl.isBlank()) {
-            throw new IllegalStateException(pushChannelName(normalized) + " Webhook 地址未配置");
+            throw ApiExceptions.conflict(pushChannelName(normalized) + " Webhook 地址未配置");
         }
 
         String body = buildBody(normalized, title, content);
@@ -51,11 +53,11 @@ public class PushWebhookService {
     private JsonNode requireChannelConfig(String channel) {
         JsonNode config = configReader.read("push");
         if (config == null) {
-            throw new IllegalStateException("请先配置并保存推送参数");
+            throw ApiExceptions.conflict("请先配置并保存推送参数");
         }
         JsonNode channelConfig = config.path(channel);
         if (channelConfig.isMissingNode() || channelConfig.isNull()) {
-            throw new IllegalStateException("未找到 " + pushChannelName(channel) + " 推送配置");
+            throw ApiExceptions.conflict("未找到 " + pushChannelName(channel) + " 推送配置");
         }
         return channelConfig;
     }
@@ -73,10 +75,10 @@ public class PushWebhookService {
                 case "wechat_work" -> objectMapper.writeValueAsString(Map.of(
                         "msgtype", "text",
                         "text", Map.of("content", message)));
-                default -> throw new IllegalArgumentException("不支持的推送渠道：" + channel);
+                default -> throw ApiExceptions.badRequest("不支持的推送渠道：" + channel);
             };
         } catch (Exception e) {
-            throw new IllegalStateException("推送消息构建失败：" + e.getMessage());
+            throw ApiExceptions.conflict("推送消息构建失败：" + e.getMessage(), e);
         }
     }
 
@@ -102,18 +104,18 @@ public class PushWebhookService {
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException(channelName + " 推送失败，HTTP " + response.statusCode()
+                throw ApiExceptions.conflict(channelName + " 推送失败，HTTP " + response.statusCode()
                         + "：" + response.body());
             }
             if (!isWebhookSuccess(response.body())) {
-                throw new IllegalStateException(channelName + " 推送失败：" + response.body());
+                throw ApiExceptions.conflict(channelName + " 推送失败：" + response.body());
             }
             log.info("{} 推送成功", channelName);
-        } catch (IllegalStateException e) {
+        } catch (com.somirk.platform.shared.api.BusinessException e) {
             throw e;
         } catch (Exception e) {
             log.warn("{} 推送异常: {}", channelName, e.getMessage());
-            throw new IllegalStateException(channelName + " 推送失败：" + e.getMessage());
+            throw ApiExceptions.conflict(channelName + " 推送失败：" + e.getMessage(), e);
         }
     }
 
@@ -155,7 +157,7 @@ public class PushWebhookService {
             byte[] signData = mac.doFinal(stringToSign.getBytes(StandardCharsets.UTF_8));
             return Base64.getEncoder().encodeToString(signData);
         } catch (Exception e) {
-            throw new IllegalStateException("钉钉签名计算失败：" + e.getMessage());
+            throw ApiExceptions.conflict("钉钉签名计算失败：" + e.getMessage(), e);
         }
     }
 

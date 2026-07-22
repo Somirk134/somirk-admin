@@ -3,8 +3,6 @@ package com.somirk.platform.core.monitor;
 import com.somirk.platform.core.monitor.model.CacheStatsView;
 import com.somirk.platform.core.monitor.model.CacheValueDetailView;
 import com.somirk.platform.core.monitor.service.CacheMonitorService;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,26 +23,26 @@ public class CacheMonitorController {
 
     @GetMapping("/stats")
     @PreAuthorize("@permission.check('monitor:cache:view')")
-    ApiResponse<CacheStatsView> stats() {
-        return ApiResponse.ok(cacheMonitorService.stats(), TraceId.current());
+    CacheStatsView stats() {
+        return cacheMonitorService.stats();
     }
 
     @GetMapping("/keys")
     @PreAuthorize("@permission.check('monitor:cache:view')")
-    ApiResponse<List<String>> keys(@RequestParam(required = false) String pattern) {
-        return ApiResponse.ok(cacheMonitorService.keys(pattern), TraceId.current());
+    List<String> keys(@RequestParam(required = false) String pattern) {
+        return cacheMonitorService.keys(pattern);
     }
 
     @GetMapping("/value")
     @PreAuthorize("@permission.check('monitor:cache:view')")
-    ApiResponse<CacheValueDetailView> value(@RequestParam String key) {
-        return ApiResponse.ok(cacheMonitorService.value(key), TraceId.current());
+    CacheValueDetailView value(@RequestParam String key) {
+        return cacheMonitorService.value(key);
     }
 
     @DeleteMapping
     @PreAuthorize("@permission.check('monitor:cache:view')")
-    ApiResponse<Void> delete(@RequestParam String key) {
+    void delete(@RequestParam String key) {
         cacheMonitorService.delete(key);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 }

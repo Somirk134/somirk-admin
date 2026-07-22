@@ -3,12 +3,11 @@ package com.somirk.platform.core.monitor;
 import com.somirk.platform.core.monitor.model.JobLogStatisticsView;
 import com.somirk.platform.core.monitor.model.JobSaveRequest;
 import com.somirk.platform.core.monitor.model.JobStatusRequest;
-import com.somirk.platform.core.monitor.model.MonitorPageResult;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.monitor.model.SysJobLogView;
 import com.somirk.platform.core.monitor.model.SysJobView;
 import com.somirk.platform.core.monitor.service.JobMonitorService;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,64 +30,64 @@ public class JobMonitorController {
 
     @GetMapping("/page")
     @PreAuthorize("@permission.check('monitor:job:list')")
-    ApiResponse<MonitorPageResult<SysJobView>> page(
+    PageResult<SysJobView> page(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize,
             @RequestParam(required = false) String jobName,
             @RequestParam(required = false) String jobGroup,
             @RequestParam(required = false) Integer status) {
-        return ApiResponse.ok(jobMonitorService.pageJobs(page, pageSize, jobName, jobGroup, status), TraceId.current());
+        return jobMonitorService.pageJobs(page, pageSize, jobName, jobGroup, status);
     }
 
     @PostMapping
     @PreAuthorize("@permission.check('monitor:job:add')")
-    ApiResponse<Void> create(@RequestBody JobSaveRequest body) {
+    void create(@Valid @RequestBody JobSaveRequest body) {
         jobMonitorService.createJob(body);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("@permission.check('monitor:job:edit')")
-    ApiResponse<Void> update(@PathVariable String id, @RequestBody JobSaveRequest body) {
+    void update(@PathVariable String id, @Valid @RequestBody JobSaveRequest body) {
         jobMonitorService.updateJob(id, body);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("@permission.check('monitor:job:delete')")
-    ApiResponse<Void> delete(@PathVariable String id) {
+    void delete(@PathVariable String id) {
         jobMonitorService.deleteJob(id);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PutMapping("/{id}/status")
     @PreAuthorize("@permission.check('monitor:job:edit')")
-    ApiResponse<Void> changeStatus(@PathVariable String id, @RequestBody JobStatusRequest body) {
+    void changeStatus(@PathVariable String id, @RequestBody JobStatusRequest body) {
         jobMonitorService.changeStatus(id, body == null ? null : body.status());
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PostMapping("/{id}/run")
     @PreAuthorize("@permission.check('monitor:job:run')")
-    ApiResponse<Void> run(@PathVariable String id) {
+    void run(@PathVariable String id) {
         jobMonitorService.runJob(id);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @GetMapping("/logs/page")
     @PreAuthorize("@permission.check('monitor:job:list')")
-    ApiResponse<MonitorPageResult<SysJobLogView>> logPage(
+    PageResult<SysJobLogView> logPage(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize,
             @RequestParam(required = false) String jobName,
             @RequestParam(required = false) String jobGroup,
             @RequestParam(required = false) Integer status) {
-        return ApiResponse.ok(jobMonitorService.pageJobLogs(page, pageSize, jobName, jobGroup, status), TraceId.current());
+        return jobMonitorService.pageJobLogs(page, pageSize, jobName, jobGroup, status);
     }
 
     @GetMapping("/logs/statistics")
     @PreAuthorize("@permission.check('monitor:job:list')")
-    ApiResponse<JobLogStatisticsView> logStatistics() {
-        return ApiResponse.ok(jobMonitorService.jobLogStatistics(), TraceId.current());
+    JobLogStatisticsView logStatistics() {
+        return jobMonitorService.jobLogStatistics();
     }
 }

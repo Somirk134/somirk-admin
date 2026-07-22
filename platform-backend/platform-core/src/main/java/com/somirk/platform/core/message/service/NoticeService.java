@@ -1,5 +1,7 @@
 package com.somirk.platform.core.message.service;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.identity.entity.SysUser;
@@ -14,7 +16,7 @@ import com.somirk.platform.core.message.model.NoticeChannelOptionView;
 import com.somirk.platform.core.message.model.NoticeInboxView;
 import com.somirk.platform.core.message.model.NoticeSaveRequest;
 import com.somirk.platform.core.message.model.NoticeSendLogView;
-import com.somirk.platform.core.message.model.PageRecordsView;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.message.model.SysNoticeView;
 import com.somirk.platform.core.configgroup.runtime.ConfigJsonReader;
 import com.somirk.platform.core.integration.email.EmailDispatchService;
@@ -62,7 +64,7 @@ public class NoticeService {
         this.pushService = pushService;
     }
 
-    public PageRecordsView<SysNoticeView> page(int page, int pageSize, String title, Integer noticeType, Integer status) {
+    public PageResult<SysNoticeView> page(int page, int pageSize, String title, Integer noticeType, Integer status) {
         var query = QueryWrapper.create().orderBy("created_at", false);
         if (title != null && !title.isBlank()) {
             query.and("title LIKE ?", "%" + title.trim() + "%");
@@ -75,7 +77,7 @@ public class NoticeService {
         }
         Page<SysNotice> result = noticeMapper.paginate(Page.of(page, pageSize), query);
         var records = result.getRecords().stream().map(this::toView).toList();
-        return new PageRecordsView<>(records, result.getTotalRow());
+        return PageResult.of(records, result.getTotalRow());
     }
 
     public SysNoticeView detail(UUID id) {
@@ -120,7 +122,7 @@ public class NoticeService {
     public void resend(UUID id) {
         var row = requireNotice(id);
         if (row.getStatus() != 1) {
-            throw new IllegalArgumentException("仅已发布通知可再次推送");
+            throw ApiExceptions.conflict("仅已发布通知可再次推送");
         }
         createSendLogs(row, channelSupport.readJsonArray(row.getChannels()));
     }
@@ -129,7 +131,7 @@ public class NoticeService {
         return channelSupport.channelOptions();
     }
 
-    public PageRecordsView<NoticeInboxView> myInbox(UUID userId, int page, int pageSize) {
+    public PageResult<NoticeInboxView> myInbox(UUID userId, int page, int pageSize) {
         var query = QueryWrapper.create()
                 .where("user_id = ?", userId)
                 .orderBy("created_at", false);
@@ -137,7 +139,7 @@ public class NoticeService {
         var records = result.getRecords().stream()
                 .map(row -> toInboxView(row, requireNotice(row.getNoticeId())))
                 .toList();
-        return new PageRecordsView<>(records, result.getTotalRow());
+        return PageResult.of(records, result.getTotalRow());
     }
 
     @Transactional
@@ -146,7 +148,7 @@ public class NoticeService {
                 .where("id = ?", inboxId)
                 .and("user_id = ?", userId));
         if (row == null) {
-            throw new IllegalArgumentException("通知不存在");
+            throw ApiExceptions.notFound("通知不存在");
         }
         if (row.getIsRead() == 0) {
             row.setIsRead(1);
@@ -173,7 +175,7 @@ public class NoticeService {
     public void retry(UUID noticeId, String channel) {
         requireNotice(noticeId);
         if (channel == null || channel.isBlank()) {
-            throw new IllegalArgumentException("渠道不能为空");
+            throw ApiExceptions.conflict("渠道不能为空");
         }
         var log = sendLogMapper.selectOneByQuery(QueryWrapper.create()
                 .where("notice_id = ?", noticeId)
@@ -344,7 +346,7 @@ public class NoticeService {
     private SysNotice requireNotice(UUID id) {
         var row = noticeMapper.selectOneById(id);
         if (row == null) {
-            throw new IllegalArgumentException("通知不存在");
+            throw ApiExceptions.notFound("通知不存在");
         }
         return row;
     }

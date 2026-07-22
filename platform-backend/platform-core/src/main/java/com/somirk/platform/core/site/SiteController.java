@@ -2,8 +2,6 @@ package com.somirk.platform.core.site;
 
 import com.somirk.platform.core.security.crypto.ApiCryptoService;
 import com.somirk.platform.core.site.model.SiteBrandingView;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,16 +20,16 @@ public class SiteController {
     }
 
     @GetMapping("/branding")
-    ApiResponse<SiteBrandingView> branding() {
-        return ApiResponse.ok(siteBrandingService.branding(), TraceId.current());
+    SiteBrandingView branding() {
+        return siteBrandingService.branding();
     }
 
     @GetMapping("/crypto-public-key")
-    ApiResponse<Map<String, Object>> cryptoPublicKey() {
-        return ApiResponse.ok(Map.of(
+    Map<String, Object> cryptoPublicKey() {
+        return Map.of(
                 "enabled", apiCryptoService.encryptEnabled(),
                 "scope", apiCryptoService.globalScope() ? "global" : "partial",
                 "publicKey", apiCryptoService.publicKeyBase64() == null ? "" : apiCryptoService.publicKeyBase64()
-        ), TraceId.current());
+        );
     }
 }

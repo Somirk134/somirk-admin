@@ -4,6 +4,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.somirk.platform.core.auth.lock.LoginLockService;
 import com.somirk.platform.core.identity.model.PlatformUserDetails;
 import com.somirk.platform.core.monitor.support.MonitorSupport;
+import com.somirk.platform.core.security.ApiProblemWriter;
 import com.somirk.platform.core.security.satoken.SaTokenDynamicConfigurer;
 import com.somirk.platform.core.security.satoken.SaTokenSupport;
 import com.somirk.platform.core.system.service.LogRecordService;
@@ -13,14 +14,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
+import java.util.Map;
 
 @Component
 public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler {
@@ -29,14 +28,17 @@ public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler
     private final LogRecordService logRecordService;
     private final LoginLockService loginLockService;
     private final SaTokenDynamicConfigurer saTokenDynamicConfigurer;
+    private final ApiProblemWriter apiProblemWriter;
 
     public PlatformLoginSuccessHandler(
             LogRecordService logRecordService,
             LoginLockService loginLockService,
-            SaTokenDynamicConfigurer saTokenDynamicConfigurer) {
+            SaTokenDynamicConfigurer saTokenDynamicConfigurer,
+            ApiProblemWriter apiProblemWriter) {
         this.logRecordService = logRecordService;
         this.loginLockService = loginLockService;
         this.saTokenDynamicConfigurer = saTokenDynamicConfigurer;
+        this.apiProblemWriter = apiProblemWriter;
     }
 
     @Override
@@ -75,21 +77,16 @@ public class PlatformLoginSuccessHandler implements AuthenticationSuccessHandler
     }
 
     private void writeJson(HttpServletResponse response, PlatformUserDetails principal, String token) throws IOException {
-        response.setStatus(HttpServletResponse.SC_OK);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         var displayName = principal.getDisplayName() == null ? "" : principal.getDisplayName();
         var email = principal.getEmail() == null ? "" : principal.getEmail();
-        var escapedToken = token.replace("\\", "\\\\").replace("\"", "\\\"");
-        response.getWriter().write("""
-                {"data":{"authenticated":true,"token":"%s","user":{"id":"%s","username":"%s","displayName":"%s","email":"%s"}},"traceId":"%s","timestamp":"%s"}
-                """.formatted(
-                escapedToken,
-                principal.getUserId(),
-                principal.getUsername(),
-                displayName,
-                email,
-                TraceId.current(),
-                Instant.now()));
+        var payload = new LoginSuccessView(
+                true,
+                token,
+                Map.of(
+                        "id", principal.getUserId().toString(),
+                        "username", principal.getUsername(),
+                        "displayName", displayName,
+                        "email", email));
+        apiProblemWriter.writeSuccess(response, payload);
     }
 }

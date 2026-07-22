@@ -8,17 +8,12 @@ import com.somirk.platform.core.security.crypto.ApiCryptoFilter;
 import com.somirk.platform.core.security.crypto.ApiCryptoService;
 import com.somirk.platform.core.security.satoken.SaTokenAuthBridgeFilter;
 import com.somirk.platform.core.session.SessionSupport;
-import com.somirk.platform.shared.api.TraceId;
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import com.somirk.platform.shared.api.ErrorCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -27,11 +22,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
-import org.springframework.web.filter.OncePerRequestFilter;
-
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 
 @Configuration
 public class SecurityConfiguration {
@@ -46,7 +36,8 @@ public class SecurityConfiguration {
             ApiAccessRecordFilter apiAccessRecordFilter,
             SaTokenAuthBridgeFilter saTokenAuthBridgeFilter,
             PlatformLoginSuccessHandler loginSuccessHandler,
-            PlatformLoginFailureHandler loginFailureHandler) throws Exception {
+            PlatformLoginFailureHandler loginFailureHandler,
+            ApiProblemWriter apiProblemWriter) throws Exception {
         http.authorizeHttpRequests(registry -> registry
                 .requestMatchers(
                         "/actuator/health",
@@ -79,12 +70,12 @@ public class SecurityConfiguration {
             .exceptionHandling(ex -> ex
                     .authenticationEntryPoint((request, response, authException) -> {
                         log.warn("未登录访问: {} {}", request.getMethod(), request.getRequestURI());
-                        writeProblem(response, HttpServletResponse.SC_UNAUTHORIZED, "未登录");
+                        apiProblemWriter.writeProblem(response, ErrorCode.UNAUTHORIZED, ErrorCode.UNAUTHORIZED.title());
                     })
                     .accessDeniedHandler((request, response, accessDeniedException) -> {
                         var detail = accessDeniedException.getMessage() == null ? "" : accessDeniedException.getMessage();
                         log.warn("权限不足: {} {} ({})", request.getMethod(), request.getRequestURI(), detail);
-                        writeProblem(response, HttpServletResponse.SC_FORBIDDEN, "权限不足");
+                        apiProblemWriter.writeProblem(response, ErrorCode.FORBIDDEN, ErrorCode.FORBIDDEN.title());
                     }))
             .formLogin(form -> form
                     .loginProcessingUrl("/api/v1/auth/login")
@@ -95,11 +86,7 @@ public class SecurityConfiguration {
                     .logoutUrl("/api/v1/session/logout")
                     .logoutSuccessHandler((request, response, authentication) -> {
                         SessionSupport.logoutCurrent();
-                        response.setStatus(HttpServletResponse.SC_OK);
-                        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-                        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                        response.getWriter().write("{\"data\":null,\"traceId\":\"" + TraceId.current()
-                                + "\",\"timestamp\":\"" + Instant.now() + "\"}");
+                        apiProblemWriter.writeSuccess(response, null);
                     }));
         return http.build();
     }
@@ -120,16 +107,5 @@ public class SecurityConfiguration {
     @Bean
     PasswordEncoder passwordEncoder() {
         return PasswordEncoderFactories.createDelegatingPasswordEncoder();
-    }
-
-    private static void writeProblem(HttpServletResponse response, int status, String detail) throws IOException {
-        response.setStatus(status);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        var escaped = detail.replace("\\", "\\\\").replace("\"", "\\\"");
-        var title = status == HttpServletResponse.SC_FORBIDDEN ? "Forbidden" : "Unauthorized";
-        response.getWriter().write("""
-                {"type":"about:blank","title":"%s","status":%d,"detail":"%s","traceId":"%s"}
-                """.formatted(title, status, escaped, TraceId.current()));
     }
 }

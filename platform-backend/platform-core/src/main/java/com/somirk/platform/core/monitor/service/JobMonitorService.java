@@ -1,5 +1,7 @@
 package com.somirk.platform.core.monitor.service;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.monitor.entity.SysJob;
@@ -11,7 +13,7 @@ import com.somirk.platform.core.monitor.mapper.SysJobMapper;
 import com.somirk.platform.core.monitor.model.JobLogDailyStatView;
 import com.somirk.platform.core.monitor.model.JobLogStatisticsView;
 import com.somirk.platform.core.monitor.model.JobSaveRequest;
-import com.somirk.platform.core.monitor.model.MonitorPageResult;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.monitor.model.SysJobLogView;
 import com.somirk.platform.core.monitor.model.SysJobView;
 import com.somirk.platform.core.monitor.support.MonitorSupport;
@@ -42,7 +44,7 @@ public class JobMonitorService {
         this.jobExecutionRunner = jobExecutionRunner;
     }
 
-    public MonitorPageResult<SysJobView> pageJobs(
+    public PageResult<SysJobView> pageJobs(
             int page, int pageSize, String jobName, String jobGroup, Integer status) {
         var query = QueryWrapper.create().orderBy("created_at", false);
         if (jobName != null && !jobName.isBlank()) {
@@ -55,7 +57,7 @@ public class JobMonitorService {
             query.and("status = ?", status);
         }
         var result = jobMapper.paginate(Page.of(page, pageSize), query);
-        return new MonitorPageResult<>(
+        return PageResult.of(
                 result.getRecords().stream().map(this::toJobView).toList(),
                 result.getTotalRow());
     }
@@ -88,7 +90,7 @@ public class JobMonitorService {
     @Transactional
     public void changeStatus(String id, Integer status) {
         if (status == null) {
-            throw new IllegalArgumentException("status 不能为空");
+            throw ApiExceptions.conflict("status 不能为空");
         }
         var row = requireJob(id);
         row.setStatus(status);
@@ -100,7 +102,7 @@ public class JobMonitorService {
         jobExecutionRunner.execute(UUID.fromString(id), true);
     }
 
-    public MonitorPageResult<SysJobLogView> pageJobLogs(
+    public PageResult<SysJobLogView> pageJobLogs(
             int page, int pageSize, String jobName, String jobGroup, Integer status) {
         var query = QueryWrapper.create().orderBy("start_time", false);
         if (jobName != null && !jobName.isBlank()) {
@@ -113,7 +115,7 @@ public class JobMonitorService {
             query.and("status = ?", status);
         }
         var result = jobLogMapper.paginate(Page.of(page, pageSize), query);
-        return new MonitorPageResult<>(
+        return PageResult.of(
                 result.getRecords().stream().map(this::toJobLogView).toList(),
                 result.getTotalRow());
     }
@@ -145,23 +147,23 @@ public class JobMonitorService {
     private SysJob requireJob(String id) {
         var row = jobMapper.selectOneById(UUID.fromString(id));
         if (row == null) {
-            throw new IllegalArgumentException("定时任务不存在");
+            throw ApiExceptions.notFound("定时任务不存在");
         }
         return row;
     }
 
     private void applyJobFields(SysJob row, JobSaveRequest body) {
         if (body.jobName() == null || body.jobName().isBlank()) {
-            throw new IllegalArgumentException("任务名称不能为空");
+            throw ApiExceptions.conflict("任务名称不能为空");
         }
         if (body.invokeTarget() == null || body.invokeTarget().isBlank()) {
-            throw new IllegalArgumentException("调用目标不能为空");
+            throw ApiExceptions.conflict("调用目标不能为空");
         }
         if (body.cronExpression() == null || body.cronExpression().isBlank()) {
-            throw new IllegalArgumentException("cron 表达式不能为空");
+            throw ApiExceptions.conflict("cron 表达式不能为空");
         }
         if (!CronExpression.isValidExpression(body.cronExpression().trim())) {
-            throw new IllegalArgumentException("cron 表达式无效");
+            throw ApiExceptions.badRequest("cron 表达式无效");
         }
         row.setJobName(body.jobName().trim());
         row.setJobGroup(body.jobGroup() == null || body.jobGroup().isBlank() ? "DEFAULT" : body.jobGroup().trim());

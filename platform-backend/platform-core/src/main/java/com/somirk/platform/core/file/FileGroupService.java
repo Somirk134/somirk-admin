@@ -1,5 +1,7 @@
 package com.somirk.platform.core.file;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.file.entity.SysFile;
 import com.somirk.platform.core.file.entity.SysFileGroup;
@@ -40,10 +42,10 @@ public class FileGroupService {
     public String create(String name) {
         String trimmed = name == null ? "" : name.trim();
         if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException("分组名称不能为空");
+            throw ApiExceptions.conflict("分组名称不能为空");
         }
         if (fileGroupMapper.selectOneByQuery(QueryWrapper.create().where("name = ?", trimmed)) != null) {
-            throw new IllegalArgumentException("分组名称已存在");
+            throw ApiExceptions.conflict("分组名称已存在");
         }
         var row = new SysFileGroup();
         row.setId("fg-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
@@ -55,11 +57,11 @@ public class FileGroupService {
     public void update(String id, String name) {
         String trimmed = name == null ? "" : name.trim();
         if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException("分组名称不能为空");
+            throw ApiExceptions.conflict("分组名称不能为空");
         }
         var row = fileGroupMapper.selectOneById(id);
         if (row == null) {
-            throw new IllegalArgumentException("分组不存在");
+            throw ApiExceptions.notFound("分组不存在");
         }
         row.setName(trimmed);
         fileGroupMapper.update(row);

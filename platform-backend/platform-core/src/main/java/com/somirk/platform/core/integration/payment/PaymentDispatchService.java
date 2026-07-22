@@ -1,5 +1,7 @@
 package com.somirk.platform.core.integration.payment;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.alipay.api.AlipayClient;
 import com.alipay.api.DefaultAlipayClient;
 import com.alipay.api.internal.util.AlipaySignature;
@@ -52,14 +54,14 @@ public class PaymentDispatchService {
         return switch (normalized) {
             case "wechat" -> createWechatOrder();
             case "alipay" -> createAlipayOrder();
-            default -> throw new IllegalArgumentException("不支持的支付类型：" + type);
+            default -> throw ApiExceptions.badRequest("不支持的支付类型：" + type);
         };
     }
 
     public SysPayOrder requireOrder(String orderNo) {
         var row = payOrderMapper.selectOneByQuery(QueryWrapper.create().where("order_no = ?", orderNo));
         if (row == null) {
-            throw new IllegalArgumentException("订单不存在");
+            throw ApiExceptions.notFound("订单不存在");
         }
         return row;
     }
@@ -79,14 +81,14 @@ public class PaymentDispatchService {
     public SysPayOrder refund(String orderNo) {
         var order = requireOrder(orderNo);
         if (!"SUCCESS".equals(order.getStatus())) {
-            throw new IllegalStateException("仅支付成功订单可退款");
+            throw ApiExceptions.conflict("仅支付成功订单可退款");
         }
         if ("wechat".equals(order.getChannel())) {
             refundWechat(order);
         } else if ("alipay".equals(order.getChannel())) {
             refundAlipay(order);
         } else {
-            throw new IllegalStateException("不支持的支付渠道");
+            throw ApiExceptions.conflict("不支持的支付渠道");
         }
         order.setStatus("REFUND");
         order.setRefundAt(Instant.now());
@@ -152,13 +154,13 @@ public class PaymentDispatchService {
             PrepayResponse response = service.prepay(request);
             String codeUrl = response.getCodeUrl();
             if (codeUrl == null || codeUrl.isBlank()) {
-                throw new IllegalStateException("微信支付下单失败：未返回 code_url");
+                throw ApiExceptions.conflict("微信支付下单失败：未返回 code_url");
             }
             return new PaymentTestResult(orderNo, QrCodeSupport.toDataUrl(codeUrl), codeUrl);
-        } catch (IllegalStateException e) {
+        } catch (com.somirk.platform.shared.api.BusinessException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalStateException("微信支付测试下单失败：" + e.getMessage(), e);
+            throw ApiExceptions.conflict("微信支付测试下单失败：" + e.getMessage(), e);
         }
     }
 
@@ -178,17 +180,17 @@ public class PaymentDispatchService {
                     orderNo, TEST_SUBJECT));
             AlipayTradePrecreateResponse response = client.execute(request);
             if (!response.isSuccess()) {
-                throw new IllegalStateException("支付宝下单失败：" + response.getSubMsg());
+                throw ApiExceptions.conflict("支付宝下单失败：" + response.getSubMsg());
             }
             String qrCode = response.getQrCode();
             if (qrCode == null || qrCode.isBlank()) {
-                throw new IllegalStateException("支付宝下单失败：未返回 qr_code");
+                throw ApiExceptions.conflict("支付宝下单失败：未返回 qr_code");
             }
             return new PaymentTestResult(orderNo, QrCodeSupport.toDataUrl(qrCode), qrCode);
-        } catch (IllegalStateException e) {
+        } catch (com.somirk.platform.shared.api.BusinessException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalStateException("支付宝测试下单失败：" + e.getMessage(), e);
+            throw ApiExceptions.conflict("支付宝测试下单失败：" + e.getMessage(), e);
         }
     }
 
@@ -241,7 +243,7 @@ public class PaymentDispatchService {
             request.setAmount(amount);
             refundService.create(request);
         } catch (Exception e) {
-            throw new IllegalStateException("微信退款失败：" + e.getMessage(), e);
+            throw ApiExceptions.conflict("微信退款失败：" + e.getMessage(), e);
         }
     }
 
@@ -255,12 +257,12 @@ public class PaymentDispatchService {
                     order.getOrderNo()));
             var response = client.execute(request);
             if (!response.isSuccess()) {
-                throw new IllegalStateException("支付宝退款失败：" + response.getSubMsg());
+                throw ApiExceptions.conflict("支付宝退款失败：" + response.getSubMsg());
             }
-        } catch (IllegalStateException e) {
+        } catch (com.somirk.platform.shared.api.BusinessException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalStateException("支付宝退款失败：" + e.getMessage(), e);
+            throw ApiExceptions.conflict("支付宝退款失败：" + e.getMessage(), e);
         }
     }
 
@@ -306,32 +308,32 @@ public class PaymentDispatchService {
 
     private void assertWechatReady(JsonNode wechat) {
         if (!wechat.path("enabled").asBoolean(false)) {
-            throw new IllegalStateException("请先启用微信支付配置");
+            throw ApiExceptions.conflict("请先启用微信支付配置");
         }
         if (text(wechat, "mchId").isBlank() || text(wechat, "appId").isBlank()
                 || text(wechat, "apiV3Key").isBlank() || text(wechat, "privateKey").isBlank()
                 || text(wechat, "certSerialNo").isBlank()) {
-            throw new IllegalStateException("微信支付凭证不完整，请填写商户号、AppId、APIv3 密钥、私钥和证书序列号");
+            throw ApiExceptions.conflict("微信支付凭证不完整，请填写商户号、AppId、APIv3 密钥、私钥和证书序列号");
         }
         if (text(wechat, "notifyUrl").isBlank()) {
-            throw new IllegalStateException("请先填写微信支付回调地址 notifyUrl");
+            throw ApiExceptions.conflict("请先填写微信支付回调地址 notifyUrl");
         }
     }
 
     private void assertAlipayReady(JsonNode alipay) {
         if (!alipay.path("enabled").asBoolean(false)) {
-            throw new IllegalStateException("请先启用支付宝配置");
+            throw ApiExceptions.conflict("请先启用支付宝配置");
         }
         if (text(alipay, "appId").isBlank() || text(alipay, "privateKey").isBlank()
                 || text(alipay, "publicKey").isBlank()) {
-            throw new IllegalStateException("支付宝凭证不完整，请填写 AppId、应用私钥和支付宝公钥");
+            throw ApiExceptions.conflict("支付宝凭证不完整，请填写 AppId、应用私钥和支付宝公钥");
         }
     }
 
     private JsonNode requirePaymentConfig() {
         JsonNode config = configReader.read("payment");
         if (config == null) {
-            throw new IllegalStateException("请先配置并保存支付参数");
+            throw ApiExceptions.conflict("请先配置并保存支付参数");
         }
         return config;
     }

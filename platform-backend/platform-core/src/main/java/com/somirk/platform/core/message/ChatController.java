@@ -9,12 +9,11 @@ import com.somirk.platform.core.message.model.ChatGroupView;
 import com.somirk.platform.core.message.model.ChatMessageView;
 import com.somirk.platform.core.message.model.ChatSendRequest;
 import com.somirk.platform.core.message.model.ChatUserView;
-import com.somirk.platform.core.message.model.PageRecordsView;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.message.service.ChatService;
 import com.somirk.platform.core.session.SessionSupport;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -40,110 +39,110 @@ public class ChatController {
 
     @GetMapping("/users")
     @PreAuthorize("@permission.check('message:chat:view')")
-    ApiResponse<List<ChatUserView>> users(Authentication authentication, HttpServletRequest request) {
+    List<ChatUserView> users(Authentication authentication, HttpServletRequest request) {
         var userId = SessionSupport.requireUserId(request, authentication);
-        return ApiResponse.ok(chatService.users(userId), TraceId.current());
+        return chatService.users(userId);
     }
 
     @GetMapping("/history/{targetId}")
     @PreAuthorize("@permission.check('message:chat:view')")
-    ApiResponse<PageRecordsView<ChatMessageView>> history(
+    PageResult<ChatMessageView> history(
             Authentication authentication,
             HttpServletRequest request,
             @PathVariable UUID targetId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize) {
         var userId = SessionSupport.requireUserId(request, authentication);
-        return ApiResponse.ok(chatService.history(userId, targetId, page, pageSize), TraceId.current());
+        return chatService.history(userId, targetId, page, pageSize);
     }
 
     @PostMapping("/send")
     @PreAuthorize("@permission.check('message:chat:view')")
-    ApiResponse<ChatMessageView> send(
+    ChatMessageView send(
             Authentication authentication,
             HttpServletRequest request,
-            @RequestBody ChatSendRequest body) {
+            @Valid @RequestBody ChatSendRequest body) {
         var userId = SessionSupport.requireUserId(request, authentication);
-        return ApiResponse.ok(chatService.send(userId, body), TraceId.current());
+        return chatService.send(userId, body);
     }
 
     @GetMapping("/groups")
     @PreAuthorize("@permission.check('message:chat:view')")
-    ApiResponse<List<ChatGroupView>> groups(Authentication authentication, HttpServletRequest request) {
+    List<ChatGroupView> groups(Authentication authentication, HttpServletRequest request) {
         var userId = SessionSupport.requireUserId(request, authentication);
-        return ApiResponse.ok(chatService.groups(userId), TraceId.current());
+        return chatService.groups(userId);
     }
 
     @PostMapping("/groups")
     @PreAuthorize("@permission.check('message:chat:view')")
-    ApiResponse<ChatGroupView> createGroup(
+    ChatGroupView createGroup(
             Authentication authentication,
             HttpServletRequest request,
-            @RequestBody ChatGroupCreateRequest body) {
+            @Valid @RequestBody ChatGroupCreateRequest body) {
         var userId = SessionSupport.requireUserId(request, authentication);
-        return ApiResponse.ok(chatService.createGroup(userId, body), TraceId.current());
+        return chatService.createGroup(userId, body);
     }
 
     @GetMapping("/groups/{groupId}/messages")
     @PreAuthorize("@permission.check('message:chat:view')")
-    ApiResponse<PageRecordsView<ChatGroupMessageView>> groupMessages(
+    PageResult<ChatGroupMessageView> groupMessages(
             Authentication authentication,
             HttpServletRequest request,
             @PathVariable UUID groupId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize) {
         var userId = SessionSupport.requireUserId(request, authentication);
-        return ApiResponse.ok(chatService.groupMessages(userId, groupId, page, pageSize), TraceId.current());
+        return chatService.groupMessages(userId, groupId, page, pageSize);
     }
 
     @PostMapping("/groups/{groupId}/message")
     @PreAuthorize("@permission.check('message:chat:view')")
-    ApiResponse<ChatGroupMessageView> sendGroupMessage(
+    ChatGroupMessageView sendGroupMessage(
             Authentication authentication,
             HttpServletRequest request,
             @PathVariable UUID groupId,
-            @RequestBody ChatGroupMessageSendRequest body) {
+            @Valid @RequestBody ChatGroupMessageSendRequest body) {
         var userId = SessionSupport.requireUserId(request, authentication);
-        return ApiResponse.ok(chatService.sendGroupMessage(userId, groupId, body), TraceId.current());
+        return chatService.sendGroupMessage(userId, groupId, body);
     }
 
     @GetMapping("/groups/{groupId}/members")
     @PreAuthorize("@permission.check('message:chat:view')")
-    ApiResponse<List<ChatGroupMemberView>> groupMembers(
+    List<ChatGroupMemberView> groupMembers(
             Authentication authentication,
             HttpServletRequest request,
             @PathVariable UUID groupId) {
         var userId = SessionSupport.requireUserId(request, authentication);
-        return ApiResponse.ok(chatService.groupMembers(userId, groupId), TraceId.current());
+        return chatService.groupMembers(userId, groupId);
     }
 
     @PostMapping("/groups/{groupId}/members")
     @PreAuthorize("@permission.check('message:chat:view')")
-    ApiResponse<Void> addGroupMembers(
+    void addGroupMembers(
             Authentication authentication,
             HttpServletRequest request,
             @PathVariable UUID groupId,
-            @RequestBody ChatGroupMembersRequest body) {
+            @Valid @RequestBody ChatGroupMembersRequest body) {
         var userId = SessionSupport.requireUserId(request, authentication);
         chatService.addGroupMembers(userId, groupId, body);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @DeleteMapping("/groups/{groupId}/members/{targetUserId}")
     @PreAuthorize("@permission.check('message:chat:view')")
-    ApiResponse<Void> removeGroupMember(
+    void removeGroupMember(
             Authentication authentication,
             HttpServletRequest request,
             @PathVariable UUID groupId,
             @PathVariable UUID targetUserId) {
         var userId = SessionSupport.requireUserId(request, authentication);
         chatService.removeGroupMember(userId, groupId, targetUserId);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PostMapping("/groups/{groupId}/members/{targetUserId}/admin")
     @PreAuthorize("@permission.check('message:chat:view')")
-    ApiResponse<Void> setGroupAdmin(
+    void setGroupAdmin(
             Authentication authentication,
             HttpServletRequest request,
             @PathVariable UUID groupId,
@@ -151,6 +150,6 @@ public class ChatController {
             @RequestParam(defaultValue = "true") boolean admin) {
         var userId = SessionSupport.requireUserId(request, authentication);
         chatService.setGroupAdmin(userId, groupId, targetUserId, admin);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 }

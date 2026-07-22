@@ -1,5 +1,7 @@
 package com.somirk.platform.core.message.websocket;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.somirk.platform.core.message.model.ChatGroupMessageSendRequest;
 import com.somirk.platform.core.message.model.ChatSendRequest;
 import com.somirk.platform.core.message.service.ChatService;

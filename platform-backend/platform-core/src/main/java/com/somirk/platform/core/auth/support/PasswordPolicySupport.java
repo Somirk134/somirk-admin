@@ -1,5 +1,7 @@
 package com.somirk.platform.core.auth.support;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.somirk.platform.core.configgroup.mapper.SysConfigGroupMapper;
@@ -17,25 +19,25 @@ public class PasswordPolicySupport {
 
     public void validate(String password) {
         if (password == null || password.isBlank()) {
-            throw new IllegalArgumentException("密码不能为空");
+            throw ApiExceptions.conflict("密码不能为空");
         }
         JsonNode node = readPasswordConfig();
         int minLength = node.path("minLength").asInt(6);
         int maxLength = node.path("maxLength").asInt(20);
         if (password.length() < minLength || password.length() > maxLength) {
-            throw new IllegalArgumentException("密码长度需为 " + minLength + "-" + maxLength + " 位");
+            throw ApiExceptions.badRequest("密码长度需为 " + minLength + "-" + maxLength + " 位");
         }
         if (node.path("requireUppercase").asBoolean(false) && !password.matches(".*[A-Z].*")) {
-            throw new IllegalArgumentException("密码必须包含大写字母");
+            throw ApiExceptions.badRequest("密码必须包含大写字母");
         }
         if (node.path("requireLowercase").asBoolean(false) && !password.matches(".*[a-z].*")) {
-            throw new IllegalArgumentException("密码必须包含小写字母");
+            throw ApiExceptions.badRequest("密码必须包含小写字母");
         }
         if (node.path("requireNumber").asBoolean(true) && !password.matches(".*\\d.*")) {
-            throw new IllegalArgumentException("密码必须包含数字");
+            throw ApiExceptions.badRequest("密码必须包含数字");
         }
         if (node.path("requireSpecial").asBoolean(false) && !password.matches(".*[^A-Za-z0-9].*")) {
-            throw new IllegalArgumentException("密码必须包含特殊字符");
+            throw ApiExceptions.badRequest("密码必须包含特殊字符");
         }
     }
 
@@ -55,7 +57,7 @@ public class PasswordPolicySupport {
         try {
             return objectMapper.readTree("{}");
         } catch (Exception e) {
-            throw new IllegalStateException(e);
+            throw ApiExceptions.conflict("JSON 节点初始化失败");
         }
     }
 }

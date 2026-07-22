@@ -46,7 +46,7 @@ export function handleConfigGroup(method: string, path: string, init?: RequestIn
   }
   if (path === '/api/v1/config-groups/sms-logs/recent' && method === 'GET') return db.smsLogs.slice(0, 5)
   if (path === '/api/v1/config-groups/generate-keys' && method === 'POST') {
-    return { publicKey: 'MOCK_PUBLIC_KEY', privateKey: 'MOCK_PRIVATE_KEY' }
+    return { publicKey: 'MOCK_PUBLIC_KEY', privateKey: 'MOCK_PRIVATE_KEY', aesKey: 'MOCK_AES_KEY' }
   }
   if (path === '/api/v1/config-groups/test-payment' && method === 'POST') {
     return { orderNo: `MOCK${Date.now()}`, qrcode: '', payUrl: 'https://example.com/pay' }

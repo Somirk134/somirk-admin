@@ -1,5 +1,7 @@
 package com.somirk.platform.core.file;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.file.entity.SysFileConfig;
 import com.somirk.platform.core.file.mapper.SysFileConfigMapper;
@@ -71,7 +73,7 @@ public class FileConfigService {
     private SysFileConfig require(UUID id) {
         var row = fileConfigMapper.selectOneById(id);
         if (row == null) {
-            throw new IllegalArgumentException("文件存储配置不存在");
+            throw ApiExceptions.notFound("文件存储配置不存在");
         }
         return row;
     }

@@ -1,9 +1,4 @@
-import { api } from './client'
-
-export interface PageResult<T> {
-  records: T[]
-  total: number
-}
+import { api, type PageResult } from './client'
 
 export interface SysNotice {
   id?: string

@@ -1,5 +1,22 @@
 export interface ApiResponse<T> { data: T; traceId: string; timestamp: string; encrypted?: boolean; detail?: string; title?: string }
 
+export interface PageResult<T> {
+  records: T[]
+  total: number
+  page?: number
+  pageSize?: number
+}
+
+export interface ApiProblem {
+  type?: string
+  title?: string
+  status?: number
+  detail?: string
+  traceId?: string
+  code?: string
+}
+
+import { ApiClientError } from './api-error'
 import { mockDispatch, useMock } from '@/mocks/dispatch'
 import {
   buildCryptoHeaders,
@@ -34,9 +51,13 @@ export async function api<T>(url: string, init: RequestInit = {}): Promise<T> {
   }
   const response = await fetch(url, { ...init, headers })
   const raw = await response.json()
-  const body = await decryptResponsePayload<ApiResponse<T> & { detail?: string; title?: string }>(raw)
+  const body = await decryptResponsePayload<ApiResponse<T> & ApiProblem>(raw)
   if (!response.ok) {
-    throw new Error(body.detail ?? body.title ?? '请求失败')
+    throw new ApiClientError(body.detail ?? body.title ?? body.code ?? '请求失败', {
+      code: body.code,
+      traceId: body.traceId,
+      status: body.status ?? response.status
+    })
   }
   if (body.data === undefined) {
     throw new Error('接口返回数据无效')
@@ -111,7 +132,11 @@ export async function login(
   })
   if (!response.ok) {
     const problem = await response.json().catch(() => ({ detail: '用户名或密码错误' }))
-    throw new Error(problem.detail ?? '用户名或密码错误')
+    throw new ApiClientError(problem.detail ?? '用户名或密码错误', {
+      code: problem.code,
+      traceId: problem.traceId,
+      status: response.status
+    })
   }
   const payload = await response.json() as ApiResponse<LoginResult>
   const headerToken = response.headers.get(getAuthTokenName())

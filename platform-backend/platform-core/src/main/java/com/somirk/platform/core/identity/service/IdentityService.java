@@ -1,5 +1,7 @@
 package com.somirk.platform.core.identity.service;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.identity.entity.SysUser;
 import com.somirk.platform.core.identity.mapper.SysUserMapper;
@@ -41,6 +43,6 @@ public class IdentityService {
                         user.getEmail(),
                         user.getPhone(),
                         user.getAvatar()))
-                .orElseThrow(() -> new IllegalStateException("会话用户不存在或已停用"));
+                .orElseThrow(() -> ApiExceptions.unauthorized("会话用户不存在或已停用"));
     }
 }

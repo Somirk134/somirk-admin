@@ -1,4 +1,4 @@
-import { api } from './client'
+import { api, type PageResult } from './client'
 
 export type GenPreset = 'fullstack' | 'backend' | 'frontend' | 'api-only'
 export type FormLayout = 'vertical' | 'grid'
@@ -51,11 +51,6 @@ export interface DatabaseTable {
   tableName: string
   tableComment: string
   createTime?: string
-}
-
-export interface PageResult<T> {
-  records: T[]
-  total: number
 }
 
 export interface CodegenFile {

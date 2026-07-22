@@ -2,10 +2,8 @@ package com.somirk.platform.core.monitor;
 
 import com.somirk.platform.core.monitor.model.ApiAccessLogView;
 import com.somirk.platform.core.monitor.model.ApiAccessStatisticsView;
-import com.somirk.platform.core.monitor.model.MonitorPageResult;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.monitor.service.ApiAccessMonitorService;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,7 +21,7 @@ public class ApiAccessMonitorController {
 
     @GetMapping("/page")
     @PreAuthorize("@permission.check('monitor:api:view')")
-    ApiResponse<MonitorPageResult<ApiAccessLogView>> page(
+    PageResult<ApiAccessLogView> page(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize,
             @RequestParam(required = false) String apiPath,
@@ -31,16 +29,15 @@ public class ApiAccessMonitorController {
             @RequestParam(required = false) Integer success,
             @RequestParam(required = false) String startTime,
             @RequestParam(required = false) String endTime) {
-        return ApiResponse.ok(
-                apiAccessMonitorService.page(page, pageSize, apiPath, method, success, startTime, endTime),
-                TraceId.current());
+        return 
+                apiAccessMonitorService.page(page, pageSize, apiPath, method, success, startTime, endTime);
     }
 
     @GetMapping("/statistics")
     @PreAuthorize("@permission.check('monitor:api:view')")
-    ApiResponse<ApiAccessStatisticsView> statistics(
+    ApiAccessStatisticsView statistics(
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
-        return ApiResponse.ok(apiAccessMonitorService.statistics(startDate, endDate), TraceId.current());
+        return apiAccessMonitorService.statistics(startDate, endDate);
     }
 }

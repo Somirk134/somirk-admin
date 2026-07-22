@@ -1,5 +1,7 @@
 package com.somirk.platform.core.integration.sms;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.aliyun.dysmsapi20170525.Client;
 import com.aliyun.teaopenapi.models.Config;
 import com.somirk.platform.core.configgroup.runtime.ConfigJsonReader;
@@ -26,37 +28,37 @@ public class SmsDispatchService {
 
     public SendResult sendVerifyCode(String phone, String code) {
         if (phone == null || phone.isBlank()) {
-            throw new IllegalArgumentException("手机号不能为空");
+            throw ApiExceptions.conflict("手机号不能为空");
         }
         if (code == null || code.isBlank()) {
-            throw new IllegalArgumentException("验证码不能为空");
+            throw ApiExceptions.conflict("验证码不能为空");
         }
         JsonNode config = requireSmsConfig();
         String provider = text(config, "provider", "aliyun").toLowerCase();
         return switch (provider) {
             case "aliyun" -> sendAliyun(config, phone, code);
             case "tencent" -> sendTencent(config, phone, code);
-            case "qiniu" -> throw new IllegalStateException("七牛云短信暂未接入，请改用阿里云或腾讯云");
-            default -> throw new IllegalStateException("不支持的短信服务商：" + provider);
+            case "qiniu" -> throw ApiExceptions.conflict("七牛云短信暂未接入，请改用阿里云或腾讯云");
+            default -> throw ApiExceptions.conflict("不支持的短信服务商：" + provider);
         };
     }
 
     private JsonNode requireSmsConfig() {
         JsonNode config = configReader.read("sms");
         if (config == null) {
-            throw new IllegalStateException("请先配置并保存短信参数");
+            throw ApiExceptions.conflict("请先配置并保存短信参数");
         }
         if (!config.path("enabled").asBoolean(false)) {
-            throw new IllegalStateException("请先启用短信配置后再发送");
+            throw ApiExceptions.conflict("请先启用短信配置后再发送");
         }
         if (text(config, "accessKeyId").isBlank() || text(config, "accessKeySecret").isBlank()) {
-            throw new IllegalStateException("请先填写短信 AccessKey 信息");
+            throw ApiExceptions.conflict("请先填写短信 AccessKey 信息");
         }
         if (text(config, "signName").isBlank()) {
-            throw new IllegalStateException("请先填写短信签名");
+            throw ApiExceptions.conflict("请先填写短信签名");
         }
         if (text(config, "templateVerifyCode").isBlank()) {
-            throw new IllegalStateException("请先填写验证码短信模板 ID");
+            throw ApiExceptions.conflict("请先填写验证码短信模板 ID");
         }
         return config;
     }
@@ -94,7 +96,7 @@ public class SmsDispatchService {
     private SendResult sendTencent(JsonNode config, String phone, String code) {
         String appId = text(config, "tencentAppId");
         if (appId.isBlank()) {
-            throw new IllegalStateException("请先填写腾讯云短信 SdkAppId");
+            throw ApiExceptions.conflict("请先填写腾讯云短信 SdkAppId");
         }
         try {
             Credential credential = new Credential(

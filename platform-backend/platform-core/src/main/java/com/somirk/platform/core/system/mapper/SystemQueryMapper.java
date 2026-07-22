@@ -45,4 +45,18 @@ public interface SystemQueryMapper {
             ORDER BY p.code
             """)
     List<String> selectPermissionCodesByRoleId(@Param("roleId") String roleId);
+
+    @Select("""
+            SELECT ur.user_id AS userId, ur.role_id AS roleId
+            FROM sys_user_role ur
+            """)
+    List<Map<String, Object>> selectAllUserRoles();
+
+    @Select("""
+            SELECT rp.role_id AS roleId, p.code AS permissionCode
+            FROM sys_role_permission rp
+            JOIN sys_permission p ON p.id = rp.permission_id
+            ORDER BY p.code
+            """)
+    List<Map<String, Object>> selectAllRolePermissions();
 }

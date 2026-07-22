@@ -23,7 +23,7 @@ public class OperLogAspect {
         this.logRecordService = logRecordService;
     }
 
-    @Around("execution(* com.somirk.platform.core.system.SystemAdminController.*(..))")
+    @Around("execution(* com.somirk.platform.core.system.System*Controller.*(..))")
     public Object aroundSystemAdmin(ProceedingJoinPoint joinPoint) throws Throwable {
         var request = currentRequest();
         if (request == null || isReadOnly(request.getMethod())) {

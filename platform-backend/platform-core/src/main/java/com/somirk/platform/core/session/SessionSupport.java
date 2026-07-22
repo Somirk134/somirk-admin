@@ -1,5 +1,7 @@
 package com.somirk.platform.core.session;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import cn.dev33.satoken.stp.StpUtil;
 import com.somirk.platform.core.identity.model.PlatformUserDetails;
 import com.somirk.platform.core.security.satoken.SaTokenSupport;
@@ -20,7 +22,7 @@ public final class SessionSupport {
         if (authentication != null && authentication.getPrincipal() instanceof PlatformUserDetails principal) {
             return principal.getUserId();
         }
-        throw new IllegalStateException("当前会话未绑定用户");
+        throw ApiExceptions.conflict("当前会话未绑定用户");
     }
 
     public static void logoutCurrent() {

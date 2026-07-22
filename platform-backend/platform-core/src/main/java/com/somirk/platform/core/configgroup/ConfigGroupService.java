@@ -1,5 +1,7 @@
 package com.somirk.platform.core.configgroup;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.mybatisflex.core.query.QueryWrapper;
@@ -106,7 +108,7 @@ public class ConfigGroupService {
         try {
             row.setConfigValue(objectMapper.writeValueAsString(body));
         } catch (Exception e) {
-            throw new IllegalArgumentException("配置内容无效");
+            throw ApiExceptions.badRequest("配置内容无效");
         }
         row.setUpdatedAt(Instant.now());
         configGroupMapper.update(row);
@@ -131,7 +133,7 @@ public class ConfigGroupService {
 
     public void testEmail(String email) {
         if (email == null || email.isBlank()) {
-            throw new IllegalArgumentException("邮箱不能为空");
+            throw ApiExceptions.conflict("邮箱不能为空");
         }
         emailDispatchService.send(
                 email,
@@ -142,7 +144,7 @@ public class ConfigGroupService {
     @Transactional
     public void testSms(String phone) {
         if (phone == null || phone.isBlank()) {
-            throw new IllegalArgumentException("手机号不能为空");
+            throw ApiExceptions.conflict("手机号不能为空");
         }
         String code = String.valueOf(ThreadLocalRandom.current().nextInt(100000, 1000000));
         var log = new SysSmsLog();
@@ -158,7 +160,8 @@ public class ConfigGroupService {
             log.setProvider(result.provider());
             log.setResultMsg(result.message());
             if (!result.success()) {
-                failure = new IllegalStateException(result.message());
+                failure = ApiExceptions.conflict(
+                        result.message() == null || result.message().isBlank() ? "短信发送失败" : result.message());
             }
         } catch (RuntimeException e) {
             log.setStatus(2);
@@ -195,7 +198,7 @@ public class ConfigGroupService {
                     Base64.getEncoder().encodeToString(pair.getPrivate().getEncoded()),
                     ApiCryptoService.generateAesKeyBase64());
         } catch (Exception e) {
-            throw new IllegalStateException("密钥生成失败");
+            throw ApiExceptions.conflict("密钥生成失败");
         }
     }
 
@@ -207,7 +210,7 @@ public class ConfigGroupService {
     private SysConfigGroup requireGroup(String code) {
         var row = configGroupMapper.selectOneById(code);
         if (row == null) {
-            throw new IllegalArgumentException("配置分组不存在");
+            throw ApiExceptions.notFound("配置分组不存在");
         }
         return row;
     }

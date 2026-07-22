@@ -51,18 +51,20 @@ public class CodegenTemplateService {
                             ? ""
                             : " -- " + col.columnComment();
                     if (col.isPk() == 1) {
-                        return "  " + col.columnName() + " " + pgType(col.columnType(), col.javaType()) + " PRIMARY KEY" + comment;
+                        return "  " + col.columnName() + " " + mysqlType(col.columnType(), col.javaType()) + " PRIMARY KEY" + comment;
                     }
                     var nullable = col.isRequired() == 1 ? "NOT NULL" : "NULL";
-                    return "  " + col.columnName() + " " + pgType(col.columnType(), col.javaType()) + " " + nullable + comment;
+                    var commentText = col.columnComment() == null || col.columnComment().isBlank()
+                            ? ""
+                            : " COMMENT '" + col.columnComment().replace("'", "''") + "'";
+                    return "  " + col.columnName() + " " + mysqlType(col.columnType(), col.javaType()) + " " + nullable + commentText;
                 })
                 .collect(Collectors.joining(",\n"));
 
         var content = "-- " + (table.tableComment() == null ? table.tableName() : table.tableComment()) + "\n"
                 + "CREATE TABLE IF NOT EXISTS " + table.tableName() + " (\n"
                 + lines + "\n"
-                + ");\n\n"
-                + "COMMENT ON TABLE " + table.tableName() + " IS '" + (table.tableComment() == null ? table.functionName() : table.tableComment()) + "';\n";
+                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='" + (table.tableComment() == null ? table.functionName() : table.tableComment()).replace("'", "''") + "';\n";
 
         return new CodegenFileView(
                 table.tableName() + ".sql",
@@ -74,12 +76,12 @@ public class CodegenTemplateService {
 
     public List<ScaffoldChecklistItem> buildScaffoldChecklist(GenTableView table, List<String> filePaths) {
         return List.of(
-                new ScaffoldChecklistItem(1, "解压并复制后端代码", "将 Entity / Mapper / Service / Controller 放入 " + table.packageName().replace('.', '/')),
-                new ScaffoldChecklistItem(2, "复制前端 API", "将 " + table.businessName() + ".ts 放入 platform-web/src/api/"),
-                new ScaffoldChecklistItem(3, "复制页面组件", "将 " + table.className() + "View.vue 放入 platform-web/src/views/" + table.moduleName() + "/"),
-                new ScaffoldChecklistItem(4, "注册路由", "按 route.ts.snippet 更新 router/dynamic.ts"),
-                new ScaffoldChecklistItem(5, "配置菜单权限", "执行 menu.sql 或在菜单管理新增「" + table.functionName() + "」"),
-                new ScaffoldChecklistItem(6, "联调验证", "共 " + filePaths.size() + " 个文件，重启后端后访问 /" + table.moduleName() + "/" + table.businessName())
+                new ScaffoldChecklistItem(1, "????", "?? Entity / Mapper / Service / Controller ? " + table.packageName().replace('.', '/')),
+                new ScaffoldChecklistItem(2, "?? API", "?? " + table.businessName() + ".ts ? platform-web/src/api/"),
+                new ScaffoldChecklistItem(3, "????", "?? " + table.className() + "View.vue ? platform-web/src/views/" + table.moduleName() + "/"),
+                new ScaffoldChecklistItem(4, "????", "? route.ts.snippet ??? router/dynamic.ts"),
+                new ScaffoldChecklistItem(5, "?????", "?? menu.sql ????" + table.functionName() + "?????"),
+                new ScaffoldChecklistItem(6, "????", "? " + filePaths.size() + " ?????? /" + table.moduleName() + "/" + table.businessName())
         );
     }
 
@@ -148,9 +150,9 @@ public class CodegenTemplateService {
                 + "    public " + table.className() + "Service(" + table.className() + "Mapper mapper) {\n"
                 + "        this.mapper = mapper;\n"
                 + "    }\n\n"
-                + "    public PageResult<" + table.className() + "> page(int page, int size) {\n"
-                + "        Page<" + table.className() + "> result = mapper.paginate(page, size, QueryWrapper.create().orderBy(\"" + pkField + "\", false));\n"
-                + "        return new PageResult<>(result.getRecords(), result.getTotalRow(), page, size);\n"
+                + "    public PageResult<" + table.className() + "> page(int page, int pageSize) {\n"
+                + "        Page<" + table.className() + "> result = mapper.paginate(page, pageSize, QueryWrapper.create().orderBy(\"" + pkField + "\", false));\n"
+                + "        return PageResult.of(result.getRecords(), result.getTotalRow(), page, pageSize);\n"
                 + "    }\n\n"
                 + "    public List<" + table.className() + "> list() {\n"
                 + "        return mapper.selectListByQuery(QueryWrapper.create().orderBy(\"" + pkField + "\", false));\n"
@@ -188,6 +190,7 @@ public class CodegenTemplateService {
                 + "import " + table.packageName() + ".entity." + table.className() + ";\n"
                 + "import " + table.packageName() + ".service." + table.className() + "Service;\n"
                 + "import com.somirk.platform.shared.api.PageResult;\n"
+                + "import org.springframework.security.access.prepost.PreAuthorize;\n"
                 + "import org.springframework.web.bind.annotation.*;\n\n"
                 + "import java.util.List;\n"
                 + "import java.util.UUID;\n\n"
@@ -199,28 +202,34 @@ public class CodegenTemplateService {
                 + "        this.service = service;\n"
                 + "    }\n\n"
                 + "    @GetMapping(\"/page\")\n"
-                + "    public PageResult<" + table.className() + "> page(@RequestParam(defaultValue = \"1\") int page,\n"
-                + "                                               @RequestParam(defaultValue = \"10\") int size) {\n"
-                + "        return service.page(page, size);\n"
+                + "    @PreAuthorize(\"@permission.check('system:" + table.businessName() + ":list')\")\n"
+                + "    PageResult<" + table.className() + "> page(@RequestParam(defaultValue = \"1\") int page,\n"
+                + "                                               @RequestParam(defaultValue = \"10\") int pageSize) {\n"
+                + "        return service.page(page, pageSize);\n"
                 + "    }\n\n"
                 + "    @GetMapping\n"
-                + "    public List<" + table.className() + "> list() {\n"
+                + "    @PreAuthorize(\"@permission.check('system:" + table.businessName() + ":list')\")\n"
+                + "    List<" + table.className() + "> list() {\n"
                 + "        return service.list();\n"
                 + "    }\n\n"
                 + "    @GetMapping(\"/{id}\")\n"
-                + "    public " + table.className() + " get(@PathVariable UUID id) {\n"
+                + "    @PreAuthorize(\"@permission.check('system:" + table.businessName() + ":list')\")\n"
+                + "    " + table.className() + " get(@PathVariable UUID id) {\n"
                 + "        return service.get(id);\n"
                 + "    }\n\n"
                 + "    @PostMapping\n"
-                + "    public " + table.className() + " create(@RequestBody " + table.className() + " body) {\n"
+                + "    @PreAuthorize(\"@permission.check('system:" + table.businessName() + ":add')\")\n"
+                + "    " + table.className() + " create(@RequestBody " + table.className() + " body) {\n"
                 + "        return service.create(body);\n"
                 + "    }\n\n"
                 + "    @PutMapping(\"/{id}\")\n"
-                + "    public " + table.className() + " update(@PathVariable UUID id, @RequestBody " + table.className() + " body) {\n"
+                + "    @PreAuthorize(\"@permission.check('system:" + table.businessName() + ":edit')\")\n"
+                + "    " + table.className() + " update(@PathVariable UUID id, @RequestBody " + table.className() + " body) {\n"
                 + "        return service.update(id, body);\n"
                 + "    }\n\n"
                 + "    @DeleteMapping(\"/{id}\")\n"
-                + "    public void remove(@PathVariable UUID id) {\n"
+                + "    @PreAuthorize(\"@permission.check('system:" + table.businessName() + ":delete')\")\n"
+                + "    void remove(@PathVariable UUID id) {\n"
                 + "        service.remove(id);\n"
                 + "    }\n"
                 + "}\n";
@@ -239,13 +248,7 @@ public class CodegenTemplateService {
                 .map(col -> "  " + col.javaField() + (col.isRequired() == 1 ? "" : "?") + ": " + tsType(col.javaType()))
                 .collect(Collectors.joining("\n"));
 
-        var content = "import { api } from './client'\n\n"
-                + "export interface PageResult<T> {\n"
-                + "  items: T[]\n"
-                + "  total: number\n"
-                + "  page: number\n"
-                + "  size: number\n"
-                + "}\n\n"
+        var content = "import { api, type PageResult } from './client'\n\n"
                 + "export interface " + table.className() + " {\n"
                 + ifaceFields + "\n"
                 + "}\n\n"
@@ -314,7 +317,7 @@ public class CodegenTemplateService {
                 + "  loading.value = true\n"
                 + "  try {\n"
                 + "    const res = await " + table.businessName() + "Api.page({ page: pagination.page, size: pagination.pageSize })\n"
-                + "    rows.value = res.items\n"
+                + "    rows.value = res.records\n"
                 + "    pagination.itemCount = res.total\n"
                 + "  } finally {\n"
                 + "    loading.value = false\n"
@@ -323,17 +326,17 @@ public class CodegenTemplateService {
                 + "onMounted(() => { void load() })\n"
                 + "</script>\n\n"
                 + "<template>\n"
-                + "  <PageShell :title=\"'" + table.functionName() + "'\" :description=\"'" + table.tableComment() + "管理'\">\n"
+                + "  <PageShell :title=\"'" + table.functionName() + "'\" :description=\"'" + table.tableComment() + "??'\">\n"
                 + "    <div class=\"search-form\">\n"
                 + "      <NForm inline label-placement=\"left\">\n"
-                + (searchFields.isBlank() ? "        <!-- 可在代码生成器里勾选查询字段 -->\n" : searchFields + "\n")
+                + (searchFields.isBlank() ? "        <!-- ?????????????? -->\n" : searchFields + "\n")
                 + "      </NForm>\n"
                 + "    </div>\n"
                 + "    <NDataTable :columns=\"columns\" :data=\"rows\" :loading=\"loading\" />\n"
                 + "    <div class=\"pagination-container\">\n"
                 + "      <NPagination v-model:page=\"pagination.page\" v-model:page-size=\"pagination.pageSize\" :item-count=\"pagination.itemCount\" @update:page=\"load\" />\n"
                 + "    </div>\n"
-                + "    <NModal v-model:show=\"showModal\" preset=\"card\" :title=\"'编辑" + table.functionName() + "'\">\n"
+                + "    <NModal v-model:show=\"showModal\" preset=\"card\" :title=\"'??" + table.functionName() + "'\">\n"
                 + "      <NForm :model=\"formData\" label-placement=\"left\" label-width=\"96\">\n"
                 + formItems + "\n"
                 + "      </NForm>\n"
@@ -351,7 +354,7 @@ public class CodegenTemplateService {
 
     private CodegenFileView generateMenuSql(GenTableView table) {
         var parent = table.parentMenuId() == null || table.parentMenuId().isBlank() ? "NULL" : "'" + table.parentMenuId() + "'";
-        var content = "-- " + table.functionName() + " 菜单\n"
+        var content = "-- " + table.functionName() + " ??\n"
                 + "INSERT INTO sys_navigation (id, parent_id, name, type, sort, path, icon, permission, visible)\n"
                 + "VALUES (\n"
                 + "  gen_random_uuid(),\n"
@@ -374,7 +377,7 @@ public class CodegenTemplateService {
     }
 
     private CodegenFileView generateRouteSnippet(GenTableView table) {
-        var content = "// 在 platform-web/src/router/dynamic.ts 的 knownViews 中追加：\n"
+        var content = "// ? platform-web/src/router/dynamic.ts ? knownViews ????\n"
                 + "'/" + table.moduleName() + "/" + table.businessName() + "': () => import('@/views/" + table.moduleName() + "/" + table.className() + "View.vue'),\n";
 
         return new CodegenFileView(
@@ -387,23 +390,23 @@ public class CodegenTemplateService {
 
     private CodegenFileView generateReadme(GenTableView table) {
         var fieldLines = table.columns().stream()
-                .map(col -> "- `" + col.columnName() + "` (" + col.columnComment() + ") — 列表:"
+                .map(col -> "- `" + col.columnName() + "` (" + col.columnComment() + ") ? ??:"
                         + (col.isList() == 1 ? "Y" : "N")
-                        + " 表单:" + (col.isInsert() == 1 || col.isEdit() == 1 ? "Y" : "N")
-                        + " 查询:" + (col.isQuery() == 1 ? "Y" : "N")
-                        + " 控件:" + col.htmlType()
-                        + (col.dictType() == null ? "" : " 字典:" + col.dictType()))
+                        + " ??:" + (col.isInsert() == 1 || col.isEdit() == 1 ? "Y" : "N")
+                        + " ??:" + (col.isQuery() == 1 ? "Y" : "N")
+                        + " ??:" + col.htmlType()
+                        + (col.dictType() == null ? "" : " ??:" + col.dictType()))
                 .collect(Collectors.joining("\n"));
 
-        var content = "# " + table.functionName() + " 脚手架说明\n\n"
-                + "## 生成配置\n"
-                + "- 表名：`" + table.tableName() + "`\n"
-                + "- 实体：`" + table.className() + "`\n"
-                + "- 模块：`" + table.moduleName() + "`\n"
-                + "- 包名：`" + table.packageName() + "`\n"
-                + "- 预设：`" + table.preset() + "`\n"
-                + "- 父菜单：`" + (table.parentMenuId() == null ? "未设置" : table.parentMenuId()) + "`\n\n"
-                + "## 字段清单\n"
+        var content = "# " + table.functionName() + " ?????\n\n"
+                + "## ????\n"
+                + "- ???`" + table.tableName() + "`\n"
+                + "- ???`" + table.className() + "`\n"
+                + "- ???`" + table.moduleName() + "`\n"
+                + "- ???`" + table.packageName() + "`\n"
+                + "- ???`" + table.preset() + "`\n"
+                + "- ????`" + (table.parentMenuId() == null ? "???" : table.parentMenuId()) + "`\n\n"
+                + "## ????\n"
                 + fieldLines + "\n";
 
         return new CodegenFileView(
@@ -440,21 +443,25 @@ public class CodegenTemplateService {
         return "platform-backend/platform-core/src/main/java/" + table.packageName().replace('.', '/');
     }
 
-    private String pgType(String columnType, String javaType) {
+    private String mysqlType(String columnType, String javaType) {
         var type = columnType.toLowerCase(Locale.ROOT);
-        if (type.contains("uuid")) return "UUID";
+        if (type.contains("uuid") || "UUID".equals(javaType)) return "CHAR(36)";
         if (type.contains("varchar")) return columnType.toUpperCase(Locale.ROOT);
         if (type.contains("text")) return "TEXT";
-        if (type.contains("int")) return "INTEGER";
-        if (type.contains("bigint")) return "BIGINT";
-        if (type.contains("bool")) return "BOOLEAN";
+        if (type.contains("tinyint") || type.contains("bool")) return "TINYINT(1)";
+        if (type.contains("int")) return "INT";
+        if (type.contains("bigint") || "Long".equals(javaType)) return "BIGINT";
         if (type.contains("decimal") || type.contains("numeric")) return columnType.toUpperCase(Locale.ROOT);
-        if (type.contains("timestamp") || type.contains("datetime")) return "TIMESTAMPTZ";
-        if ("UUID".equals(javaType)) return "UUID";
-        if ("Integer".equals(javaType) || "Long".equals(javaType)) return "BIGINT";
-        if ("Boolean".equals(javaType)) return "BOOLEAN";
-        if ("Instant".equals(javaType) || "LocalDateTime".equals(javaType)) return "TIMESTAMPTZ";
+        if (type.contains("timestamp") || type.contains("datetime") || "Instant".equals(javaType) || "LocalDateTime".equals(javaType)) {
+            return "DATETIME";
+        }
+        if ("Integer".equals(javaType)) return "INT";
+        if ("Boolean".equals(javaType)) return "TINYINT(1)";
         return "VARCHAR(255)";
+    }
+
+    private String pgType(String columnType, String javaType) {
+        return mysqlType(columnType, javaType);
     }
 
     private String tsType(String javaType) {
@@ -475,13 +482,13 @@ public class CodegenTemplateService {
 
     private String renderSearchField(GenColumnView col) {
         return "        <NFormItem label=\"" + col.columnComment() + "\">\n"
-                + "          <NInput v-model:value=\"searchForm." + col.javaField() + "\" placeholder=\"请输入" + col.columnComment() + "\" clearable />\n"
+                + "          <NInput v-model:value=\"searchForm." + col.javaField() + "\" placeholder=\"???" + col.columnComment() + "\" clearable />\n"
                 + "        </NFormItem>";
     }
 
     private String renderFormField(GenColumnView col, boolean grid) {
         var inner = "        <NFormItem label=\"" + col.columnComment() + "\" path=\"" + col.javaField() + "\">\n"
-                + "          <NInput v-model:value=\"formData." + col.javaField() + "\" placeholder=\"请输入" + col.columnComment() + "\" />\n"
+                + "          <NInput v-model:value=\"formData." + col.javaField() + "\" placeholder=\"???" + col.columnComment() + "\" />\n"
                 + "        </NFormItem>";
         if (grid) {
             return "          <NGi>\n            " + inner + "\n          </NGi>";

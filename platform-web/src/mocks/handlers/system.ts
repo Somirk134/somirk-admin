@@ -154,8 +154,5 @@ export function handleSystem(method: string, path: string, init?: RequestInit) {
   const configValueMatch = path.match(/^\/api\/v1\/system\/configs\/value\/(.+)$/)
   if (configValueMatch && method === 'GET') { const row = db.configs.find(c => c.configKey === decodeURIComponent(configValueMatch[1])); return row?.configValue ?? null }
 
-  if (path === '/api/v1/system/oper-logs' && method === 'GET') return db.operLogs
-  if (path === '/api/v1/system/login-logs' && method === 'GET') return db.loginLogs
-
   return undefined
 }

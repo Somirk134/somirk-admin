@@ -3,7 +3,7 @@ package com.somirk.platform.core.monitor.service;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.monitor.model.LoginLogItemView;
-import com.somirk.platform.core.monitor.model.MonitorPageResult;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.monitor.model.OnlineUserView;
 import com.somirk.platform.core.monitor.model.OperLogItemView;
 import com.somirk.platform.core.monitor.support.MonitorSupport;
@@ -30,7 +30,7 @@ public class MonitorService {
         this.onlineSessionManager = onlineSessionManager;
     }
 
-    public MonitorPageResult<OperLogItemView> pageOperLogs(
+    public PageResult<OperLogItemView> pageOperLogs(
             int page, int pageSize, String title, String operName, Integer status) {
         var query = QueryWrapper.create().orderBy("created_at", false);
         if (title != null && !title.isBlank()) {
@@ -44,7 +44,7 @@ public class MonitorService {
             query.and("status = ?", dbStatus);
         }
         var result = operLogMapper.paginate(Page.of(page, pageSize), query);
-        return new MonitorPageResult<>(
+        return PageResult.of(
                 result.getRecords().stream().map(this::toOperLogItem).toList(),
                 result.getTotalRow());
     }
@@ -57,7 +57,7 @@ public class MonitorService {
         operLogMapper.deleteById(UUID.fromString(id));
     }
 
-    public MonitorPageResult<LoginLogItemView> pageLoginLogs(
+    public PageResult<LoginLogItemView> pageLoginLogs(
             int page, int pageSize, String username, Integer status) {
         var query = QueryWrapper.create().orderBy("created_at", false);
         if (username != null && !username.isBlank()) {
@@ -68,7 +68,7 @@ public class MonitorService {
             query.and("status = ?", dbStatus);
         }
         var result = loginLogMapper.paginate(Page.of(page, pageSize), query);
-        return new MonitorPageResult<>(
+        return PageResult.of(
                 result.getRecords().stream().map(this::toLoginLogItem).toList(),
                 result.getTotalRow());
     }

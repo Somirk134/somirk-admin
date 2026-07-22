@@ -1,12 +1,10 @@
 package com.somirk.platform.core.monitor;
 
 import com.somirk.platform.core.monitor.model.LoginLogItemView;
-import com.somirk.platform.core.monitor.model.MonitorPageResult;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.monitor.model.OnlineUserView;
 import com.somirk.platform.core.monitor.model.OperLogItemView;
 import com.somirk.platform.core.monitor.service.MonitorService;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,63 +26,63 @@ public class MonitorController {
 
     @GetMapping("/oper-logs")
     @PreAuthorize("@permission.check('system:operlog:list')")
-    ApiResponse<MonitorPageResult<OperLogItemView>> operLogs(
+    PageResult<OperLogItemView> operLogs(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize,
             @RequestParam(required = false) String title,
             @RequestParam(required = false) String operName,
             @RequestParam(required = false) Integer status) {
-        return ApiResponse.ok(monitorService.pageOperLogs(page, pageSize, title, operName, status), TraceId.current());
+        return monitorService.pageOperLogs(page, pageSize, title, operName, status);
     }
 
     @DeleteMapping("/oper-logs")
     @PreAuthorize("@permission.check('system:operlog:delete')")
-    ApiResponse<Void> cleanOperLogs() {
+    void cleanOperLogs() {
         monitorService.cleanOperLogs();
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @DeleteMapping("/oper-logs/{id}")
     @PreAuthorize("@permission.check('system:operlog:delete')")
-    ApiResponse<Void> deleteOperLog(@PathVariable String id) {
+    void deleteOperLog(@PathVariable String id) {
         monitorService.deleteOperLog(id);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @GetMapping("/login-logs")
     @PreAuthorize("@permission.check('system:loginlog:list')")
-    ApiResponse<MonitorPageResult<LoginLogItemView>> loginLogs(
+    PageResult<LoginLogItemView> loginLogs(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize,
             @RequestParam(required = false) String username,
             @RequestParam(required = false) Integer status) {
-        return ApiResponse.ok(monitorService.pageLoginLogs(page, pageSize, username, status), TraceId.current());
+        return monitorService.pageLoginLogs(page, pageSize, username, status);
     }
 
     @DeleteMapping("/login-logs")
     @PreAuthorize("@permission.check('system:loginlog:delete')")
-    ApiResponse<Void> cleanLoginLogs() {
+    void cleanLoginLogs() {
         monitorService.cleanLoginLogs();
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @DeleteMapping("/login-logs/{id}")
     @PreAuthorize("@permission.check('system:loginlog:delete')")
-    ApiResponse<Void> deleteLoginLog(@PathVariable String id) {
+    void deleteLoginLog(@PathVariable String id) {
         monitorService.deleteLoginLog(id);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @GetMapping("/online")
     @PreAuthorize("@permission.check('monitor:online:list')")
-    ApiResponse<List<OnlineUserView>> onlineList() {
-        return ApiResponse.ok(monitorService.listOnlineUsers(), TraceId.current());
+    List<OnlineUserView> onlineList() {
+        return monitorService.listOnlineUsers();
     }
 
     @DeleteMapping("/online/{tokenId}")
     @PreAuthorize("@permission.check('monitor:online:kick')")
-    ApiResponse<Void> kickOnline(@PathVariable String tokenId) {
+    void kickOnline(@PathVariable String tokenId) {
         monitorService.kickOnline(tokenId);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 }

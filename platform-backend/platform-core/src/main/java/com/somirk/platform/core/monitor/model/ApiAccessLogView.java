@@ -10,5 +10,5 @@ public record ApiAccessLogView(
         Integer success,
         Integer costTime,
         String ip,
-        Long userId) {
+        String userId) {
 }

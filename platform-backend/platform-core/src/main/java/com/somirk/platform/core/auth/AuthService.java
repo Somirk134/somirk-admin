@@ -1,5 +1,7 @@
 package com.somirk.platform.core.auth;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.auth.model.LoginConfig;
 import com.somirk.platform.core.auth.model.RegisterConfig;
@@ -41,12 +43,12 @@ public class AuthService {
     public String register(RegisterRequest request) {
         var config = authConfigSupport.registerConfig();
         if (!config.enabled()) {
-            throw new IllegalStateException("系统暂未开放注册");
+            throw ApiExceptions.conflict("系统暂未开放注册");
         }
 
         var username = request.username().trim();
         if (userMapper.selectOneByQuery(QueryWrapper.create().where("username = ?", username)) != null) {
-            throw new IllegalArgumentException("用户名已存在");
+            throw ApiExceptions.conflict("用户名已存在");
         }
         passwordPolicySupport.validate(request.password());
 

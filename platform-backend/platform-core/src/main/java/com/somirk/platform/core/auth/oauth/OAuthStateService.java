@@ -1,5 +1,7 @@
 package com.somirk.platform.core.auth.oauth;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -30,12 +32,12 @@ public class OAuthStateService {
 
     public String consumeRedirectUri(String state) {
         if (state == null || state.isBlank()) {
-            throw new IllegalArgumentException("无效的 OAuth state");
+            throw ApiExceptions.badRequest("无效的 OAuth state");
         }
         var redirectUri = load(state);
         delete(state);
         if (redirectUri == null) {
-            throw new IllegalArgumentException("OAuth state 已过期或无效");
+            throw ApiExceptions.badRequest("OAuth state 已过期或无效");
         }
         return redirectUri;
     }

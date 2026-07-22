@@ -1,5 +1,7 @@
 package com.somirk.platform.core.auth.captcha;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.somirk.platform.core.auth.support.AuthConfigSupport;
 import com.somirk.platform.core.integration.sms.SmsDispatchService;
 import org.slf4j.Logger;
@@ -94,14 +96,14 @@ public class CaptchaService {
 
     public CaptchaView createSms(String phone) {
         if (phone == null || phone.isBlank()) {
-            throw new IllegalArgumentException("请输入手机号");
+            throw ApiExceptions.badRequest("请输入手机号");
         }
         assertSmsRateLimit(phone.trim());
         var code = String.format("%06d", ThreadLocalRandom.current().nextInt(0, 1_000_000));
         var captchaId = UUID.randomUUID().toString();
         var result = smsDispatchService.sendVerifyCode(phone.trim(), code);
         if (!result.success()) {
-            throw new IllegalStateException(result.message() == null || result.message().isBlank()
+            throw ApiExceptions.conflict(result.message() == null || result.message().isBlank()
                     ? "短信发送失败"
                     : result.message());
         }
@@ -112,18 +114,18 @@ public class CaptchaService {
 
     public void checkSliderOrThrow(String captchaId, String submitted) {
         if (captchaId == null || captchaId.isBlank()) {
-            throw new IllegalArgumentException("验证码已失效，请刷新后重试");
+            throw ApiExceptions.badRequest("验证码已失效，请刷新后重试");
         }
         if (submitted == null || submitted.isBlank()) {
-            throw new IllegalArgumentException("请拖动滑块完成拼图");
+            throw ApiExceptions.badRequest("请拖动滑块完成拼图");
         }
         var type = loadMeta(captchaId);
         if (!"slider".equals(type)) {
-            throw new IllegalArgumentException("验证码已失效，请刷新后重试");
+            throw ApiExceptions.badRequest("验证码已失效，请刷新后重试");
         }
         var expected = load(captchaId);
         if (expected == null) {
-            throw new IllegalArgumentException("验证码已失效，请刷新后重试");
+            throw ApiExceptions.badRequest("验证码已失效，请刷新后重试");
         }
         log.info("滑块预校验 captchaId={} submittedX={}", captchaId, submitted.trim());
         verifySlider(expected, submitted.trim());
@@ -132,10 +134,10 @@ public class CaptchaService {
 
     public void verifyOrThrow(String captchaId, String code) {
         if (captchaId == null || captchaId.isBlank()) {
-            throw new IllegalArgumentException("验证码已失效，请刷新后重试");
+            throw ApiExceptions.badRequest("验证码已失效，请刷新后重试");
         }
         if (code == null || code.isBlank()) {
-            throw new IllegalArgumentException("请输入验证码");
+            throw ApiExceptions.badRequest("请输入验证码");
         }
         var type = loadMeta(captchaId);
         if (type == null) {
@@ -143,12 +145,12 @@ public class CaptchaService {
         }
         var expected = load(captchaId);
         if (expected == null) {
-            throw new IllegalArgumentException("验证码已失效，请刷新后重试");
+            throw ApiExceptions.badRequest("验证码已失效，请刷新后重试");
         }
         if ("slider".equals(type)) {
             verifySlider(expected, code.trim());
         } else if (!expected.equalsIgnoreCase(code.trim())) {
-            throw new IllegalArgumentException("验证码错误");
+            throw ApiExceptions.badRequest("验证码错误");
         }
         delete(captchaId);
     }
@@ -162,7 +164,7 @@ public class CaptchaService {
 
     private void verifySlider(String stored, String submitted) {
         if (!stored.startsWith("SLIDER:")) {
-            throw new IllegalArgumentException("验证码已失效，请刷新后重试");
+            throw ApiExceptions.badRequest("验证码已失效，请刷新后重试");
         }
         int targetX;
         int parsedX;
@@ -170,11 +172,11 @@ public class CaptchaService {
             targetX = Integer.parseInt(stored.substring("SLIDER:".length()));
             parsedX = Integer.parseInt(submitted);
         } catch (NumberFormatException exception) {
-            throw new IllegalArgumentException("滑块验证失败");
+            throw ApiExceptions.badRequest("滑块验证失败");
         }
         if (Math.abs(parsedX - targetX) > SLIDER_TOLERANCE) {
             log.warn("滑块预校验失败 targetX={} submitted={} diff={}", targetX, parsedX, Math.abs(parsedX - targetX));
-            throw new IllegalArgumentException("滑块验证失败，请重试");
+            throw ApiExceptions.badRequest("滑块验证失败，请重试");
         }
     }
 
@@ -182,13 +184,13 @@ public class CaptchaService {
         var key = SMS_RATE_PREFIX + phone;
         if (redisTemplate != null) {
             if (Boolean.TRUE.equals(redisTemplate.hasKey(key))) {
-                throw new IllegalStateException("发送过于频繁，请 60 秒后再试");
+                throw ApiExceptions.conflict("发送过于频繁，请 60 秒后再试");
             }
             return;
         }
         var entry = memoryMetaStore.get(key);
         if (entry != null && Instant.now().isBefore(entry.expiresAt())) {
-            throw new IllegalStateException("发送过于频繁，请 60 秒后再试");
+            throw ApiExceptions.conflict("发送过于频繁，请 60 秒后再试");
         }
     }
 
@@ -430,11 +432,11 @@ public class CaptchaService {
         try {
             var output = new ByteArrayOutputStream();
             if (!ImageIO.write(image, "png", output) || output.size() < 200) {
-                throw new IllegalStateException("验证码图片写出失败 size=" + output.size());
+                throw ApiExceptions.conflict("验证码图片写出失败 size=" + output.size());
             }
             return "data:image/png;base64," + Base64.getEncoder().encodeToString(output.toByteArray());
         } catch (IOException exception) {
-            throw new IllegalStateException("验证码图片生成失败", exception);
+            throw ApiExceptions.conflict("验证码图片生成失败: " + exception.getMessage());
         }
     }
 

@@ -2,8 +2,6 @@ package com.somirk.platform.core.file;
 
 import com.somirk.platform.core.file.model.FileConfigItemView;
 import com.somirk.platform.core.file.model.FileConfigTestView;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,40 +27,40 @@ public class FileConfigController {
 
     @GetMapping
     @PreAuthorize("@permission.check('system:fileconfig:list')")
-    ApiResponse<List<FileConfigItemView>> list() {
-        return ApiResponse.ok(fileConfigService.list(), TraceId.current());
+    List<FileConfigItemView> list() {
+        return fileConfigService.list();
     }
 
     @PostMapping
     @PreAuthorize("@permission.check('system:fileconfig:edit')")
-    ApiResponse<String> create(@RequestBody Map<String, Object> body) {
-        return ApiResponse.ok(fileConfigService.create(body), TraceId.current());
+    String create(@RequestBody Map<String, Object> body) {
+        return fileConfigService.create(body);
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("@permission.check('system:fileconfig:edit')")
-    ApiResponse<Void> update(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    void update(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
         fileConfigService.update(id, body);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("@permission.check('system:fileconfig:edit')")
-    ApiResponse<Void> remove(@PathVariable UUID id) {
+    void remove(@PathVariable UUID id) {
         fileConfigService.remove(id);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PostMapping("/{id}/master")
     @PreAuthorize("@permission.check('system:fileconfig:edit')")
-    ApiResponse<Void> setMaster(@PathVariable UUID id) {
+    void setMaster(@PathVariable UUID id) {
         fileConfigService.setMaster(id);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PostMapping("/{id}/test")
     @PreAuthorize("@permission.check('system:fileconfig:list')")
-    ApiResponse<FileConfigTestView> test(@PathVariable UUID id) {
-        return ApiResponse.ok(fileConfigService.test(id), TraceId.current());
+    FileConfigTestView test(@PathVariable UUID id) {
+        return fileConfigService.test(id);
     }
 }

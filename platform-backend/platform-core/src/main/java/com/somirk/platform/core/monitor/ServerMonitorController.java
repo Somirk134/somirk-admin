@@ -2,8 +2,6 @@ package com.somirk.platform.core.monitor;
 
 import com.somirk.platform.core.monitor.model.ServerInfoView;
 import com.somirk.platform.core.monitor.service.ServerMonitorService;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,7 +18,7 @@ public class ServerMonitorController {
 
     @GetMapping("/info")
     @PreAuthorize("@permission.check('monitor:server:view')")
-    ApiResponse<ServerInfoView> info() {
-        return ApiResponse.ok(serverMonitorService.info(), TraceId.current());
+    ServerInfoView info() {
+        return serverMonitorService.info();
     }
 }

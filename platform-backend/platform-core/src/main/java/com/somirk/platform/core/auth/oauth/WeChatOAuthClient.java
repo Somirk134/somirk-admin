@@ -1,5 +1,7 @@
 package com.somirk.platform.core.auth.oauth;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.somirk.platform.core.configgroup.runtime.ConfigJsonReader;
@@ -61,21 +63,21 @@ public class WeChatOAuthClient {
             var request = HttpRequest.newBuilder(uri).GET().timeout(Duration.ofSeconds(15)).build();
             var response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() >= 400) {
-                throw new IllegalStateException("微信授权失败");
+                throw ApiExceptions.conflict("微信授权失败");
             }
             JsonNode body = objectMapper.readTree(response.body());
             if (body.hasNonNull("errcode") && body.path("errcode").asInt() != 0) {
-                throw new IllegalStateException("微信授权失败：" + body.path("errmsg").asString(""));
+                throw ApiExceptions.conflict("微信授权失败：" + body.path("errmsg").asString(""));
             }
             return new OAuthProfile(
                     body.path("openid").asString(""),
                     body.path("unionid").asString(null),
                     null,
                     null);
-        } catch (IllegalStateException exception) {
+        } catch (com.somirk.platform.shared.api.BusinessException exception) {
             throw exception;
         } catch (Exception exception) {
-            throw new IllegalStateException("微信授权失败", exception);
+            throw ApiExceptions.conflict("微信授权失败: " + exception.getMessage(), exception);
         }
     }
 
@@ -86,11 +88,11 @@ public class WeChatOAuthClient {
 
     private JsonNode requireEnabled() {
         if (!enabled()) {
-            throw new IllegalStateException("微信登录未启用");
+            throw ApiExceptions.conflict("微信登录未启用");
         }
         var config = providerConfig();
         if (text(config, "appId").isBlank() || text(config, "appSecret").isBlank()) {
-            throw new IllegalStateException("请先配置微信 AppId 与 AppSecret");
+            throw ApiExceptions.conflict("请先配置微信 AppId 与 AppSecret");
         }
         return config;
     }

@@ -5,13 +5,12 @@ import com.somirk.platform.core.message.model.NoticeChannelOptionView;
 import com.somirk.platform.core.message.model.NoticeInboxView;
 import com.somirk.platform.core.message.model.NoticeSaveRequest;
 import com.somirk.platform.core.message.model.NoticeSendLogView;
-import com.somirk.platform.core.message.model.PageRecordsView;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.message.model.SysNoticeView;
 import com.somirk.platform.core.message.service.NoticeService;
 import com.somirk.platform.core.session.SessionSupport;
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -39,104 +38,104 @@ public class NoticeController {
     }
 
     @GetMapping("/my")
-    ApiResponse<PageRecordsView<NoticeInboxView>> myInbox(
+    PageResult<NoticeInboxView> myInbox(
             Authentication authentication,
             HttpServletRequest request,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize) {
         var userId = SessionSupport.requireUserId(request, authentication);
-        return ApiResponse.ok(noticeService.myInbox(userId, page, pageSize), TraceId.current());
+        return noticeService.myInbox(userId, page, pageSize);
     }
 
     @GetMapping("/my/unread-count")
-    ApiResponse<Long> unreadCount(Authentication authentication, HttpServletRequest request) {
+    Long unreadCount(Authentication authentication, HttpServletRequest request) {
         var userId = SessionSupport.requireUserId(request, authentication);
-        return ApiResponse.ok(noticeService.unreadCount(userId), TraceId.current());
+        return noticeService.unreadCount(userId);
     }
 
     @PostMapping("/my/{inboxId}/read")
-    ApiResponse<Void> markRead(
+    void markRead(
             @PathVariable UUID inboxId,
             Authentication authentication,
             HttpServletRequest request) {
         var userId = SessionSupport.requireUserId(request, authentication);
         noticeService.markRead(userId, inboxId);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @GetMapping("/page")
     @PreAuthorize("@permission.check('message:notice:list')")
-    ApiResponse<PageRecordsView<SysNoticeView>> page(
+    PageResult<SysNoticeView> page(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int pageSize,
             @RequestParam(required = false) String title,
             @RequestParam(required = false) Integer noticeType,
             @RequestParam(required = false) Integer status) {
-        return ApiResponse.ok(noticeService.page(page, pageSize, title, noticeType, status), TraceId.current());
+        return noticeService.page(page, pageSize, title, noticeType, status);
     }
 
     @GetMapping("/channels")
     @PreAuthorize("@permission.check('message:notice:list')")
-    ApiResponse<List<NoticeChannelOptionView>> channels() {
-        return ApiResponse.ok(noticeService.channels(), TraceId.current());
+    List<NoticeChannelOptionView> channels() {
+        return noticeService.channels();
     }
 
     @GetMapping("/{id}/send-logs")
     @PreAuthorize("@permission.check('message:notice:list')")
-    ApiResponse<List<NoticeSendLogView>> sendLogs(@PathVariable UUID id) {
-        return ApiResponse.ok(noticeService.sendLogs(id), TraceId.current());
+    List<NoticeSendLogView> sendLogs(@PathVariable UUID id) {
+        return noticeService.sendLogs(id);
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("@permission.check('message:notice:list')")
-    ApiResponse<SysNoticeView> detail(@PathVariable UUID id) {
-        return ApiResponse.ok(noticeService.detail(id), TraceId.current());
+    SysNoticeView detail(@PathVariable UUID id) {
+        return noticeService.detail(id);
     }
 
     @PostMapping
     @PreAuthorize("@permission.check('message:notice:add')")
-    ApiResponse<Void> create(
+    void create(
             Authentication authentication,
             HttpServletRequest request,
-            @RequestBody NoticeSaveRequest body) {
+            @Valid @RequestBody NoticeSaveRequest body) {
         var userId = SessionSupport.requireUserId(request, authentication);
         var profile = identityService.requireUserProfile(userId);
         noticeService.create(body, profile.username());
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("@permission.check('message:notice:edit')")
-    ApiResponse<Void> update(@PathVariable UUID id, @RequestBody NoticeSaveRequest body) {
+    void update(@PathVariable UUID id, @Valid @RequestBody NoticeSaveRequest body) {
         noticeService.update(id, body);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("@permission.check('message:notice:delete')")
-    ApiResponse<Void> remove(@PathVariable UUID id) {
+    void remove(@PathVariable UUID id) {
         noticeService.remove(id);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PostMapping("/{id}/publish")
     @PreAuthorize("@permission.check('message:notice:edit')")
-    ApiResponse<Void> publish(@PathVariable UUID id) {
+    void publish(@PathVariable UUID id) {
         noticeService.publish(id);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PostMapping("/{id}/resend")
     @PreAuthorize("@permission.check('message:notice:edit')")
-    ApiResponse<Void> resend(@PathVariable UUID id) {
+    void resend(@PathVariable UUID id) {
         noticeService.resend(id);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 
     @PostMapping("/{id}/retry")
     @PreAuthorize("@permission.check('message:notice:edit')")
-    ApiResponse<Void> retry(@PathVariable UUID id, @RequestParam String channel) {
+    void retry(@PathVariable UUID id, @RequestParam String channel) {
         noticeService.retry(id, channel);
-        return ApiResponse.ok(null, TraceId.current());
+        
     }
 }

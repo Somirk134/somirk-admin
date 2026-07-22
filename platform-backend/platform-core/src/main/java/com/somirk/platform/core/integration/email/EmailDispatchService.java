@@ -1,5 +1,7 @@
 package com.somirk.platform.core.integration.email;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.somirk.platform.core.configgroup.runtime.ConfigJsonReader;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
@@ -25,7 +27,7 @@ public class EmailDispatchService {
 
     public void send(String to, String subject, String htmlOrText) {
         if (to == null || to.isBlank()) {
-            throw new IllegalArgumentException("收件人邮箱不能为空");
+            throw ApiExceptions.conflict("收件人邮箱不能为空");
         }
         JsonNode config = requireEmailConfig();
         String host = text(config, "host");
@@ -51,20 +53,20 @@ public class EmailDispatchService {
             log.info("邮件已发送至 {}", to);
         } catch (Exception e) {
             log.warn("邮件发送失败: {}", e.getMessage());
-            throw new IllegalStateException("邮件发送失败：" + e.getMessage());
+            throw ApiExceptions.conflict("邮件发送失败：" + e.getMessage(), e);
         }
     }
 
     private JsonNode requireEmailConfig() {
         JsonNode config = configReader.read("email");
         if (config == null) {
-            throw new IllegalStateException("请先配置并保存邮件参数");
+            throw ApiExceptions.conflict("请先配置并保存邮件参数");
         }
         if (!config.path("enabled").asBoolean(false)) {
-            throw new IllegalStateException("请先启用邮件配置后再发送");
+            throw ApiExceptions.conflict("请先启用邮件配置后再发送");
         }
         if (text(config, "host").isBlank()) {
-            throw new IllegalStateException("请先填写 SMTP 服务器地址");
+            throw ApiExceptions.conflict("请先填写 SMTP 服务器地址");
         }
         return config;
     }

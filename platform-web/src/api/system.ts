@@ -126,7 +126,5 @@ export const systemApi = {
   dictData: (typeCode: string) => api<DictData[]>(`/api/v1/system/dict/data/${typeCode}`),
   createDictData: (body: Record<string, unknown>) => api<string>('/api/v1/system/dict/data', { method: 'POST', headers: jsonHeaders, body: JSON.stringify(body) }),
   updateDictData: (id: string, body: Record<string, unknown>) => api<void>(`/api/v1/system/dict/data/${id}`, { method: 'PUT', headers: jsonHeaders, body: JSON.stringify(body) }),
-  deleteDictData: (id: string) => api<void>(`/api/v1/system/dict/data/${id}`, { method: 'DELETE' }),
-  operLogs: () => api<OperLog[]>('/api/v1/system/oper-logs'),
-  loginLogs: () => api<LoginLog[]>('/api/v1/system/login-logs')
+  deleteDictData: (id: string) => api<void>(`/api/v1/system/dict/data/${id}`, { method: 'DELETE' })
 }

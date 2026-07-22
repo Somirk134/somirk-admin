@@ -1,5 +1,7 @@
 package com.somirk.platform.core.codegen.service;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.codegen.entity.GenColumnEntity;
 import com.somirk.platform.core.codegen.entity.GenTableEntity;
@@ -8,7 +10,7 @@ import com.somirk.platform.core.codegen.mapper.GenColumnMapper;
 import com.somirk.platform.core.codegen.mapper.GenTableMapper;
 import com.somirk.platform.core.codegen.model.CodegenDownloadResponse;
 import com.somirk.platform.core.codegen.model.CodegenDdlResponse;
-import com.somirk.platform.core.codegen.model.CodegenPageResult;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.codegen.model.CodegenPreviewResponse;
 import com.somirk.platform.core.codegen.model.DatabaseTableView;
 import com.somirk.platform.core.codegen.model.GenColumnView;
@@ -48,7 +50,7 @@ public class CodegenService {
         this.templateService = templateService;
     }
 
-    public CodegenPageResult<DatabaseTableView> listDatabaseTables(int page, int pageSize, String tableName) {
+    public PageResult<DatabaseTableView> listDatabaseTables(int page, int pageSize, String tableName) {
         var imported = importedTableNames();
         var keyword = tableName == null ? "" : tableName.trim().toLowerCase(Locale.ROOT);
         var filtered = metadataMapper.selectDatabaseTables().stream()
@@ -60,7 +62,7 @@ public class CodegenService {
         return paginate(filtered, page, pageSize);
     }
 
-    public CodegenPageResult<GenTableView> pageImportedTables(int page, int pageSize, String tableName) {
+    public PageResult<GenTableView> pageImportedTables(int page, int pageSize, String tableName) {
         var keyword = tableName == null ? "" : tableName.trim().toLowerCase(Locale.ROOT);
         var tables = tableMapper.selectListByQuery(QueryWrapper.create().orderBy("created_at", false));
         var filtered = tables.stream()
@@ -155,7 +157,7 @@ public class CodegenService {
         var table = requireTable(id);
         var columns = metadataMapper.selectTableColumns(table.getTableName());
         if (columns.isEmpty()) {
-            throw new IllegalArgumentException("源数据表不存在");
+            throw ApiExceptions.notFound("源数据表不存在");
         }
         var meta = metadataMapper.selectDatabaseTables().stream()
                 .filter(item -> item.tableName().equals(table.getTableName()))
@@ -208,7 +210,7 @@ public class CodegenService {
     private GenTableEntity requireTable(UUID id) {
         var table = tableMapper.selectOneById(id);
         if (table == null) {
-            throw new IllegalArgumentException("生成配置不存在");
+            throw ApiExceptions.notFound("生成配置不存在");
         }
         return table;
     }
@@ -259,12 +261,12 @@ public class CodegenService {
         return "Somirk";
     }
 
-    private <T> CodegenPageResult<T> paginate(List<T> items, int page, int pageSize) {
+    private <T> PageResult<T> paginate(List<T> items, int page, int pageSize) {
         var safePage = Math.max(page, 1);
         var safeSize = Math.max(pageSize, 1);
         var start = (safePage - 1) * safeSize;
         var end = Math.min(start + safeSize, items.size());
         var records = start >= items.size() ? List.<T>of() : items.subList(start, end);
-        return new CodegenPageResult<>(records, items.size());
+        return PageResult.of(records, items.size());
     }
 }

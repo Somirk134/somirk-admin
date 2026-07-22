@@ -1,9 +1,11 @@
 package com.somirk.platform.core.monitor.service;
 
+import com.somirk.platform.shared.api.ApiExceptions;
+
 import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.monitor.entity.SysServer;
 import com.somirk.platform.core.monitor.mapper.SysServerMapper;
-import com.somirk.platform.core.monitor.model.MonitorPageResult;
+import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.monitor.model.ServerManagerSaveRequest;
 import com.somirk.platform.core.monitor.model.ServerManagerView;
 import com.somirk.platform.core.monitor.model.ServerTestConnectionRequest;
@@ -34,7 +36,7 @@ public class ServerManagerService {
         this.serverMapper = serverMapper;
     }
 
-    public MonitorPageResult<ServerManagerView> page(int page, int pageSize, String name, Integer status) {
+    public PageResult<ServerManagerView> page(int page, int pageSize, String name, Integer status) {
         var query = QueryWrapper.create().from(SysServer.class);
         if (StringUtils.hasText(name)) {
             query.and("name LIKE ?", "%" + name.trim() + "%");
@@ -50,7 +52,7 @@ public class ServerManagerService {
         int to = Math.min(total, from + pageSize);
         var records = from >= total ? List.<ServerManagerView>of()
                 : all.subList(from, to).stream().map(this::toView).toList();
-        return new MonitorPageResult<>(records, total);
+        return PageResult.of(records, total);
     }
 
     public List<ServerManagerView> listEnabled() {
@@ -66,7 +68,7 @@ public class ServerManagerService {
     public SysServer requireServer(UUID id) {
         var server = serverMapper.selectOneById(id);
         if (server == null) {
-            throw new IllegalArgumentException("服务器不存在");
+            throw ApiExceptions.notFound("服务器不存在");
         }
         return server;
     }
@@ -123,7 +125,7 @@ public class ServerManagerService {
 
     public boolean testByParams(ServerTestConnectionRequest request) {
         if (request == null || !StringUtils.hasText(request.host()) || !StringUtils.hasText(request.username())) {
-            throw new IllegalArgumentException("主机与用户名不能为空");
+            throw ApiExceptions.conflict("主机与用户名不能为空");
         }
         int port = request.port() == null ? 22 : request.port();
         int authType = request.authType() == null ? 1 : request.authType();
@@ -181,14 +183,14 @@ public class ServerManagerService {
     private void validate(ServerManagerSaveRequest request, boolean creating) {
         if (request == null || !StringUtils.hasText(request.name()) || !StringUtils.hasText(request.host())
                 || !StringUtils.hasText(request.username())) {
-            throw new IllegalArgumentException("名称、地址、用户名不能为空");
+            throw ApiExceptions.conflict("名称、地址、用户名不能为空");
         }
         int authType = request.authType() == null ? 1 : request.authType();
         if (creating && authType == 1 && !StringUtils.hasText(request.password())) {
-            throw new IllegalArgumentException("请输入密码");
+            throw ApiExceptions.badRequest("请输入密码");
         }
         if (creating && authType == 2 && !StringUtils.hasText(request.privateKey())) {
-            throw new IllegalArgumentException("请输入私钥");
+            throw ApiExceptions.badRequest("请输入私钥");
         }
     }
 

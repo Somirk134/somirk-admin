@@ -5,10 +5,12 @@ import com.somirk.platform.core.file.config.FileStorageProperties;
 import com.somirk.platform.core.file.entity.SysFile;
 import com.somirk.platform.core.file.mapper.SysFileMapper;
 import com.somirk.platform.core.file.model.FileItemView;
-import com.somirk.platform.core.file.model.FilePageResult;
 import com.somirk.platform.core.file.model.FileUploadRequest;
 import com.somirk.platform.core.file.model.FileUploadResult;
 import com.somirk.platform.core.file.storage.ObjectStorageFactory;
+import com.somirk.platform.shared.api.ApiExceptions;
+import com.somirk.platform.shared.api.BusinessException;
+import com.somirk.platform.shared.api.PageResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -45,7 +47,7 @@ public class FileService {
                 .toList();
     }
 
-    public FilePageResult page(Integer page, Integer pageSize, String groupId, String fileCategory, String originalName) {
+    public PageResult<FileItemView> page(Integer page, Integer pageSize, String groupId, String fileCategory, String originalName) {
         int p = page == null || page < 1 ? 1 : page;
         int size = pageSize == null || pageSize < 1 ? 10 : pageSize;
         var rows = fileMapper.selectListByQuery(QueryWrapper.create().orderBy("created_at", false)).stream()
@@ -57,13 +59,13 @@ public class FileService {
         int from = Math.min((p - 1) * size, rows.size());
         int to = Math.min(from + size, rows.size());
         var records = rows.subList(from, to).stream().map(this::toView).toList();
-        return new FilePageResult(records, total);
+        return PageResult.of(records, total, p, size);
     }
 
     @Transactional
     public FileUploadResult upload(MultipartFile file, String groupId) {
         if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException("请选择文件");
+            throw ApiExceptions.badRequest("请选择文件");
         }
         try {
             UUID id = UUID.randomUUID();
@@ -88,10 +90,10 @@ public class FileService {
             row.setCreatedAt(Instant.now());
             fileMapper.insert(row);
             return new FileUploadResult(id.toString(), stored.url());
-        } catch (IllegalArgumentException | IllegalStateException e) {
+        } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalStateException("文件上传失败：" + e.getMessage(), e);
+            throw ApiExceptions.conflict("文件上传失败: " + e.getMessage());
         }
     }
 
@@ -125,17 +127,17 @@ public class FileService {
             row.setCreatedAt(Instant.now());
             fileMapper.insert(row);
             return new FileUploadResult(id.toString(), stored.url());
-        } catch (IllegalArgumentException | IllegalStateException e) {
+        } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalStateException("文件上传失败：" + e.getMessage(), e);
+            throw ApiExceptions.conflict("文件上传失败: " + e.getMessage());
         }
     }
 
     public void rename(UUID id, String name) {
         var row = require(id);
         if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("文件名不能为空");
+            throw ApiExceptions.badRequest("文件名不能为空");
         }
         row.setName(name.trim());
         fileMapper.update(row);
@@ -180,7 +182,7 @@ public class FileService {
     private SysFile require(UUID id) {
         var row = fileMapper.selectOneById(id);
         if (row == null) {
-            throw new IllegalArgumentException("文件不存在");
+            throw ApiExceptions.notFound("文件不存在");
         }
         return row;
     }

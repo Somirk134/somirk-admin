@@ -13,7 +13,10 @@ import com.somirk.platform.core.system.mapper.SystemQueryMapper;
 import com.somirk.platform.core.system.model.DeptSaveRequest;
 import com.somirk.platform.core.system.model.MenuSaveRequest;
 import com.somirk.platform.core.system.model.RoleSaveRequest;
+import com.somirk.platform.core.system.model.SystemRoleView;
+import com.somirk.platform.core.system.model.SystemUserView;
 import com.somirk.platform.core.system.model.UserSaveRequest;
+import com.somirk.platform.shared.api.ApiExceptions;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -23,6 +26,8 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,31 +61,31 @@ public class SystemAdminService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    public List<Map<String, Object>> listUsers() {
+    public List<SystemUserView> listUsers() {
+        var roleIdsByUser = groupRoleIdsByUser();
         return queryMapper.selectUsers().stream().map(row -> {
             var userId = asUuid(get(row, "id"));
-            var map = new LinkedHashMap<String, Object>();
-            map.put("id", userId.toString());
-            map.put("username", asString(get(row, "username")));
-            map.put("displayName", asString(get(row, "displayName")));
-            map.put("email", asString(get(row, "email")));
-            map.put("phone", nullableString(get(row, "phone")));
-            map.put("gender", asInt(get(row, "gender"), 0));
-            map.put("status", asString(get(row, "status")));
-            map.put("isQuit", toBoolean(get(row, "isQuit")));
             var deptId = get(row, "deptId");
-            map.put("deptId", deptId == null ? null : asUuid(deptId).toString());
-            map.put("deptName", asString(get(row, "deptName")));
-            map.put("roleIds", queryMapper.selectRoleIdsByUserId(userId.toString()));
-            map.put("createdAt", formatDateTime(get(row, "createdAt")));
-            return (Map<String, Object>) map;
+            return new SystemUserView(
+                    userId.toString(),
+                    asString(get(row, "username")),
+                    asString(get(row, "displayName")),
+                    asString(get(row, "email")),
+                    nullableString(get(row, "phone")),
+                    asInt(get(row, "gender"), 0),
+                    asString(get(row, "status")),
+                    toBoolean(get(row, "isQuit")),
+                    deptId == null ? null : asUuid(deptId).toString(),
+                    asString(get(row, "deptName")),
+                    roleIdsByUser.getOrDefault(userId.toString(), List.of()),
+                    formatDateTime(get(row, "createdAt")));
         }).toList();
     }
 
     @Transactional
     public UUID createUser(UserSaveRequest request) {
         if (userMapper.selectOneByQuery(QueryWrapper.create().where("username = ?", request.username())) != null) {
-            throw new IllegalArgumentException("用户名已存在");
+            throw ApiExceptions.conflict("用户名已存在");
         }
         var userId = UUID.randomUUID();
         var user = new SysUser();
@@ -130,7 +135,7 @@ public class SystemAdminService {
     public void deleteUser(UUID userId) {
         var user = requireUser(userId);
         if ("admin".equals(user.getUsername())) {
-            throw new IllegalArgumentException("不能删除超级管理员账号");
+            throw ApiExceptions.conflict("不能删除超级管理员账号");
         }
         jdbcTemplate.update("DELETE FROM sys_user_role WHERE user_id = ?", asJdbcId(userId));
         userMapper.deleteById(userId);
@@ -140,7 +145,7 @@ public class SystemAdminService {
     public void approveUser(UUID userId) {
         var user = requireUser(userId);
         if (!"PENDING".equals(user.getStatus())) {
-            throw new IllegalArgumentException("仅待审核用户可通过审核");
+            throw ApiExceptions.conflict("仅待审核用户可通过审核");
         }
         user.setStatus("ACTIVE");
         userMapper.update(user);
@@ -150,7 +155,7 @@ public class SystemAdminService {
     public void rejectUser(UUID userId) {
         var user = requireUser(userId);
         if (!"PENDING".equals(user.getStatus())) {
-            throw new IllegalArgumentException("仅待审核用户可拒绝审核");
+            throw ApiExceptions.conflict("仅待审核用户可拒绝审核");
         }
         user.setStatus("REJECTED");
         userMapper.update(user);
@@ -160,7 +165,7 @@ public class SystemAdminService {
     public void resetUserPassword(UUID userId) {
         var user = requireUser(userId);
         if ("PENDING".equals(user.getStatus())) {
-            throw new IllegalArgumentException("待审核用户不能重置密码");
+            throw ApiExceptions.conflict("待审核用户不能重置密码");
         }
         user.setPasswordHash(passwordEncoder.encode(DEFAULT_PASSWORD));
         userMapper.update(user);
@@ -173,22 +178,22 @@ public class SystemAdminService {
         userMapper.update(user);
     }
 
-    public List<Map<String, Object>> listRoles() {
+    public List<SystemRoleView> listRoles() {
+        var permissionsByRole = groupPermissionCodesByRole();
         return queryMapper.selectRoles().stream().map(row -> {
             var roleId = asUuid(get(row, "id"));
-            var map = new LinkedHashMap<String, Object>();
-            map.put("id", roleId.toString());
-            map.put("code", asString(get(row, "code")));
-            map.put("name", asString(get(row, "name")));
-            map.put("builtIn", toBoolean(get(row, "builtIn")));
-            map.put("memberCount", asInt(get(row, "memberCount"), 0));
-            map.put("permissionCodes", queryMapper.selectPermissionCodesByRoleId(roleId.toString()));
-            map.put("dataScope", asString(get(row, "dataScope"), "ALL"));
-            map.put("sort", asInt(get(row, "sort"), 0));
-            map.put("status", asString(get(row, "status"), "ACTIVE"));
-            map.put("remark", nullableString(get(row, "remark")));
-            map.put("createdAt", formatDateTime(get(row, "createdAt")));
-            return (Map<String, Object>) map;
+            return new SystemRoleView(
+                    roleId.toString(),
+                    asString(get(row, "code")),
+                    asString(get(row, "name")),
+                    toBoolean(get(row, "builtIn")),
+                    asInt(get(row, "memberCount"), 0),
+                    permissionsByRole.getOrDefault(roleId.toString(), List.of()),
+                    asString(get(row, "dataScope"), "ALL"),
+                    asInt(get(row, "sort"), 0),
+                    asString(get(row, "status"), "ACTIVE"),
+                    nullableString(get(row, "remark")),
+                    formatDateTime(get(row, "createdAt")));
         }).toList();
     }
 
@@ -238,16 +243,16 @@ public class SystemAdminService {
         Integer builtIn = jdbcTemplate.queryForObject(
                 "SELECT built_in FROM sys_role WHERE id = ?", Integer.class, asJdbcId(roleId));
         if (builtIn == null) {
-            throw new IllegalArgumentException("角色不存在");
+            throw ApiExceptions.notFound("角色不存在");
         }
         if (builtIn != 0) {
-            throw new IllegalArgumentException("内置角色不能删除");
+            throw ApiExceptions.conflict("内置角色不能删除");
         }
         jdbcTemplate.update("DELETE FROM sys_role_permission WHERE role_id = ?", asJdbcId(roleId));
         jdbcTemplate.update("DELETE FROM sys_user_role WHERE role_id = ?", asJdbcId(roleId));
         int deleted = jdbcTemplate.update("DELETE FROM sys_role WHERE id = ? AND built_in = 0", asJdbcId(roleId));
         if (deleted == 0) {
-            throw new IllegalArgumentException("角色删除失败");
+            throw ApiExceptions.conflict("角色删除失败");
         }
     }
 
@@ -310,7 +315,7 @@ public class SystemAdminService {
     public void updateDept(UUID id, DeptSaveRequest request) {
         var dept = deptMapper.selectOneById(id);
         if (dept == null) {
-            throw new IllegalArgumentException("部门不存在");
+            throw ApiExceptions.notFound("部门不存在");
         }
         dept.setParentId(request.parentId());
         dept.setName(request.name());
@@ -326,7 +331,7 @@ public class SystemAdminService {
     private SysUser requireUser(UUID userId) {
         var user = userMapper.selectOneById(userId);
         if (user == null) {
-            throw new IllegalArgumentException("用户不存在");
+            throw ApiExceptions.notFound("用户不存在");
         }
         return user;
     }
@@ -382,7 +387,7 @@ public class SystemAdminService {
             return uuid;
         }
         if (value == null) {
-            throw new IllegalArgumentException("缺少 id");
+            throw ApiExceptions.badRequest("缺少 id");
         }
         return UUID.fromString(value.toString());
     }
@@ -446,5 +451,25 @@ public class SystemAdminService {
             return text.substring(0, 19).replace('T', ' ');
         }
         return text;
+    }
+
+    private Map<String, List<String>> groupRoleIdsByUser() {
+        var grouped = new HashMap<String, List<String>>();
+        for (var row : queryMapper.selectAllUserRoles()) {
+            var userId = asString(get(row, "userId"));
+            var roleId = asString(get(row, "roleId"));
+            grouped.computeIfAbsent(userId, ignored -> new ArrayList<>()).add(roleId);
+        }
+        return grouped;
+    }
+
+    private Map<String, List<String>> groupPermissionCodesByRole() {
+        var grouped = new HashMap<String, List<String>>();
+        for (var row : queryMapper.selectAllRolePermissions()) {
+            var roleId = asString(get(row, "roleId"));
+            var code = asString(get(row, "permissionCode"));
+            grouped.computeIfAbsent(roleId, ignored -> new ArrayList<>()).add(code);
+        }
+        return grouped;
     }
 }

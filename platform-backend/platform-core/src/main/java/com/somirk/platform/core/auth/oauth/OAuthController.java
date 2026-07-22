@@ -1,7 +1,5 @@
 package com.somirk.platform.core.auth.oauth;
 
-import com.somirk.platform.shared.api.ApiResponse;
-import com.somirk.platform.shared.api.TraceId;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,16 +22,16 @@ public class OAuthController {
     }
 
     @GetMapping("/providers")
-    ApiResponse<List<Map<String, Object>>> providers() {
-        return ApiResponse.ok(oauthLoginService.providers(), TraceId.current());
+    List<Map<String, Object>> providers() {
+        return oauthLoginService.providers();
     }
 
     @GetMapping("/authorize/{provider}")
-    ApiResponse<Map<String, String>> authorize(
+    Map<String, String> authorize(
             @PathVariable String provider,
             @RequestParam String redirectUri,
             HttpServletRequest request) {
-        return ApiResponse.ok(oauthLoginService.authorize(provider, redirectUri, request), TraceId.current());
+        return oauthLoginService.authorize(provider, redirectUri, request);
     }
 
     @GetMapping("/callback/{provider}")
