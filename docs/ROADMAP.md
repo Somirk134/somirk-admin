@@ -133,11 +133,11 @@
 
 ## 技术债与优化（随时可做）
 
-- [ ] 接入 springdoc OpenAPI（README 曾提及，当前未引入依赖）
+- [x] 接入 springdoc OpenAPI（`/swagger-ui.html`，`SPRINGDOC_ENABLED=false` 可关闭）
 - [x] 用户列表分页与统一分页响应（`PageResult`）
 - [x] 全局异常与 API 响应统一（`ApiResponse` / `ProblemDetail` / `ApiExceptions`）
 - [ ] 菜单管理树形拖拽排序
-- [ ] 单元测试覆盖 `SystemAdminService`
+- [x] 单元测试覆盖 `SystemAdminService` 核心业务规则
 - [ ] E2E：Playwright 登录 + 系统管理冒烟
 
 ---
@@ -151,4 +151,4 @@
 
 ---
 
-*最后更新：API 标准化收尾 + 文档同步（阶段 H–K 已实现，L 部分完成）*
+*最后更新：springdoc OpenAPI + SystemAdminService 单测*

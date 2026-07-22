@@ -87,6 +87,8 @@ Somirk-Admin/
 
 业务异常工厂：`ApiExceptions.notFound` / `badRequest` / `conflict` / `forbidden` / `unauthorized` / `internal`（均支持 `detail, cause` 重载）。全局处理见 `ApiExceptionHandler`。
 
+**OpenAPI**：启动后访问 `/swagger-ui.html`（`springdoc-openapi` 3.x）；生产环境可设 `SPRINGDOC_ENABLED=false` 关闭。
+
 ## 6. 前端架构
 
 ```

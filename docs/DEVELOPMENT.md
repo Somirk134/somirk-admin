@@ -61,6 +61,10 @@ docker compose -f deploy/compose.yml up -d
 # 后端测试
 mvn -pl platform-backend/platform-boot -am test
 
+# API 文档（后端启动后）
+# Swagger UI: http://localhost:8080/swagger-ui.html
+# OpenAPI JSON: http://localhost:8080/v3/api-docs
+
 # 前端类型检查
 cd platform-web
 pnpm exec vue-tsc --noEmit
