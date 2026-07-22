@@ -37,10 +37,22 @@ export interface FileConfigItem {
   remark: string
 }
 
+export interface FileConfigSaveBody {
+  name: string
+  storageType: string
+  endpoint?: string
+  bucket?: string
+  accessKey?: string
+  secretKey?: string
+  region?: string
+  domain?: string
+  remark?: string
+}
+
 export const fileConfigApi = {
   list: () => api<FileConfigItem[]>('/api/v1/file-configs'),
-  create: (body: Record<string, unknown>) => api<string>('/api/v1/file-configs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
-  update: (id: string, body: Record<string, unknown>) => api<void>('/api/v1/file-configs/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  create: (body: FileConfigSaveBody) => api<string>('/api/v1/file-configs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  update: (id: string, body: Partial<FileConfigSaveBody>) => api<void>('/api/v1/file-configs/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   remove: (id: string) => api<void>('/api/v1/file-configs/' + id, { method: 'DELETE' }),
   setMaster: (id: string) => api<void>('/api/v1/file-configs/' + id + '/master', { method: 'POST' }),
   test: (id: string) => api<{ success: boolean; message: string }>('/api/v1/file-configs/' + id + '/test', { method: 'POST' })

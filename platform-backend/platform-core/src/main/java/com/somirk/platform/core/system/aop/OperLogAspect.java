@@ -1,7 +1,7 @@
 package com.somirk.platform.core.system.aop;
 
 import com.somirk.platform.core.identity.model.PlatformUserDetails;
-import com.somirk.platform.core.system.service.LogRecordService;
+import com.somirk.platform.core.system.support.OperLogRecordAsyncService;
 import com.somirk.platform.core.system.support.ClientIpSupport;
 import jakarta.servlet.http.HttpServletRequest;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -17,10 +17,10 @@ import java.util.UUID;
 @Aspect
 @Component
 public class OperLogAspect {
-    private final LogRecordService logRecordService;
+    private final OperLogRecordAsyncService operLogRecordAsyncService;
 
-    public OperLogAspect(LogRecordService logRecordService) {
-        this.logRecordService = logRecordService;
+    public OperLogAspect(OperLogRecordAsyncService operLogRecordAsyncService) {
+        this.operLogRecordAsyncService = operLogRecordAsyncService;
     }
 
     @Around("execution(* com.somirk.platform.core.system.System*Controller.*(..))")
@@ -36,7 +36,7 @@ public class OperLogAspect {
         var subject = currentSubject();
         try {
             var result = joinPoint.proceed();
-            logRecordService.recordOper(
+            operLogRecordAsyncService.recordOperAsync(
                     subject.userId(),
                     subject.username(),
                     module,
@@ -49,7 +49,7 @@ public class OperLogAspect {
                     System.currentTimeMillis() - started);
             return result;
         } catch (Throwable error) {
-            logRecordService.recordOper(
+            operLogRecordAsyncService.recordOperAsync(
                     subject.userId(),
                     subject.username(),
                     module,

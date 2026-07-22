@@ -1,6 +1,7 @@
 package com.somirk.platform.core.integration.payment;
 
 import com.somirk.platform.core.integration.payment.entity.SysPayOrder;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,21 +24,20 @@ public class PaymentController {
 
     @PostMapping("/test")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    PaymentTestResult test(@RequestBody Map<String, String> body) {
-        return paymentDispatchService.test(body == null ? null : body.get("type"));
+    PaymentTestResult test(@Valid @RequestBody PaymentTestRequest body) {
+        return paymentDispatchService.test(body == null ? null : body.type());
     }
 
     @GetMapping("/{orderNo}")
     @PreAuthorize("@permission.check('system:settings:view')")
-    Map<String, Object> query(@PathVariable String orderNo) {
-        SysPayOrder order = paymentDispatchService.query(orderNo);
-        return toMap(order);
+    PaymentOrderView query(@PathVariable String orderNo) {
+        return toView(paymentDispatchService.query(orderNo));
     }
 
     @PostMapping("/{orderNo}/refund")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    Map<String, Object> refund(@PathVariable String orderNo) {
-        return toMap(paymentDispatchService.refund(orderNo));
+    PaymentOrderView refund(@PathVariable String orderNo) {
+        return toView(paymentDispatchService.refund(orderNo));
     }
 
     @PostMapping("/notify/alipay")
@@ -46,18 +46,17 @@ public class PaymentController {
     }
 
     @PostMapping("/notify/wechat")
-    Map<String, Object> wechatNotify(@RequestBody(required = false) String body) {
-        // 微信 APIv3 回调需证书验签；此处接收后由查单补偿。联调时可先用 query 拉齐状态。
-        return Map.of("code", "SUCCESS", "message", "成功");
+    WechatNotifyResponse wechatNotify(@RequestBody(required = false) String body) {
+        return new WechatNotifyResponse("SUCCESS", "成功");
     }
 
-    private static Map<String, Object> toMap(SysPayOrder order) {
-        return Map.of(
-                "orderNo", order.getOrderNo(),
-                "channel", order.getChannel(),
-                "amountFen", order.getAmountFen(),
-                "subject", order.getSubject(),
-                "status", order.getStatus(),
-                "providerTradeNo", order.getProviderTradeNo() == null ? "" : order.getProviderTradeNo());
+    private static PaymentOrderView toView(SysPayOrder order) {
+        return new PaymentOrderView(
+                order.getOrderNo(),
+                order.getChannel(),
+                order.getAmountFen(),
+                order.getSubject(),
+                order.getStatus(),
+                order.getProviderTradeNo() == null ? "" : order.getProviderTradeNo());
     }
 }

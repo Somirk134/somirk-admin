@@ -275,7 +275,8 @@ export async function decryptResponsePayload<T>(payload: unknown): Promise<T> {
   }
   if (pendingAesKeyBase64 || pendingPrivateKeyBase64) {
     try {
-      const plainText = await decryptWithPendingKeys(record)
+      const encrypted = { data: record.data, key: record.key }
+      const plainText = await decryptWithPendingKeys(encrypted)
       if (plainText) return JSON.parse(plainText) as T
     } catch (error) {
       errors.push(error)

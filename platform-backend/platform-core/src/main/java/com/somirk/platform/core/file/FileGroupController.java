@@ -2,6 +2,7 @@ package com.somirk.platform.core.file;
 
 import com.somirk.platform.core.file.model.FileGroupListResult;
 import com.somirk.platform.core.file.model.FileGroupNameRequest;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,15 +30,14 @@ public class FileGroupController {
 
     @PostMapping
     @PreAuthorize("@permission.check('system:file:upload')")
-    String create(@RequestBody FileGroupNameRequest request) {
-        return 
-                fileGroupService.create(request == null ? null : request.name());
+    String create(@Valid @RequestBody FileGroupNameRequest request) {
+        return fileGroupService.create(request.name());
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("@permission.check('system:file:upload')")
-    void update(@PathVariable String id, @RequestBody FileGroupNameRequest request) {
-        fileGroupService.update(id, request == null ? null : request.name());
+    void update(@PathVariable String id, @Valid @RequestBody FileGroupNameRequest request) {
+        fileGroupService.update(id, request.name());
         
     }
 

@@ -4,6 +4,7 @@ import com.somirk.platform.core.authorization.service.PermissionService;
 import com.somirk.platform.core.identity.service.IdentityService;
 import com.somirk.platform.core.security.crypto.ApiCryptoService;
 import com.somirk.platform.core.session.model.CsrfTokenView;
+import com.somirk.platform.core.session.model.SessionCryptoMaterialView;
 import com.somirk.platform.core.session.model.SessionUserView;
 import com.somirk.platform.core.session.model.SessionView;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,8 +13,6 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/session")
@@ -57,11 +56,11 @@ public class SessionController {
 
     /** 登录后拉取解密私钥，该接口不参与响应加密 */
     @GetMapping("/crypto-material")
-    Map<String, String> cryptoMaterial() {
+    SessionCryptoMaterialView cryptoMaterial() {
         String privateKey = apiCryptoService.encryptEnabled() ? apiCryptoService.privateKeyBase64() : "";
         String aesKey = apiCryptoService.encryptEnabled() ? apiCryptoService.aesKeyBase64() : "";
-        return Map.of(
-                "privateKey", privateKey == null ? "" : privateKey,
-                "aesKey", aesKey == null ? "" : aesKey);
+        return new SessionCryptoMaterialView(
+                privateKey == null ? "" : privateKey,
+                aesKey == null ? "" : aesKey);
     }
 }

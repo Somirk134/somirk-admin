@@ -9,18 +9,11 @@ import com.somirk.platform.core.system.mapper.SysOperLogMapper;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class LogRecordService {
-    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
-    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
-
     private final SysOperLogMapper operLogMapper;
     private final SysLoginLogMapper loginLogMapper;
 
@@ -85,64 +78,8 @@ public class LogRecordService {
         loginLogMapper.insert(row);
     }
 
-    public List<Map<String, Object>> listOperLogs() {
-        return operLogMapper.selectListByQuery(QueryWrapper.create().orderBy("created_at", false).limit(200))
-                .stream()
-                .map(this::toOperLogMap)
-                .toList();
-    }
-
-    public List<Map<String, Object>> listLoginLogs() {
-        return loginLogMapper.selectListByQuery(QueryWrapper.create().orderBy("created_at", false).limit(200))
-                .stream()
-                .map(this::toLoginLogMap)
-                .toList();
-    }
-
-    public int countTodaySuccessLogins() {
-        var count = loginLogMapper.selectCountByQuery(QueryWrapper.create()
-                .where("status = ?", "SUCCESS")
-                .and("created_at >= CURRENT_DATE"));
-        return (int) count;
-    }
-
     public List<SysLoginLog> listRecentLoginLogs(int limit) {
         return loginLogMapper.selectListByQuery(
                 QueryWrapper.create().orderBy("created_at", false).limit(limit));
-    }
-
-    private Map<String, Object> toOperLogMap(SysOperLog row) {
-        var map = new LinkedHashMap<String, Object>();
-        map.put("id", row.getId() == null ? null : row.getId().toString());
-        map.put("userId", row.getUserId() == null ? null : row.getUserId().toString());
-        map.put("username", row.getUsername());
-        map.put("module", row.getModule());
-        map.put("action", row.getAction());
-        map.put("requestMethod", row.getRequestMethod());
-        map.put("requestUri", row.getRequestUri());
-        map.put("ip", row.getIp());
-        map.put("status", row.getStatus());
-        map.put("errorMsg", row.getErrorMsg());
-        map.put("durationMs", row.getDurationMs());
-        map.put("createdAt", formatDateTime(row.getCreatedAt()));
-        return map;
-    }
-
-    private Map<String, Object> toLoginLogMap(SysLoginLog row) {
-        var map = new LinkedHashMap<String, Object>();
-        map.put("id", row.getId() == null ? null : row.getId().toString());
-        map.put("username", row.getUsername());
-        map.put("ip", row.getIp());
-        map.put("status", row.getStatus());
-        map.put("message", row.getMessage());
-        map.put("createdAt", formatDateTime(row.getCreatedAt()));
-        return map;
-    }
-
-    private String formatDateTime(Instant value) {
-        if (value == null) {
-            return null;
-        }
-        return DATE_TIME.withZone(ZONE).format(value);
     }
 }

@@ -78,7 +78,7 @@ public class ServerManagerController {
 
     @PostMapping("/test")
     @PreAuthorize("@permission.check('monitor:server-manager:test')")
-    Boolean testByParams(@RequestBody ServerTestConnectionRequest body) {
+    Boolean testByParams(@Valid @RequestBody ServerTestConnectionRequest body) {
         return serverManagerService.testByParams(body);
     }
 }

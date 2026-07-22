@@ -9,6 +9,7 @@ import com.somirk.platform.core.configgroup.model.PaymentTestRequest;
 import com.somirk.platform.core.configgroup.model.PaymentTestView;
 import com.somirk.platform.core.configgroup.model.SmsLogView;
 import com.somirk.platform.core.configgroup.model.SmsTestRequest;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -63,16 +64,14 @@ public class ConfigGroupController {
 
     @PostMapping("/test-email")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    void testEmail(@RequestBody EmailTestRequest request) {
-        configGroupService.testEmail(request == null ? null : request.email());
-        
+    void testEmail(@Valid @RequestBody EmailTestRequest request) {
+        configGroupService.testEmail(request.email());
     }
 
     @PostMapping("/test-sms")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    void testSms(@RequestBody SmsTestRequest request) {
-        configGroupService.testSms(request == null ? null : request.phone());
-        
+    void testSms(@Valid @RequestBody SmsTestRequest request) {
+        configGroupService.testSms(request.phone());
     }
 
     @PostMapping("/generate-keys")
@@ -83,8 +82,7 @@ public class ConfigGroupController {
 
     @PostMapping("/test-payment")
     @PreAuthorize("@permission.check('system:settings:edit')")
-    PaymentTestView testPayment(@RequestBody PaymentTestRequest request) {
-        return 
-                configGroupService.testPayment(request == null ? null : request.type());
+    PaymentTestView testPayment(@Valid @RequestBody PaymentTestRequest request) {
+        return configGroupService.testPayment(request.type());
     }
 }

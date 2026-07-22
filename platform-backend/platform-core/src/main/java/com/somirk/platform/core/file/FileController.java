@@ -7,6 +7,7 @@ import com.somirk.platform.shared.api.PageResult;
 import com.somirk.platform.core.file.model.FileRenameRequest;
 import com.somirk.platform.core.file.model.FileUploadRequest;
 import com.somirk.platform.core.file.model.FileUploadResult;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -57,14 +58,14 @@ public class FileController {
 
     @PostMapping(value = "/upload", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("@permission.check('system:file:upload')")
-    FileUploadResult upload(@RequestBody FileUploadRequest request) {
+    FileUploadResult upload(@Valid @RequestBody FileUploadRequest request) {
         return fileService.upload(request);
     }
 
     @PutMapping("/{id}/rename")
     @PreAuthorize("@permission.check('system:file:upload')")
-    void rename(@PathVariable UUID id, @RequestBody FileRenameRequest request) {
-        fileService.rename(id, request == null ? null : request.name());
+    void rename(@PathVariable UUID id, @Valid @RequestBody FileRenameRequest request) {
+        fileService.rename(id, request.name());
         
     }
 
@@ -77,17 +78,15 @@ public class FileController {
 
     @PostMapping("/batch-delete")
     @PreAuthorize("@permission.check('system:file:delete')")
-    void removeBatch(@RequestBody FileIdsRequest request) {
-        fileService.removeBatch(request == null ? List.of() : request.ids());
+    void removeBatch(@Valid @RequestBody FileIdsRequest request) {
+        fileService.removeBatch(request.ids());
         
     }
 
     @PostMapping("/move")
     @PreAuthorize("@permission.check('system:file:upload')")
-    void move(@RequestBody FileMoveRequest request) {
-        fileService.moveToGroup(
-                request == null ? List.of() : request.ids(),
-                request == null ? null : request.groupId());
+    void move(@Valid @RequestBody FileMoveRequest request) {
+        fileService.moveToGroup(request.ids(), request.groupId());
         
     }
 }

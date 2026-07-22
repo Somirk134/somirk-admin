@@ -1,4 +1,7 @@
 package com.somirk.platform.core.configgroup.model;
 
-public record SmsTestRequest(String phone) {
+import jakarta.validation.constraints.NotBlank;
+
+public record SmsTestRequest(@NotBlank(message = "手机号不能为空") String phone) {
 }
+

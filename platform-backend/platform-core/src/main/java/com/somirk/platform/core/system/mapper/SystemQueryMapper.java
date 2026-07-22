@@ -1,11 +1,14 @@
 package com.somirk.platform.core.system.mapper;
 
+import com.somirk.platform.core.system.model.query.RolePermissionRow;
+import com.somirk.platform.core.system.model.query.SystemRoleRow;
+import com.somirk.platform.core.system.model.query.SystemUserRow;
+import com.somirk.platform.core.system.model.query.UserRoleRow;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
-import java.util.Map;
 
 @Mapper
 public interface SystemQueryMapper {
@@ -17,7 +20,7 @@ public interface SystemQueryMapper {
             LEFT JOIN sys_dept d ON d.id = u.dept_id
             ORDER BY u.created_at DESC
             """)
-    List<Map<String, Object>> selectUsers();
+    List<SystemUserRow> selectUsers();
 
     @Select("""
             SELECT ur.role_id
@@ -35,7 +38,7 @@ public interface SystemQueryMapper {
             GROUP BY r.id, r.code, r.name, r.built_in, r.data_scope, r.sort, r.status, r.remark, r.created_at
             ORDER BY r.sort, r.created_at
             """)
-    List<Map<String, Object>> selectRoles();
+    List<SystemRoleRow> selectRoles();
 
     @Select("""
             SELECT p.code
@@ -50,7 +53,7 @@ public interface SystemQueryMapper {
             SELECT ur.user_id AS userId, ur.role_id AS roleId
             FROM sys_user_role ur
             """)
-    List<Map<String, Object>> selectAllUserRoles();
+    List<UserRoleRow> selectAllUserRoles();
 
     @Select("""
             SELECT rp.role_id AS roleId, p.code AS permissionCode
@@ -58,5 +61,5 @@ public interface SystemQueryMapper {
             JOIN sys_permission p ON p.id = rp.permission_id
             ORDER BY p.code
             """)
-    List<Map<String, Object>> selectAllRolePermissions();
+    List<RolePermissionRow> selectAllRolePermissions();
 }

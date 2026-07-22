@@ -21,7 +21,6 @@ import org.springframework.web.util.UriComponentsBuilder;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -57,14 +56,14 @@ public class OAuthLoginService {
         this.saTokenDynamicConfigurer = saTokenDynamicConfigurer;
     }
 
-    public List<Map<String, Object>> providers() {
+    public List<OAuthProviderView> providers() {
         return List.of(
-                Map.of("provider", "wechat", "enabled", weChatOAuthClient.enabled(), "label", "微信"),
-                Map.of("provider", "alipay", "enabled", alipayOAuthClient.enabled(), "label", "支付宝"),
-                Map.of("provider", "github", "enabled", gitHubOAuthClient.enabled(), "label", "GitHub"));
+                new OAuthProviderView("wechat", weChatOAuthClient.enabled(), "微信"),
+                new OAuthProviderView("alipay", alipayOAuthClient.enabled(), "支付宝"),
+                new OAuthProviderView("github", gitHubOAuthClient.enabled(), "GitHub"));
     }
 
-    public Map<String, String> authorize(String provider, String redirectUri, HttpServletRequest request) {
+    public OAuthAuthorizeView authorize(String provider, String redirectUri, HttpServletRequest request) {
         String frontend = redirectUri == null || redirectUri.isBlank() ? "/" : redirectUri;
         String state = stateService.createState(normalize(provider) + "|" + frontend);
         String callback = request.getScheme() + "://" + request.getServerName()
@@ -76,7 +75,7 @@ public class OAuthLoginService {
             case "github" -> gitHubOAuthClient.buildAuthorizeUrl(callback, state);
             default -> throw ApiExceptions.badRequest("不支持的登录方式");
         };
-        return Map.of("authorizeUrl", url, "state", state);
+        return new OAuthAuthorizeView(url, state);
     }
 
     @Transactional

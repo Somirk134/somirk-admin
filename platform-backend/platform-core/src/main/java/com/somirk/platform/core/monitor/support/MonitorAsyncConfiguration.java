@@ -20,4 +20,15 @@ public class MonitorAsyncConfiguration {
         executor.initialize();
         return executor;
     }
+
+    @Bean(name = "operLogRecordExecutor")
+    Executor operLogRecordExecutor() {
+        var executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(2000);
+        executor.setThreadNamePrefix("oper-log-");
+        executor.initialize();
+        return executor;
+    }
 }

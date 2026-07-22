@@ -6,13 +6,13 @@ import com.mybatisflex.core.query.QueryWrapper;
 import com.somirk.platform.core.file.entity.SysFileConfig;
 import com.somirk.platform.core.file.mapper.SysFileConfigMapper;
 import com.somirk.platform.core.file.model.FileConfigItemView;
+import com.somirk.platform.core.file.model.FileConfigSaveRequest;
 import com.somirk.platform.core.file.model.FileConfigTestView;
 import com.somirk.platform.core.file.storage.ObjectStorageFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -31,7 +31,10 @@ public class FileConfigService {
                 .toList();
     }
 
-    public String create(Map<String, Object> body) {
+    public String create(FileConfigSaveRequest body) {
+        if (body == null || body.name() == null || body.name().isBlank()) {
+            throw ApiExceptions.badRequest("配置名称不能为空");
+        }
         var row = new SysFileConfig();
         row.setId(UUID.randomUUID());
         applyBody(row, body);
@@ -40,7 +43,7 @@ public class FileConfigService {
         return row.getId().toString();
     }
 
-    public void update(UUID id, Map<String, Object> body) {
+    public void update(UUID id, FileConfigSaveRequest body) {
         var row = require(id);
         applyBody(row, body);
         fileConfigMapper.update(row);
@@ -78,19 +81,37 @@ public class FileConfigService {
         return row;
     }
 
-    private void applyBody(SysFileConfig row, Map<String, Object> body) {
+    private void applyBody(SysFileConfig row, FileConfigSaveRequest body) {
         if (body == null) {
             return;
         }
-        if (body.containsKey("name")) row.setName(asString(body.get("name")));
-        if (body.containsKey("storageType")) row.setStorageType(asString(body.get("storageType")));
-        if (body.containsKey("endpoint")) row.setEndpoint(asString(body.get("endpoint")));
-        if (body.containsKey("bucket")) row.setBucket(asString(body.get("bucket")));
-        if (body.containsKey("accessKey")) row.setAccessKey(asString(body.get("accessKey")));
-        if (body.containsKey("secretKey")) row.setSecretKey(asString(body.get("secretKey")));
-        if (body.containsKey("region")) row.setRegion(asString(body.get("region")));
-        if (body.containsKey("domain")) row.setDomain(asString(body.get("domain")));
-        if (body.containsKey("remark")) row.setRemark(asString(body.get("remark")));
+        if (body.name() != null) {
+            row.setName(body.name());
+        }
+        if (body.storageType() != null) {
+            row.setStorageType(body.storageType());
+        }
+        if (body.endpoint() != null) {
+            row.setEndpoint(body.endpoint());
+        }
+        if (body.bucket() != null) {
+            row.setBucket(body.bucket());
+        }
+        if (body.accessKey() != null) {
+            row.setAccessKey(body.accessKey());
+        }
+        if (body.secretKey() != null) {
+            row.setSecretKey(body.secretKey());
+        }
+        if (body.region() != null) {
+            row.setRegion(body.region());
+        }
+        if (body.domain() != null) {
+            row.setDomain(body.domain());
+        }
+        if (body.remark() != null) {
+            row.setRemark(body.remark());
+        }
         if (row.getName() == null) row.setName("");
         if (row.getStorageType() == null) row.setStorageType("local");
         if (row.getEndpoint() == null) row.setEndpoint("");
@@ -115,10 +136,6 @@ public class FileConfigService {
                 nullToEmpty(row.getRegion()),
                 nullToEmpty(row.getDomain()),
                 nullToEmpty(row.getRemark()));
-    }
-
-    private static String asString(Object value) {
-        return value == null ? "" : String.valueOf(value);
     }
 
     private static String nullToEmpty(String value) {

@@ -1,6 +1,7 @@
 package com.somirk.platform.core.monitor.job;
 
 import com.mybatisflex.core.query.QueryWrapper;
+import com.somirk.platform.core.configgroup.ConfigGroupService;
 import com.somirk.platform.core.file.config.FileStorageProperties;
 import com.somirk.platform.core.monitor.entity.SysJob;
 import com.somirk.platform.core.monitor.entity.SysJobLog;
@@ -108,6 +109,20 @@ public class JobExecutionRunner {
             return ex.getClass().getSimpleName();
         }
         return msg.length() > 1000 ? msg.substring(0, 1000) : msg;
+    }
+}
+
+@Component("siteConfigTask")
+class SiteConfigTask {
+    private final ConfigGroupService configGroupService;
+
+    SiteConfigTask(ConfigGroupService configGroupService) {
+        this.configGroupService = configGroupService;
+    }
+
+    public String refresh() {
+        configGroupService.refresh();
+        return "站点配置缓存已刷新";
     }
 }
 

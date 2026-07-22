@@ -1,7 +1,9 @@
 package com.somirk.platform.core.file;
 
 import com.somirk.platform.core.file.model.FileConfigItemView;
+import com.somirk.platform.core.file.model.FileConfigSaveRequest;
 import com.somirk.platform.core.file.model.FileConfigTestView;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,7 +15,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -33,13 +34,13 @@ public class FileConfigController {
 
     @PostMapping
     @PreAuthorize("@permission.check('system:fileconfig:edit')")
-    String create(@RequestBody Map<String, Object> body) {
+    String create(@Valid @RequestBody FileConfigSaveRequest body) {
         return fileConfigService.create(body);
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("@permission.check('system:fileconfig:edit')")
-    void update(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    void update(@PathVariable UUID id, @Valid @RequestBody FileConfigSaveRequest body) {
         fileConfigService.update(id, body);
         
     }

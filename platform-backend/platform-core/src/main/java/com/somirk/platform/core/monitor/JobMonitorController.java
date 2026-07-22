@@ -62,9 +62,8 @@ public class JobMonitorController {
 
     @PutMapping("/{id}/status")
     @PreAuthorize("@permission.check('monitor:job:edit')")
-    void changeStatus(@PathVariable String id, @RequestBody JobStatusRequest body) {
-        jobMonitorService.changeStatus(id, body == null ? null : body.status());
-        
+    void changeStatus(@PathVariable String id, @Valid @RequestBody JobStatusRequest body) {
+        jobMonitorService.changeStatus(id, body.status());
     }
 
     @PostMapping("/{id}/run")

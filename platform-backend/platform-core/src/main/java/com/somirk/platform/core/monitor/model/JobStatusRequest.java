@@ -1,4 +1,7 @@
 package com.somirk.platform.core.monitor.model;
 
-public record JobStatusRequest(Integer status) {
+import jakarta.validation.constraints.NotNull;
+
+public record JobStatusRequest(@NotNull(message = "状态不能为空") Integer status) {
 }
+

@@ -1,12 +1,11 @@
 package com.somirk.platform.core.site;
 
 import com.somirk.platform.core.security.crypto.ApiCryptoService;
+import com.somirk.platform.core.site.model.CryptoPublicKeyView;
 import com.somirk.platform.core.site.model.SiteBrandingView;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/site")
@@ -25,11 +24,10 @@ public class SiteController {
     }
 
     @GetMapping("/crypto-public-key")
-    Map<String, Object> cryptoPublicKey() {
-        return Map.of(
-                "enabled", apiCryptoService.encryptEnabled(),
-                "scope", apiCryptoService.globalScope() ? "global" : "partial",
-                "publicKey", apiCryptoService.publicKeyBase64() == null ? "" : apiCryptoService.publicKeyBase64()
-        );
+    CryptoPublicKeyView cryptoPublicKey() {
+        return new CryptoPublicKeyView(
+                apiCryptoService.encryptEnabled(),
+                apiCryptoService.globalScope() ? "global" : "partial",
+                apiCryptoService.publicKeyBase64() == null ? "" : apiCryptoService.publicKeyBase64());
     }
 }

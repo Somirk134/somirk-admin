@@ -11,6 +11,7 @@ import com.somirk.platform.core.codegen.model.DatabaseTableView;
 import com.somirk.platform.core.codegen.model.GenTableView;
 import com.somirk.platform.core.codegen.model.GenerateResultView;
 import com.somirk.platform.core.codegen.service.CodegenService;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -61,9 +62,8 @@ public class CodegenController {
 
     @PutMapping("/{id}")
     @PreAuthorize("@permission.check('dev:codegen:edit')")
-    void update(@PathVariable UUID id, @RequestBody GenTableView body) {
+    void update(@PathVariable UUID id, @Valid @RequestBody GenTableView body) {
         codegenService.updateTable(id, body);
-        
     }
 
     @DeleteMapping("/{ids}")
@@ -80,9 +80,8 @@ public class CodegenController {
 
     @PostMapping("/import")
     @PreAuthorize("@permission.check('dev:codegen:import')")
-    Integer importTables(@RequestBody CodegenImportRequest request) {
-        var tables = request == null || request.tables() == null ? List.<String>of() : request.tables();
-        return codegenService.importTables(tables);
+    Integer importTables(@Valid @RequestBody CodegenImportRequest request) {
+        return codegenService.importTables(request.tables());
     }
 
     @PostMapping("/sync/{id}")
@@ -106,15 +105,14 @@ public class CodegenController {
 
     @PostMapping("/generate/{id}")
     @PreAuthorize("@permission.check('dev:codegen:generate')")
-    GenerateResultView generate(@PathVariable UUID id, @RequestBody CodegenGenerateRequest request) {
+    GenerateResultView generate(@PathVariable UUID id, @RequestBody(required = false) CodegenGenerateRequest request) {
         var mode = request == null ? null : request.mode();
         return codegenService.generate(id, mode);
     }
 
     @PostMapping("/download")
     @PreAuthorize("@permission.check('dev:codegen:generate')")
-    CodegenDownloadResponse download(@RequestBody CodegenDownloadRequest request) {
-        var ids = request == null || request.ids() == null ? List.<String>of() : request.ids();
-        return codegenService.downloadBatch(ids);
+    CodegenDownloadResponse download(@Valid @RequestBody CodegenDownloadRequest request) {
+        return codegenService.downloadBatch(request.ids());
     }
 }

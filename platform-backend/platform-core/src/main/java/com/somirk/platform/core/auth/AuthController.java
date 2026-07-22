@@ -4,6 +4,8 @@ import com.somirk.platform.core.auth.captcha.CaptchaService;
 import com.somirk.platform.core.auth.captcha.CaptchaView;
 import com.somirk.platform.core.auth.captcha.SliderCaptchaCheckRequest;
 import com.somirk.platform.core.auth.captcha.SmsCaptchaRequest;
+import com.somirk.platform.core.auth.model.LoginConfig;
+import com.somirk.platform.core.auth.model.RegisterConfig;
 import com.somirk.platform.core.auth.model.RegisterRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,8 +14,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -27,13 +27,8 @@ public class AuthController {
     }
 
     @GetMapping("/register/config")
-    Map<String, Object> registerConfig() {
-        var config = authService.registerConfig();
-        return Map.of(
-                "enabled", config.enabled(),
-                "needAudit", config.needAudit(),
-                "defaultRole", config.defaultRole()
-        );
+    RegisterConfig registerConfig() {
+        return authService.registerConfig();
     }
 
     @GetMapping("/captcha")
@@ -55,15 +50,8 @@ public class AuthController {
     }
 
     @GetMapping("/login/config")
-    Map<String, Object> loginConfig() {
-        var config = authService.loginConfig();
-        return Map.of(
-                "captchaEnabled", config.captchaEnabled(),
-                "captchaType", config.captchaType(),
-                "maxRetryCount", config.maxRetryCount(),
-                "lockTime", config.lockTime(),
-                "rememberMe", config.rememberMe()
-        );
+    LoginConfig loginConfig() {
+        return authService.loginConfig();
     }
 
     @PostMapping("/register")

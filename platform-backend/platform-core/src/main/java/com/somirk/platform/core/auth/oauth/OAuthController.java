@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/auth/oauth")
@@ -22,12 +21,12 @@ public class OAuthController {
     }
 
     @GetMapping("/providers")
-    List<Map<String, Object>> providers() {
+    List<OAuthProviderView> providers() {
         return oauthLoginService.providers();
     }
 
     @GetMapping("/authorize/{provider}")
-    Map<String, String> authorize(
+    OAuthAuthorizeView authorize(
             @PathVariable String provider,
             @RequestParam String redirectUri,
             HttpServletRequest request) {

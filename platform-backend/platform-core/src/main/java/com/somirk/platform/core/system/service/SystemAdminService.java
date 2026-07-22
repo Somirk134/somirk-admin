@@ -28,7 +28,6 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -64,21 +63,20 @@ public class SystemAdminService {
     public List<SystemUserView> listUsers() {
         var roleIdsByUser = groupRoleIdsByUser();
         return queryMapper.selectUsers().stream().map(row -> {
-            var userId = asUuid(get(row, "id"));
-            var deptId = get(row, "deptId");
+            var userId = row.getId();
             return new SystemUserView(
                     userId.toString(),
-                    asString(get(row, "username")),
-                    asString(get(row, "displayName")),
-                    asString(get(row, "email")),
-                    nullableString(get(row, "phone")),
-                    asInt(get(row, "gender"), 0),
-                    asString(get(row, "status")),
-                    toBoolean(get(row, "isQuit")),
-                    deptId == null ? null : asUuid(deptId).toString(),
-                    asString(get(row, "deptName")),
+                    nullToEmpty(row.getUsername()),
+                    nullToEmpty(row.getDisplayName()),
+                    nullToEmpty(row.getEmail()),
+                    row.getPhone(),
+                    row.getGender() == null ? 0 : row.getGender(),
+                    nullToEmpty(row.getStatus()),
+                    toBoolean(row.getIsQuit()),
+                    row.getDeptId() == null ? null : row.getDeptId().toString(),
+                    nullToEmpty(row.getDeptName()),
                     roleIdsByUser.getOrDefault(userId.toString(), List.of()),
-                    formatDateTime(get(row, "createdAt")));
+                    formatDateTime(row.getCreatedAt()));
         }).toList();
     }
 
@@ -181,19 +179,19 @@ public class SystemAdminService {
     public List<SystemRoleView> listRoles() {
         var permissionsByRole = groupPermissionCodesByRole();
         return queryMapper.selectRoles().stream().map(row -> {
-            var roleId = asUuid(get(row, "id"));
+            var roleId = row.getId();
             return new SystemRoleView(
                     roleId.toString(),
-                    asString(get(row, "code")),
-                    asString(get(row, "name")),
-                    toBoolean(get(row, "builtIn")),
-                    asInt(get(row, "memberCount"), 0),
+                    nullToEmpty(row.getCode()),
+                    nullToEmpty(row.getName()),
+                    toBoolean(row.getBuiltIn()),
+                    row.getMemberCount() == null ? 0 : row.getMemberCount().intValue(),
                     permissionsByRole.getOrDefault(roleId.toString(), List.of()),
-                    asString(get(row, "dataScope"), "ALL"),
-                    asInt(get(row, "sort"), 0),
-                    asString(get(row, "status"), "ACTIVE"),
-                    nullableString(get(row, "remark")),
-                    formatDateTime(get(row, "createdAt")));
+                    row.getDataScope() == null || row.getDataScope().isBlank() ? "ALL" : row.getDataScope(),
+                    row.getSort() == null ? 0 : row.getSort(),
+                    row.getStatus() == null || row.getStatus().isBlank() ? "ACTIVE" : row.getStatus(),
+                    row.getRemark(),
+                    formatDateTime(row.getCreatedAt()));
         }).toList();
     }
 
@@ -370,54 +368,11 @@ public class SystemAdminService {
         return id == null ? null : id.toString();
     }
 
-    private Object get(Map<String, Object> row, String key) {
-        if (row.containsKey(key)) {
-            return row.get(key);
-        }
-        for (var entry : row.entrySet()) {
-            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(key)) {
-                return entry.getValue();
-            }
-        }
-        return null;
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
-    private UUID asUuid(Object value) {
-        if (value instanceof UUID uuid) {
-            return uuid;
-        }
-        if (value == null) {
-            throw ApiExceptions.badRequest("缺少 id");
-        }
-        return UUID.fromString(value.toString());
-    }
-
-    private String asString(Object value) {
-        return asString(value, "");
-    }
-
-    private String asString(Object value, String defaultValue) {
-        if (value == null) {
-            return defaultValue;
-        }
-        return value.toString();
-    }
-
-    private String nullableString(Object value) {
-        return value == null ? null : value.toString();
-    }
-
-    private int asInt(Object value, int defaultValue) {
-        if (value instanceof Number number) {
-            return number.intValue();
-        }
-        if (value == null) {
-            return defaultValue;
-        }
-        return Integer.parseInt(value.toString());
-    }
-
-    private boolean toBoolean(Object value) {
+    private static boolean toBoolean(Object value) {
         if (value instanceof Boolean bool) {
             return bool;
         }
@@ -456,9 +411,7 @@ public class SystemAdminService {
     private Map<String, List<String>> groupRoleIdsByUser() {
         var grouped = new HashMap<String, List<String>>();
         for (var row : queryMapper.selectAllUserRoles()) {
-            var userId = asString(get(row, "userId"));
-            var roleId = asString(get(row, "roleId"));
-            grouped.computeIfAbsent(userId, ignored -> new ArrayList<>()).add(roleId);
+            grouped.computeIfAbsent(row.getUserId(), ignored -> new ArrayList<>()).add(row.getRoleId());
         }
         return grouped;
     }
@@ -466,9 +419,7 @@ public class SystemAdminService {
     private Map<String, List<String>> groupPermissionCodesByRole() {
         var grouped = new HashMap<String, List<String>>();
         for (var row : queryMapper.selectAllRolePermissions()) {
-            var roleId = asString(get(row, "roleId"));
-            var code = asString(get(row, "permissionCode"));
-            grouped.computeIfAbsent(roleId, ignored -> new ArrayList<>()).add(code);
+            grouped.computeIfAbsent(row.getRoleId(), ignored -> new ArrayList<>()).add(row.getPermissionCode());
         }
         return grouped;
     }
